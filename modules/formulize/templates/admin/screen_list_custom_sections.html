@@ -29,8 +29,8 @@
 
 	<div class="form-item">
 		<label><{$smarty.const._AM_FORMULIZE_SCREEN_LOE_CUSTOMBUTTON_INLINE}></label>
-			<label for="inline_yes"><input type="radio" id="inline_yes" name="appearinline_<{$sectionContent.id}>" value=1 <{if $sectionContent.appearinline}>checked<{/if}> />Yes</label>
-			<label for="inline_no"><input type="radio" id="inline_no" name="appearinline_<{$sectionContent.id}>" value=0 <{if !$sectionContent.appearinline}>checked<{/if}> />No</label>
+			<label for="inline_yes_<{$sectionContent.id}>"><input type="radio" id="inline_yes_<{$sectionContent.id}>" name="appearinline_<{$sectionContent.id}>" value=1 <{if $sectionContent.appearinline}>checked<{/if}> />Yes</label>
+			<label for="inline_no_<{$sectionContent.id}>"><input type="radio" id="inline_no_<{$sectionContent.id}>" name="appearinline_<{$sectionContent.id}>" value=0 <{if !$sectionContent.appearinline}>checked<{/if}> />No</label>
 			<div class="description">
 				<p>If no, then the button will be available in the Top and Bottom Templates. If yes, the button will appear in the list, or will be available in the List Item Template if you use one.</p>
 			</div>
