@@ -44,9 +44,11 @@ module Jekyll
     # news_slug, news_type and news_pin were added to the form for this
     # plugin's benefit; all are optional in the data and all have fallbacks
     # below, so entries that predate them still generate correctly.
+    # news_publishing_status came later still - see published?.
     FIELDS = %w[
       news_headline news_slug news_type news_teaser news_body
       news_published_date news_link_text news_link_url news_image news_pin
+      news_publishing_status
     ].freeze
 
     # The News Images form holds the images uploaded to a story through the
@@ -82,6 +84,20 @@ module Jekyll
       return if raw_entries.nil?
       if raw_entries.empty?
         IncompleteSite.report "News pages", "The News form returned no stories, so the site would have no news section."
+        return
+      end
+
+      # Filtered here, after the cache is written, so the cache always holds
+      # every story and an offline build applies the same rule.
+      unpublished = raw_entries.reject { |raw| published?(raw) }
+      raw_entries -= unpublished
+      unless unpublished.empty?
+        Jekyll.logger.info "News pages",
+          "Left out #{unpublished.length} unpublished #{unpublished.length == 1 ? "story" : "stories"}: " +
+          unpublished.map { |raw| "#{raw["entry_id"]} (#{raw["news_publishing_status"]})" }.join(", ")
+      end
+      if raw_entries.empty?
+        IncompleteSite.report "News pages", "Every story in the News form is unpublished, so the site would have no news section."
         return
       end
 
@@ -752,6 +768,17 @@ module Jekyll
       DateTime.parse("#{date} 12:00:00 +0000").rfc822
     rescue StandardError
       nil
+    end
+
+    # A story is on the site unless news_publishing_status says otherwise.
+    # Blank counts as published: every story saved before the field existed
+    # has no value for it, and those are all live stories. Any other value -
+    # Draft, or an option added later - keeps the story off the site, so a new
+    # status is hidden until this method is taught about it, never shown by
+    # accident.
+    def published?(raw)
+      status = presence(raw["news_publishing_status"])
+      status.nil? || status.casecmp?("Published")
     end
 
     def presence(value)
