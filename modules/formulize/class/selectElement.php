@@ -379,8 +379,16 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 			$ele_uitext = array();
 		}
 
-		list($formlink, $selectedLinkElementId) = createFieldList($ele_value[ELE_VALUE_SELECT_OPTIONS]);
-		$options['linkedoptions'] = $formlink->render();
+		// the form and elements the options come from, and which elements lists and spreadsheets show. The override of
+		// the source element is on the Advanced tab, because it is rarely needed.
+		$selectedLinkElementId = 0;
+		$advancedTabValues = array();
+		if($this->create()->isLinked) {
+			$options['linkedSource'] = formulize_linkedSourceAdminState($ele_value[ELE_VALUE_SELECT_OPTIONS] ?? null, $ele_value[ELE_VALUE_SELECT_LINK_ALTFORMELEMENTS] ?? null, $ele_value[ELE_VALUE_SELECT_LINK_ALTLISTELEMENTS] ?? null, $ele_value[ELE_VALUE_SELECT_LINK_ALTEXPORTELEMENTS] ?? null);
+			$options['linkedSourceJson'] = formulize_linkedSourceAdminJson($options['linkedSource']);
+			$advancedTabValues['linkedSourceOverride'] = $options['linkedSource'];
+			$selectedLinkElementId = $options['linkedSource']['sourceId'];
+		}
 
 		list($optionsLimitByElement, $limitByElementElementId) = createFieldList($ele_value[ELE_VALUE_SELECT_LINK_LIMITBYELEMENT], false, false, "elements-ele_value[".ELE_VALUE_SELECT_LINK_LIMITBYELEMENT."]", _NONE);
 		$options[ELE_VALUE_SELECT_LINK_LIMITBYELEMENT] = $optionsLimitByElement->render();
@@ -398,27 +406,6 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 			$linkedMetaDataParts = formulize_linkedSourceParts($ele_value[ELE_VALUE_SELECT_OPTIONS]);
 			$linkedSourceFid = $linkedMetaDataParts[0];
 			if ($linkedSourceFid) {
-				// list of elements to display when showing this element in a list
-				$ele_value[ELE_VALUE_SELECT_LINK_ALTLISTELEMENTS] = isset($ele_value[ELE_VALUE_SELECT_LINK_ALTLISTELEMENTS]) ? $ele_value[ELE_VALUE_SELECT_LINK_ALTLISTELEMENTS] : 'none';
-				list($listValue, $selectedListValue) = createFieldList($ele_value[ELE_VALUE_SELECT_LINK_ALTLISTELEMENTS], false, $linkedSourceFid,
-					"elements-ele_value[".ELE_VALUE_SELECT_LINK_ALTLISTELEMENTS."]", _AM_ELE_LINKSELECTEDABOVE, true, true);
-				$listValue->setValue($ele_value[ELE_VALUE_SELECT_LINK_ALTLISTELEMENTS]); // mark the current selections in the form element
-				$options['listValue'] = $listValue->render();
-
-				// list of elements to display when showing this element as an html form element (in form or list screens)
-				$ele_value[ELE_VALUE_SELECT_LINK_ALTFORMELEMENTS] = isset($ele_value[ELE_VALUE_SELECT_LINK_ALTFORMELEMENTS]) ? $ele_value[ELE_VALUE_SELECT_LINK_ALTFORMELEMENTS] : 'none';
-				list($displayElements, $selectedListValue) = createFieldList($ele_value[ELE_VALUE_SELECT_LINK_ALTFORMELEMENTS], false, $linkedSourceFid,
-					"elements-ele_value[".ELE_VALUE_SELECT_LINK_ALTFORMELEMENTS."]", _AM_ELE_LINKSELECTEDABOVE, true, true);
-				$displayElements->setValue($ele_value[ELE_VALUE_SELECT_LINK_ALTFORMELEMENTS]); // mark the current selections in the form element
-				$options['displayElements'] = $displayElements->render();
-
-				// list of elements to export to spreadsheet
-				$ele_value[ELE_VALUE_SELECT_LINK_ALTEXPORTELEMENTS] = isset($ele_value[ELE_VALUE_SELECT_LINK_ALTEXPORTELEMENTS]) ? $ele_value[ELE_VALUE_SELECT_LINK_ALTEXPORTELEMENTS] : 'none';
-				list($exportValue, $selectedExportValue) = createFieldList($ele_value[ELE_VALUE_SELECT_LINK_ALTEXPORTELEMENTS], false, $linkedSourceFid,
-					"elements-ele_value[".ELE_VALUE_SELECT_LINK_ALTEXPORTELEMENTS."]", _AM_ELE_VALUEINLIST, true, true);
-				$exportValue->setValue($ele_value[ELE_VALUE_SELECT_LINK_ALTEXPORTELEMENTS]); // mark the current selections in the form element
-				$options['exportValue'] = $exportValue->render();
-
 				// sort order
 				list($optionSortOrder, $selectedOptionsSortOrder) = createFieldList($ele_value[ELE_VALUE_SELECT_LINK_SORT], false, $linkedSourceFid,
 					"elements-ele_value[".ELE_VALUE_SELECT_LINK_SORT."]", _AM_ELE_LINKFIELD_ITSELF, dataElementsOnly: true);
@@ -454,8 +441,6 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 			}
 		}
 		if (!$options['islinked'] OR !$linkedSourceFid) {
-				$options['exportValue'] = "";
-				$options['listValue'] = "";
 				$options['optionSortOrder'] = "";
 				$options['optionDefaultSelectionDefaults'] = array();
 				$options['optionDefaultSelection'] = "";
@@ -487,6 +472,11 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 				$options['formlinkfilter'] = "<p>The options are not linked.</p>";
 		}
 
+		// linked lists have a setting on the Advanced tab too. Other lists keep returning only the Options tab's values,
+		// for any custom element type that extends this one and reads them.
+		if ($advancedTabValues) {
+			return array('options-tab-values' => $options, 'advanced-tab-values' => $advancedTabValues);
+		}
 		return $options;
 	}
 
@@ -545,17 +535,25 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 			$form_handler = xoops_getmodulehandler('forms', 'formulize');
 			$currentEleValue = $element->getVar('ele_value');
 
-			global $xoopsDB;
-
-			if(isset($_POST['formlink']) AND $_POST['formlink'] != "none") {
+			// the source controls on the Options tab of a linked list say what the link is made to, and which elements are
+			// shown in the form, in lists and in spreadsheets. Lists that aren't linked don't have them.
+			$linkedSource = formulize_linkedSourceFromAdminPost();
+			$linkTo = $linkedSource ? $linkedSource['source'] : null;
+			if($linkedSource AND isset($linkedSource['error'])) {
+				// nothing was chosen to link to, so leave the link as it was
+				print $linkedSource['error'];
+				foreach(array(ELE_VALUE_SELECT_OPTIONS, ELE_VALUE_SELECT_LINK_ALTFORMELEMENTS, ELE_VALUE_SELECT_LINK_ALTLISTELEMENTS, ELE_VALUE_SELECT_LINK_ALTEXPORTELEMENTS) as $key) {
+					$ele_value[$key] = isset($currentEleValue[$key]) ? $currentEleValue[$key] : null;
+				}
+			} elseif($linkTo AND $linkTo != "none") {
 				// select box is not currently linked and user is requesting to link (as long as it's not the first save of the element)
 				if ($_POST['formulize_admin_key'] != 'new' AND !$element->isLinked) {
 					$form_handler->updateField($element, $element->getVar("ele_handle"), "bigint(20)");
 				}
-				$sql_link = "SELECT id_form, ele_handle FROM " . $xoopsDB->prefix("formulize") . " WHERE ele_id = " . intval($_POST['formlink']);
-				$res_link = $xoopsDB->query($sql_link);
-				$array_link = $xoopsDB->fetchArray($res_link);
-				$ele_value[ELE_VALUE_SELECT_OPTIONS] = formulize_linkedSourceString($array_link['id_form'], intval($_POST['formlink']));
+				$ele_value[ELE_VALUE_SELECT_OPTIONS] = formulize_linkedSourceString($linkedSource['fid'], $linkTo);
+				$ele_value[ELE_VALUE_SELECT_LINK_ALTFORMELEMENTS] = $linkedSource['form'];
+				$ele_value[ELE_VALUE_SELECT_LINK_ALTLISTELEMENTS] = $linkedSource['list'];
+				$ele_value[ELE_VALUE_SELECT_LINK_ALTEXPORTELEMENTS] = $linkedSource['export'];
 				// ensure there is a primary relationship link representing this connection / update existing connection
 				// Get existing linked settings, if any
 				$currentLinkedFormId = 0;
@@ -566,17 +564,21 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 					$currentLinkedElementId = convertElementHandlesToElementIds(array($currentEleValue2Parts[1]));
 					$currentLinkedElementId = $currentLinkedElementId[0];
 				}
-				if(!updateLinkedElementConnectionsInRelationships($element->getVar('fid'), $element->getVar('ele_id'), $array_link['id_form'], $_POST['formlink'], $currentLinkedFormId, $currentLinkedElementId)) {
+				if(!updateLinkedElementConnectionsInRelationships($element->getVar('fid'), $element->getVar('ele_id'), $linkedSource['fid'], $linkTo, $currentLinkedFormId, $currentLinkedElementId)) {
 					print _AM_FRAME_LINK_NO_SOURCE;
 				}
+				// the default options, the sort and the filters are drawn for the source element, so show them again for a new one
+				if($linkTo != $currentLinkedElementId) {
+					$_POST['reload_option_page'] = true;
+				}
 				if(isset($_POST['makeSubformInterface']) AND $_POST['makeSubformInterface']) {
-					if(makeSubformInterface($array_link['id_form'], $element->getVar('fid'), $element->getVar('ele_id'))) {
+					if(makeSubformInterface($linkedSource['fid'], $element->getVar('fid'), $element->getVar('ele_id'))) {
 						$_POST['reload_option_page'] = true;
 					}
 				}
 			} else {
 				// a user requests to unlink the select box and select box is currently linked
-				if ($_POST['formlink'] == "none" AND $element->isLinked){
+				if ($linkTo == "none" AND $element->isLinked){
 					$form_handler->updateField($element, $element->getVar("ele_handle"), "text");
 					// remove any primary relationship link representing this connection
 					deleteLinkedElementConnectionsInRelationships($element->getVar('fid'), $element->getVar('ele_id'));

@@ -593,6 +593,27 @@ define("_AM_ELE_FORMLINK_SCOPEFILTER_CON", "Filter the options based on this/the
 define("_AM_ELE_FORMLINK_SCOPEFILTER_ADDCON", "Add another condition");
 define("_AM_ELE_FORMLINK_SCOPEFILTER_REFRESHHINT", "(If the first list here is empty, click the 'Add another condition' button to refresh it.)");
 
+// the source of a linked element's options, on its Options tab
+define("_AM_ELE_LINKSRC_LEGEND", "What is the source of the options the user can choose from?");
+define("_AM_ELE_LINKSRC_FORM", "Source form");
+define("_AM_ELE_LINKSRC_FORM_PLACEHOLDER", "Type to find a form");
+define("_AM_ELE_LINKSRC_DISPLAY", "Source element(s)");
+define("_AM_ELE_LINKSRC_DISPLAY_DESC", "The options are the values of these elements in each entry in the form. If you tick more than one, they are shown together. To tick or untick several in a row, click the first, then hold Shift and click the last.");
+define("_AM_ELE_LINKSRC_LIST_ALTERNATE", "Show alternate element(s) in lists of entries");
+define("_AM_ELE_LINKSRC_LIST_DESC", "Lists of entries can show different elements from the form. For example, you might link to a form called \"Master List of Workshops\", which has the name of each workshop and a code number for it. People choose a workshop by its name, but in lists of entries you want the code number to be shown. This setting also applies when this element is included in a dataset with the API.");
+define("_AM_ELE_LINKSRC_EXPORT_ALTERNATE", "Show alternate element(s) in exported spreadsheets");
+define("_AM_ELE_LINKSRC_EXPORT_DESC", "The spreadsheet will contain the values of all these elements in the cell for this element.");
+define("_AM_ELE_LINKSRC_NO_ELEMENTS", "The link was not saved, because no elements were chosen. Tick at least one element under \"Source element(s)\" on the Options tab.");
+define("_AM_ELE_LINKSRC_OVERRIDE", "Link to an alternate element instead of the chosen display elements");
+define("_AM_ELE_LINKSRC_OVERRIDE_NONE", "No, link to the first element shown");
+define("_AM_ELE_LINKSRC_OVERRIDE_DESC", "The link is normally made to the first element ticked under \"Source element(s)\" on the Options tab. Choose another element here only if the link has to be made to an element that is not shown first. The element the link is made to decides how this form connects to the other one, what a snapshot saves, where new values typed into an autocomplete box are written, and what the default options and their default order are based on.");
+define("_AM_ELE_LINKSRC_OVERRIDE_NO_FORM", "Choose the form the options come from on the Options tab first.");
+// words for the script on the Options tab
+define("_AM_ELE_LINKSRC_JS_LOADING", "Loading the form's elements...");
+define("_AM_ELE_LINKSRC_JS_LOAD_FAILED", "The form's elements could not be loaded. Save your changes and reload the page to try again.");
+define("_AM_ELE_LINKSRC_JS_NO_ELEMENTS", "This form has no elements that hold data.");
+define("_AM_ELE_LINKSRC_JS_OVERRIDE_NOTE", "The link is made to %s, which was chosen on the Advanced tab.");
+
 
 
 

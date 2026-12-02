@@ -2,7 +2,7 @@ const { test, expect } = require('@playwright/test');
 import {
 	login, saveAdminForm, saveFormulizeForm, waitForAdminPageReady, waitForWorkingMessage, createMuseumForm, deleteMuseumFormsTitled,
 	openAllColumnSections, applyColumnChanges, dbQuery, dbPrefix, leavePage,
-	openEntry, entryArea, saveAndCloseEntry, openChangeColumns, showListSearches,
+	openEntry, entryArea, saveAndCloseEntry, openChangeColumns, showListSearches, chooseLinkedSource,
 } from '../../utils';
 
 // An element whose values are encrypted in the database.
@@ -172,7 +172,7 @@ test('A linked element offers the encrypted values as they were typed, and a lis
 	await page.locator('input[name="elements-ele_handle"]').fill(LINK_HANDLE);
 	await page.locator('input[name="elements-ele_colhead"]').fill('Secret choice');
 	await page.getByRole('link', { name: 'Options' }).click();
-	await page.locator('#formlink').selectOption(`${FORM_TITLE}: Secret`);
+	await chooseLinkedSource(page, FORM_TITLE, 'Secret');
 	await saveAdminForm(page);
 
 	// the form offers the values as they were typed: alpha, which E1 and E3 hold, and gamma, which E2 now holds

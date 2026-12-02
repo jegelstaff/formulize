@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-import { login, saveAdminForm, saveFormulizeForm, waitForAdminPageReady, applyColumnChanges, createMuseumForm, deleteMuseumFormsTitled, openEntry, entryArea, saveAndCloseEntry, openChangeColumns } from '../../utils';
+import { login, saveAdminForm, saveFormulizeForm, waitForAdminPageReady, applyColumnChanges, createMuseumForm, deleteMuseumFormsTitled, openEntry, entryArea, saveAndCloseEntry, openChangeColumns, chooseLinkedSource } from '../../utils';
 
 /**
  * T2.10 - a clickable-in-list linked select must render its value as an escaped <a> pointing at the right
@@ -72,7 +72,7 @@ test.describe.serial('T2.10 - clickable linked select renders an escaped link', 
 		await page.locator('input[name="elements-ele_handle"]').fill('xss_linked_value');
 		await page.locator('input[name="elements-ele_colhead"]').fill('Linked Value');
 		await page.getByRole('link', { name: 'Options' }).click();
-		await page.locator('#formlink').selectOption('XSS Link Source: Source Name');
+		await chooseLinkedSource(page, 'XSS Link Source', 'Source Name');
 		// "make these values clickable in lists" - the element radio (ele_value index 7) that triggers the
 		// composeMarkupForList link-building branch under test.
 		await page.locator('input[name="elements-ele_value[7]"][value="1"]').check();

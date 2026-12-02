@@ -635,10 +635,9 @@ function formulize_linkedElementSourceColumns($source_ele_value) {
 	}
 
 	// need to check if an alternative value field has been defined, or if we're in an export and an alterative field for exports has been defined
-	// These two settings cascade, because that is what the admin UI promises. The opt-out option on the export columns setting is labelled
-	// _AM_ELE_VALUEINLIST ("Use the value displayed in the list"), so an export with no export columns of its own falls back to the list columns.
-	// The opt-out option on the list columns setting is labelled _AM_ELE_LINKSELECTEDABOVE ("Use the linked field selected above"), so if those are
-	// not set either, we end up on the linked element's own source column, which is what altFieldSource staying empty gives us below.
+	// These two settings cascade, as formulize_altColumnsAreInEffect() explains: an export with no export columns of its own falls back to
+	// the list columns, and if those are not set either, we end up on the linked element's own source column, which is what altFieldSource
+	// staying empty gives us below. The admin UI relies on this when it saves the settings, see formulize_linkedColumnsFromChoices().
 	// save the value before convertElementIdsToElementHandles()
 	$before_conversion = $sourceMeta[1];
 	$altFieldSource = "";

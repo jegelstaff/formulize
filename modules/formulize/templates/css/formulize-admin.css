@@ -2626,3 +2626,28 @@ html:has(.formulize-admin-ui) #savebutton input {
 
 .admin-ui .fz-popover > .fz-popover__title + * {
   margin-top: calc(var(--fz-spacing) * 1); }
+
+/* a scrolling list of checkboxes, one per line, where Shift and click ticks a range (see formulize-admin.js) */
+.formulize-checkbox-list {
+  max-height: 200px;
+  overflow-y: auto;
+  padding: 5px;
+  margin-top: 5px;
+  border: 1px solid #ccc;
+  background-color: #fff; }
+
+.formulize-checkbox-list label {
+  display: block;
+  margin: 4px 0; }
+
+/* modules/system/style.css gives every li a bullet inside it, and in an autocomplete's menu that bullet takes a line of
+   its own above the item's link, which is a block, so each item was twice as tall as its text */
+.ui-autocomplete .ui-menu-item {
+  list-style: none; }
+
+/* the source controls of a linked element's Options tab */
+#linked-source-controls .linked-source-heading {
+  margin-bottom: 0; }
+
+#linked-source-controls .formulize-checkbox-list {
+  max-width: 40em; }

@@ -101,7 +101,6 @@
 	  </fieldset>
 	</div>
 
-		<{include file="db:admin/alternate_fields_for_linked_elements.html"}>
 
 	</div>
 </div>
@@ -144,7 +143,8 @@
  	alert("WARNING: You may lose data when changing the multiple selection of your List box!");
  });
 
- $("#formlink").change(function() {
+ // choosing another form for the options to come from. See formulizeLinkedSourceControls() in formulize-admin.js
+ $("#linked_source_fid").change(function() {
 		$("#yes").attr('checked',1);
 		$("[name=reload_option_page]").val(1);
 		$("#filterdiv").empty();
@@ -160,14 +160,6 @@
  $("[name=addoption]").click(function () {
 		$("#no").attr('checked',1);
  })
-
- $("[name=ele_value[0]]").keydown(function () {
-	$("#no").attr('checked',1);
-	$("#formlink").val('none');
-	$("#filterdiv").empty();
-	$("#filterdiv").append('<p>The options are not linked.</p>');
-
- });
 
     $("#snapshot-<{$content.ele_value.snapshot}>").attr('checked',1);
 		$("#selfreference-<{$content.ele_value.selfreference}>").attr('checked',1);
@@ -202,7 +194,7 @@
 
 
     function showHideLinkedSourceMapping() {
-        if ($('input[name="linked_yesno"]:checked').val() == 1 && $('[name="elements_listordd"]:checked').val()==2 && $('[name="elements-ele_value\\[snapshot\\]"]:checked').val() != 1 && $('[name="elements-ele_value\\[16\\]"]:checked').val() == 1 && $('#formlink').val() != 'none') {
+        if ($('input[name="linked_yesno"]:checked').val() == 1 && $('[name="elements_listordd"]:checked').val()==2 && $('[name="elements-ele_value\\[snapshot\\]"]:checked').val() != 1 && $('[name="elements-ele_value\\[16\\]"]:checked').val() == 1 && $('#linked_source_fid').val()) {
             if($('#linkedsourcemapping').css('display') == 'none') {
                 $('#linkedsourcemapping').show(200);
             }
@@ -226,7 +218,7 @@
             showHideLinkedSourceMapping();
         });
 
-        $('#formlink').change(function() {
+        $('#linked_source_fid').change(function() {
             showHideLinkedSourceMapping();
 	});
 

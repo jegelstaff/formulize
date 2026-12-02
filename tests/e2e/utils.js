@@ -978,6 +978,84 @@ export async function selectAutocompleteOption(page, input, optionText, opts = {
 }
 
 /**
+ * Tick exactly the checkboxes with these captions in a list of checkboxes, and untick the rest.
+ *
+ * @param {object} list Locator for the list's container
+ * @param {string[]} captions The captions to tick
+ */
+async function tickExactly(list, captions) {
+	const boxes = list.getByRole('checkbox');
+	await expect(boxes.first()).toBeVisible({ timeout: 30000 });
+	const count = await boxes.count();
+	for (let i = 0; i < count; i++) {
+		const box = boxes.nth(i);
+		const caption = ((await box.locator('xpath=..').textContent()) || '').trim();
+		if (captions.includes(caption)) {
+			await box.check();
+		} else {
+			await box.uncheck();
+		}
+	}
+	for (const caption of captions) {
+		await expect(list.getByRole('checkbox', { name: caption, exact: true })).toBeChecked();
+	}
+}
+
+/**
+ * On a linked element's Options tab, choose the form its options come from, and tick exactly the elements to show.
+ * The Options tab must be showing. The first element shown is the one the link is made to, unless the Advanced tab
+ * says otherwise. Choosing a different form loads its elements over AJAX, so this waits for them.
+ *
+ * @param {object} page Playwright page
+ * @param {string} formTitle The form's title, as the form autocomplete lists it
+ * @param {string|string[]} elementCaptions The caption of the element to show, or of each of them
+ */
+export async function chooseLinkedSource(page, formTitle, elementCaptions) {
+	const captions = Array.isArray(elementCaptions) ? elementCaptions : [elementCaptions];
+	const formInput = page.locator('#linked-source-form');
+	await expect(formInput).toBeVisible({ timeout: 30000 });
+	if ((await formInput.inputValue()) !== formTitle) {
+		await selectAutocompleteOption(page, formInput, formTitle);
+	}
+	await expect(formInput).toHaveValue(formTitle);
+	await tickExactly(page.locator('#linked-source-display'), captions);
+}
+
+/**
+ * On a linked element's Advanced tab, choose the element the link is made to, when it isn't the first element shown,
+ * or pass null to link to the first element shown. Goes back to the Options tab afterwards.
+ *
+ * @param {object} page Playwright page
+ * @param {string|null} elementCaption The caption of the element to link to, or null
+ */
+export async function chooseLinkedSourceOverride(page, elementCaption) {
+	await page.getByRole('link', { name: 'Advanced', exact: true }).click();
+	const select = page.locator('#linked-source-override-select');
+	await expect(select).toBeVisible({ timeout: 30000 });
+	await select.selectOption(elementCaption === null ? '' : { label: elementCaption });
+	await page.getByRole('link', { name: 'Options', exact: true }).click();
+	await expect(page.locator('#linked-source-form')).toBeVisible({ timeout: 30000 });
+}
+
+/**
+ * On a linked element's Options tab, show different elements in lists of entries or in exported spreadsheets from the
+ * ones shown in the form, or pass null to show the same.
+ *
+ * @param {object} page Playwright page
+ * @param {string} where 'list' or 'export'
+ * @param {string[]|null} elementCaptions The captions of the elements to show there, or null for the same as the form
+ */
+export async function chooseLinkedAlternateElements(page, where, elementCaptions) {
+	const alternate = page.locator(where === 'list' ? '#linked_list_alternate' : '#linked_export_alternate');
+	if (elementCaptions === null) {
+		await alternate.uncheck();
+		return;
+	}
+	await alternate.check();
+	await tickExactly(page.locator(where === 'list' ? '#linked-source-list' : '#linked-source-export'), elementCaptions);
+}
+
+/**
  * Use the EAU default-groups autocomplete to add a group as a default
  * membership. Returns the data-groupid attribute of the resulting
  * `.default-group-item`, which subsequent helpers reference.

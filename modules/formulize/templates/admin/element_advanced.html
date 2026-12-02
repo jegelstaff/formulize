@@ -86,6 +86,10 @@
 	</div>
 <{/if}>
 
+<{if $content.linkedSourceOverride}>
+	<{include file="db:admin/element_linked_source_override.html"}>
+<{/if}>
+
 <{if $content.advancedTypeTemplate}>
 	<{include file=$content.advancedTypeTemplate}>
 <{/if}>

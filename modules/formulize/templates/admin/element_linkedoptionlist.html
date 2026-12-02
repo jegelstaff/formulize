@@ -1,8 +1,48 @@
 <div class="form-item">
 	<fieldset>
-		<legend>What is the source of the options the user can choose from?</legend>
+		<legend><{$smarty.const._AM_ELE_LINKSRC_LEGEND}></legend>
 		<div id="linkedSourceOptions">
-			<{$content.linkedoptions}>
+			<{if $content.linkedSourceJson}>
+			<div id="linked-source-controls">
+				<input type="hidden" id="linked_source_fid" name="linked_source_fid" value="<{if $content.linkedSource.fid}><{$content.linkedSource.fid}><{/if}>">
+				<input type="hidden" id="linked_source_override" name="linked_source_override" value="<{if $content.linkedSource.override}><{$content.linkedSource.override}><{/if}>">
+				<p>
+					<label for="linked-source-form"><b><{$smarty.const._AM_ELE_LINKSRC_FORM}></b></label><br>
+					<input type="text" id="linked-source-form" size="50" placeholder="<{$smarty.const._AM_ELE_LINKSRC_FORM_PLACEHOLDER}>" autocomplete="off">
+				</p>
+				<p id="linked-source-message" style="display: none;"></p>
+				<div id="linked-source-elements" style="display: none;">
+					<p class="linked-source-heading"><b><{$smarty.const._AM_ELE_LINKSRC_DISPLAY}></b></p>
+					<div id="linked-source-display" class="formulize-checkbox-list" role="group" aria-label="<{$smarty.const._AM_ELE_LINKSRC_DISPLAY}>"></div>
+					<p id="linked-source-override-note" style="display: none;"></p>
+					<div class="description">
+						<p><{$smarty.const._AM_ELE_LINKSRC_DISPLAY_DESC}></p>
+					</div>
+
+					<p><label for="linked_list_alternate"><input type="checkbox" id="linked_list_alternate" name="linked_list_alternate" value="1"> <{$smarty.const._AM_ELE_LINKSRC_LIST_ALTERNATE}></label></p>
+					<div id="linked-source-list-choice" style="display: none;">
+						<div id="linked-source-list" class="formulize-checkbox-list" role="group" aria-label="<{$smarty.const._AM_ELE_LINKSRC_LIST_ALTERNATE}>"></div>
+						<div class="description">
+							<p><{$smarty.const._AM_ELE_LINKSRC_LIST_DESC}></p>
+						</div>
+					</div>
+
+					<p><label for="linked_export_alternate"><input type="checkbox" id="linked_export_alternate" name="linked_export_alternate" value="1"> <{$smarty.const._AM_ELE_LINKSRC_EXPORT_ALTERNATE}></label></p>
+					<div id="linked-source-export-choice" style="display: none;">
+						<div id="linked-source-export" class="formulize-checkbox-list" role="group" aria-label="<{$smarty.const._AM_ELE_LINKSRC_EXPORT_ALTERNATE}>"></div>
+						<div class="description">
+							<p><{$smarty.const._AM_ELE_LINKSRC_EXPORT_DESC}></p>
+						</div>
+					</div>
+				</div>
+			</div>
+			<script type="text/javascript">
+				// after the whole page is there, because the Advanced tab, which comes later, has a control this sets up
+				jQuery(document).ready(function() {
+					formulizeLinkedSourceControls(<{$content.linkedSourceJson}>);
+				});
+			</script>
+			<{/if}>
 
 			<{if $content.adminCanAllowMultipleValues}>
 				<br>

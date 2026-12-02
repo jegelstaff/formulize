@@ -132,9 +132,9 @@
 		<fieldset>
 			<legend><label class="question"><{$smarty.const._AM_PERMISSIONS_INHERIT_CHILDREN}></label></legend>
 			<p><{$smarty.const._AM_PERMISSIONS_INHERIT_CHILDREN_EXPLAIN}></p>
-			<div style="max-height:200px;overflow-y:auto;padding:5px;border:1px solid #ccc;margin-top:5px;">
+			<div class="formulize-checkbox-list">
 				<{foreach from=$content.allFormsForInheritance key=formId item=formTitle}>
-					<div style="margin:4px 0;"><label><input type="checkbox" class="inherit_form_checkbox" name="child_perm_fids[]" value="<{$formId}>"<{if $content.childFormIds[$formId]}> checked="checked"<{/if}>> <{$formTitle}></label></div>
+					<div><label><input type="checkbox" class="inherit_form_checkbox" name="child_perm_fids[]" value="<{$formId}>"<{if $content.childFormIds[$formId]}> checked="checked"<{/if}>> <{$formTitle}></label></div>
 				<{/foreach}>
 			</div>
 		</fieldset>
@@ -452,21 +452,6 @@ $("#parent_perm_fid_select").change(function () {
 $("#showperms_filter").click(function () {
 	$("[name=useselection]").val(1);
 	formulize_reload();
-});
-
-// --- Shift-click for child form checkboxes ---
-var lastCheckedInheritForm = null;
-$('.inherit_form_checkbox').live('click', function (e) {
-	if (lastCheckedInheritForm && e.shiftKey) {
-		var checkboxes = $('.inherit_form_checkbox');
-		var start = checkboxes.index(this);
-		var end = checkboxes.index(lastCheckedInheritForm);
-		var newState = lastCheckedInheritForm.checked;
-		checkboxes.slice(Math.min(start, end), Math.max(start, end) + 1).each(function () {
-			this.checked = newState;
-		});
-	}
-	lastCheckedInheritForm = this;
 });
 
 // --- Existing permission UI handlers ---

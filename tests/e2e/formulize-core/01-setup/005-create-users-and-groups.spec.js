@@ -22,6 +22,7 @@ import {
 	showPermissionsFor,
 	openApplicationAccordion,
 	showListSearches,
+	chooseLinkedSource,
 } from '../../utils';
 
 test.use({ baseURL: E2E_TEST_BASE_URL });
@@ -245,12 +246,9 @@ test.describe('D. Create Staff EAU form and its custom elements', () => {
 		await waitForAdminPageReady(page);
 		await page.locator('input[name="elements-ele_caption"]').fill('Department');
 		await page.locator('input[name="elements-ele_handle"]').fill('staff_department');
-		// Source the linked list from Departments / Name. The element-edit
-		// page exposes the combined "Form: Element" picker as #formlink
-		// (same pattern existing tests use for linked-checkbox elements —
-		// see 010-create-forms-and-elements.spec.js:643).
+		// Source the linked list from Departments / Name
 		await page.getByRole('link', { name: 'Options' }).click();
-		await page.locator('#formlink').selectOption('Departments: Name');
+		await chooseLinkedSource(page, 'Departments', 'Name');
 		await saveAdminForm(page);
 		await expect(page.getByRole('heading')).toContainText('Department');
 	});

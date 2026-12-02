@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 import { E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD, E2E_TEST_BASE_URL } from '../config';
-import { login, saveAdminForm, waitForAdminPageReady, addElementForm, ElementType, openElementAccordion, deleteElement, setCodeMirrorValue, showPermissionsFor, openApplicationAccordion, waitForJQueryAnimations } from '../../utils';
+import { login, saveAdminForm, waitForAdminPageReady, addElementForm, ElementType, openElementAccordion, deleteElement, setCodeMirrorValue, showPermissionsFor, openApplicationAccordion, waitForJQueryAnimations, chooseLinkedSource, chooseLinkedAlternateElements, chooseLinkedSourceOverride } from '../../utils';
 
 test.use({ baseURL: E2E_TEST_BASE_URL });
 
@@ -476,7 +476,7 @@ test.describe('Exhibits Elements', async () => {
 		await page.locator('input[name="elements-ele_colhead"]').fill('Collections');
   	await page.locator('input[name="elements-ele_handle"]').fill('exhibits_collections');
 		await page.getByRole('link', { name: 'Options' }).click();
-  	await page.locator('#formlink').selectOption('Collections: Name');
+  	await chooseLinkedSource(page, 'Collections', 'Name');
 		await page.getByRole('radio', { name: 'Allowed', exact: true }).check();
 		// each department's staff are offered the collections their own department made, and the curators' (02-validate/060)
 		await page.locator('#element-formlink_scope').selectOption('Departments - All Users');
@@ -492,13 +492,14 @@ test.describe('Exhibits Elements', async () => {
 	  await page.locator('input[name="elements-ele_colhead"]').fill('Artifacts');
 		await page.locator('input[name="elements-ele_handle"]').fill('exhibits_artifacts');
   	await page.getByRole('link', { name: 'Options' }).click();
-  	await page.locator('#formlink').selectOption('Artifacts: Short name');
+  	await chooseLinkedSource(page, 'Artifacts', 'Short name');
 		await page.getByRole('radio', { name: 'Allowed', exact: true }).check();
 		await page.getByRole('checkbox', { name: 'Create a Subform interface' }).check();
   	await saveAdminForm(page);
-		await page.locator('[id="elements-ele_value\\[17\\]"]').selectOption(['Artifacts: ID Number', 'Artifacts: Short name']);
-		await page.locator('[id="elements-ele_value\\[10\\]"]').selectOption(['Artifacts: ID Number', 'Artifacts: Short name']);
-		await page.locator('[id="elements-ele_value\\[11\\]"]').selectOption(['Artifacts: ID Number', 'Artifacts: Short name']);
+		// the options show the artifact's ID number with its short name, everywhere, and the link stays on the short name
+		await chooseLinkedSource(page, 'Artifacts', ['ID Number', 'Short name']);
+		await chooseLinkedSourceOverride(page, 'Short name');
+		await expect(page.locator('#linked-source-override-note')).toContainText('Short name');
 		await saveAdminForm(page);
 		await expect(page.getByRole('heading')).toContainText('Artifacts');
 	});
@@ -549,7 +550,7 @@ test.describe('Surveys Elements', async () => {
 		await page.locator('input[name="elements-ele_handle"]').fill('surveys_exhibit');
 		await page.locator('input[name="elements-ele_colhead"]').fill('Exhibit');
   	await page.getByRole('link', { name: 'Options' }).click();
-  	await page.locator('#formlink').selectOption('Exhibits: Name');
+  	await chooseLinkedSource(page, 'Exhibits', 'Name');
 		await page.getByRole('checkbox', { name: 'Create a Subform interface' }).check();
 		await saveAdminForm(page);
 		await expect(page.getByRole('heading')).toContainText('Exhibit');
@@ -562,11 +563,12 @@ test.describe('Surveys Elements', async () => {
   	await page.locator('input[name="elements-ele_colhead"]').fill('Favourite artifact');
 		await page.locator('input[name="elements-ele_handle"]').fill('surveys_favourite_artifact');
   	await page.getByRole('link', { name: 'Options' }).click();
-  	await page.locator('#formlink').selectOption('Artifacts: Short name');
+  	await chooseLinkedSource(page, 'Artifacts', 'Short name');
 		await saveAdminForm(page);
 		await page.locator('[id="elements-ele_value\\[optionsLimitByElement\\]"]').selectOption('Exhibits: Artifacts shown in the exhibit');
-	  await page.locator('[id="elements-ele_value\\[10\\]"]').selectOption(['Artifacts: ID Number', 'Artifacts: Short name']);
-		await page.locator('[id="elements-ele_value\\[11\\]"]').selectOption(['Artifacts: ID Number', 'Artifacts: Short name']);
+		// lists and spreadsheets show the artifact's ID number with its short name
+		await chooseLinkedAlternateElements(page, 'list', ['ID Number', 'Short name']);
+		await chooseLinkedAlternateElements(page, 'export', ['ID Number', 'Short name']);
 		await saveAdminForm(page);
   	await page.locator('#new_optionsLimitByElementFilter_element').selectOption('Name');
   	await page.locator('#new_optionsLimitByElementFilter_term').fill('{surveys_exhibit}');
@@ -646,7 +648,7 @@ test.describe('Create linked fields and settings', async () => {
 		await page.locator('input[name="elements-ele_caption"]').fill('Donor');
 		await page.locator('input[name="elements-ele_handle"]').fill('artifacts_donor');
   	await page.getByRole('link', { name: 'Options' }).click();
-    await page.locator('#formlink').selectOption('Donors: Name');
+    await chooseLinkedSource(page, 'Donors', 'Name');
     await page.getByRole('link', { name: 'Display Settings' }).click();
     await page.locator('#new_elementfilter_element').selectOption('Donated to museum');
     await page.locator('#new_elementfilter_term').fill('Yes');
@@ -676,7 +678,7 @@ test.describe('Create linked fields and settings', async () => {
 		await page.locator('input[name="elements-ele_caption"]').fill('Collections');
 		await page.locator('input[name="elements-ele_handle"]').fill('artifacts_collections');
     await page.getByRole('link', { name: 'Options' }).click();
-    await page.locator('#formlink').selectOption('Collections: Name');
+    await chooseLinkedSource(page, 'Collections', 'Name');
 	  // each department's staff are offered the collections their own department made, and the curators' (02-validate/060)
 	  await page.locator('#element-formlink_scope').selectOption('Departments - All Users');
 	  await page.getByText('Yes. Only use groups that the').click();

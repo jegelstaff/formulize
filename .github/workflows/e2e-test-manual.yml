@@ -251,6 +251,10 @@ jobs:
       if: ${{ matrix.php && !cancelled() && (success() || steps.containers.outcome == 'success') }}
       run: docker exec formulize-web-1 php /var/www/html/tests/other_text_values_test.php
 
+    - name: PHP logic tests (a linked element's Options tab and the source settings it stores)
+      if: ${{ matrix.php && !cancelled() && (success() || steps.containers.outcome == 'success') }}
+      run: docker exec formulize-web-1 php /var/www/html/tests/linked_source_admin_mapping_test.php
+
     - name: PHP logic tests (every theme's screen defaults are complete)
       if: ${{ matrix.php && !cancelled() && (success() || steps.containers.outcome == 'success') }}
       run: docker exec formulize-web-1 php /var/www/html/tests/screen_defaults_test.php

@@ -300,7 +300,27 @@ define("_AM_ELE_FORMLINK_SCOPEFILTER_ADDCON", "Ajouter une autre condition");
 define("_AM_ELE_FORMLINK_SCOPEFILTER_ALL", "Pas de filtre en action (effacer les filtres).");
 define("_AM_ELE_FORMLINK_SCOPEFILTER_CON", "Filtrer les options basées sur ces conditions:");
 define("_AM_ELE_FORMLINK_SCOPEFILTER_DESC", "Si vous liez à des valeurs d'un autre formulaire, vous souhaiterez peut être limiter les valeurs inclues dans cette liste en se basant sur certaines propriétés des valeurs dans l'autre formulaire.  Par exemple, si vous liez des noms de taches à un formulaire de taches, vous souhaiterez peut être ne voir que les taches incomplètes.  S'il y a une question dans le formulaire de taches demandant si la tache est complète, vous pouvez spécifier un filtre: \"Tache complètée = Non\".<br><br>Si les options sont de types {FULLNAMES} ou {USERNAMES}, et que vous utilisez un formulaire de profil personnalisé en conjonction avec le module d'enregistrement, vous pouvez filtrer les noms en vous basant sur le formulaire de profil.");
-define("_AM_ELE_FORMLINK_SCOPEFILTER_REFRESHHINT", "(Si la première liste est vide, cliquer sur le bouton 'Ajouter une autre condition' pour la rafraichir it.)");
+// la source des options d'un élément lié, dans son onglet Options
+define("_AM_ELE_LINKSRC_LEGEND", "D'où viennent les options que l'utilisateur peut choisir ?");
+define("_AM_ELE_LINKSRC_FORM", "Formulaire source");
+define("_AM_ELE_LINKSRC_FORM_PLACEHOLDER", "Tapez pour trouver un formulaire");
+define("_AM_ELE_LINKSRC_DISPLAY", "Élément(s) source");
+define("_AM_ELE_LINKSRC_DISPLAY_DESC", "Les options sont les valeurs de ces éléments dans chaque entrée du formulaire. Si vous en cochez plusieurs, elles sont affichées ensemble. Pour cocher ou décocher plusieurs éléments à la suite, cliquez sur le premier, puis maintenez la touche Maj enfoncée et cliquez sur le dernier.");
+define("_AM_ELE_LINKSRC_LIST_ALTERNATE", "Afficher d'autres éléments dans les listes d'entrées");
+define("_AM_ELE_LINKSRC_LIST_DESC", "Les listes d'entrées peuvent afficher d'autres éléments que le formulaire. Par exemple, vous pourriez lier cet élément à un formulaire appelé « Liste des ateliers », qui contient le nom de chaque atelier et son numéro de code. Les gens choisissent un atelier par son nom, mais dans les listes d'entrées, vous voulez afficher le numéro de code. Ce réglage s'applique aussi quand cet élément fait partie d'un jeu de données obtenu avec l'API.");
+define("_AM_ELE_LINKSRC_EXPORT_ALTERNATE", "Afficher d'autres éléments dans les feuilles de calcul exportées");
+define("_AM_ELE_LINKSRC_EXPORT_DESC", "La feuille de calcul contiendra les valeurs de tous ces éléments dans la cellule de cet élément.");
+define("_AM_ELE_LINKSRC_NO_ELEMENTS", "Le lien n'a pas été enregistré, car aucun élément n'a été choisi. Cochez au moins un élément sous « Élément(s) source » dans l'onglet Options.");
+define("_AM_ELE_LINKSRC_OVERRIDE", "Lier à un autre élément que les éléments affichés");
+define("_AM_ELE_LINKSRC_OVERRIDE_NONE", "Non, lier au premier élément affiché");
+define("_AM_ELE_LINKSRC_OVERRIDE_DESC", "Le lien est normalement fait avec le premier élément coché sous « Élément(s) source » dans l'onglet Options. Ne choisissez un autre élément ici que si le lien doit être fait avec un élément qui n'est pas affiché en premier. L'élément lié détermine comment ce formulaire est relié à l'autre, ce qu'un instantané enregistre, où sont écrites les nouvelles valeurs tapées dans une boîte d'autocomplétion, et sur quoi reposent les options par défaut et leur ordre par défaut.");
+define("_AM_ELE_LINKSRC_OVERRIDE_NO_FORM", "Choisissez d'abord, dans l'onglet Options, le formulaire d'où viennent les options.");
+// mots pour le script de l'onglet Options
+define("_AM_ELE_LINKSRC_JS_LOADING", "Chargement des éléments du formulaire...");
+define("_AM_ELE_LINKSRC_JS_LOAD_FAILED", "Les éléments du formulaire n'ont pas pu être chargés. Enregistrez vos modifications et rechargez la page pour réessayer.");
+define("_AM_ELE_LINKSRC_JS_NO_ELEMENTS", "Ce formulaire n'a aucun élément qui contient des données.");
+define("_AM_ELE_LINKSRC_JS_OVERRIDE_NOTE", "Le lien est fait avec %s, choisi dans l'onglet Avancé.");
+define("_AM_ELE_FORMLINK_SCOPEFILTER_REFRESHHINT","(Si la première liste est vide, cliquer sur le bouton 'Ajouter une autre condition' pour la rafraichir it.)");
 define("_AM_ELE_FORMLINK_SCOPELIMIT_NO", "Utiliser tous ces groupes");
 define("_AM_ELE_FORMLINK_SCOPELIMIT_YES", "Utiliser seulement les groupes dont l'utilisateur est actuellement membre");
 define("_AM_ELE_FORMLINK_SCOPE_ALL", "Utiliser tous les groupes");

@@ -1,0 +1,16 @@
+<div class="form-item">
+	<fieldset>
+		<legend><label for="linked-source-override-select" class="question"><{$smarty.const._AM_ELE_LINKSRC_OVERRIDE}></label></legend>
+		<{* The choice is copied into the Options tab's form, by formulizeLinkedSourceControls() in formulize-admin.js, which
+		also fills in the elements. It has no name, so this tab's own save leaves the link alone. *}>
+		<p id="linked-source-override-choice">
+			<select id="linked-source-override-select">
+				<option value=""><{$smarty.const._AM_ELE_LINKSRC_OVERRIDE_NONE}></option>
+			</select>
+		</p>
+		<p id="linked-source-override-no-form" style="display: none;"><{$smarty.const._AM_ELE_LINKSRC_OVERRIDE_NO_FORM}></p>
+		<div class="description">
+			<p><{$smarty.const._AM_ELE_LINKSRC_OVERRIDE_DESC}></p>
+		</div>
+	</fieldset>
+</div>

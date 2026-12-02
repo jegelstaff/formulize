@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-import { login, saveAdminForm, saveFormulizeForm, waitForAdminPageReady, setCodeMirrorValue, createMuseumForm, deleteMuseumFormsTitled, conditionalChecksFinished, leavePage, autocompleteBox, dbQuery, dbPrefix, openEntry, entryArea } from '../../utils';
+import { login, saveAdminForm, saveFormulizeForm, waitForAdminPageReady, setCodeMirrorValue, createMuseumForm, deleteMuseumFormsTitled, conditionalChecksFinished, leavePage, autocompleteBox, dbQuery, dbPrefix, openEntry, entryArea, chooseLinkedSource } from '../../utils';
 
 /**
  * A new value typed into an autocomplete is saved in the linked form once, when the entry is saved (issue #734).
@@ -63,7 +63,7 @@ test.describe.serial('New values in an autocomplete are saved once', () => {
 		await page.locator('input[name="elements-ele_caption"]').fill('Pick 734');
 		await page.locator('input[name="elements-ele_handle"]').fill('nv734_pick');
 		await page.getByRole('link', { name: 'Options' }).click();
-		await page.locator('#formlink').selectOption(`${SOURCE_TITLE}: Name`);
+		await chooseLinkedSource(page, SOURCE_TITLE, 'Name');
 		await page.getByRole('radio', { name: 'Allowed', exact: true }).check();
 		await page.locator('[id="elements-ele_value[16]-1"]').check();
 		await saveAdminForm(page);

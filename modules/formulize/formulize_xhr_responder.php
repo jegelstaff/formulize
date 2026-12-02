@@ -77,6 +77,7 @@ if($op != "check_for_unique_value"
    AND $op != 'validate_php_code'
    AND $op != 'get_views_for_form'
 	 AND $op != 'get_form_screens_for_form'
+	 AND $op != 'get_linked_source_elements'
 	 AND $op != 'group_member_search'
 	 AND $op != 'entry_group_search'
 	 AND $op != 'render_conditions_filter_ui'
@@ -320,6 +321,15 @@ switch($op) {
       print json_encode(array('val'=>'invalidelement', 'key'=>'de_'.$elementObject->getVar('id_form').'_'.$entry.'_'.$elementObject->getVar('ele_id'), 'leave'=>$leave));
     }
     break;
+
+	// the elements a linked element's Options tab offers, when someone chooses the form its options come from
+	case 'get_linked_source_elements':
+		if(!$xoopsUser OR !$xoopsUser->isAdmin(getFormulizeModId())) {
+			exit();
+		}
+		header('Content-Type: application/json');
+		print json_encode(array('elements' => formulize_adminElementChoicesForForm(intval($_GET['fid']))));
+		break;
 
   case 'get_element_option_list':
     include_once XOOPS_ROOT_PATH . "/modules/formulize/include/functions.php";

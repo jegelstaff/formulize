@@ -2,7 +2,7 @@ const { test, expect } = require('@playwright/test');
 import {
 	login, saveAdminForm, saveFormulizeForm, waitForAdminPageReady, waitForWorkingMessage, createMuseumForm, deleteMuseumFormsTitled,
 	openAllColumnSections, applyColumnChanges, dbQuery, dbPrefix,
-	openEntry, entryArea, saveAndCloseEntry, openChangeColumns, showListSearches,
+	openEntry, entryArea, saveAndCloseEntry, openChangeColumns, showListSearches, chooseLinkedSource,
 } from '../../utils';
 
 /**
@@ -89,7 +89,7 @@ test.describe.serial('T3.6 - linked checkbox option labels are escaped in the fo
 		await page.locator('input[name="elements-ele_caption"]').fill('Linked Choice');
 		await page.locator('input[name="elements-ele_handle"]').fill('cblink_choice');
 		await page.getByRole('link', { name: 'Options' }).click();
-		await page.locator('#formlink').selectOption('XSS CBLink Source: Source Name');
+		await chooseLinkedSource(page, 'XSS CBLink Source', 'Source Name');
 		await saveAdminForm(page);
 
 		// a list's filters offer only the values that its entries have, so this entry ticks both source entries

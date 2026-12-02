@@ -164,9 +164,16 @@ class formulizeCheckboxElementHandler extends formulizeBaseClassForListsElementH
         // setup group list. Entry groups are left out, because saving the element adds them for each template group that is selected
         $dataToSendToTemplate['formlink_scope_options'] = array('all'=>_AM_ELE_FORMLINK_SCOPE_ALL) + formulizeHandler::getGroupOptionsForAdminLists();
 
-        // $selectedLinkElementId can be used later to initialize a set of filters, if we add that to checkboxes.
-        list($formlink, $selectedLinkElementId) = createFieldList($ele_value[2]);
-        $dataToSendToTemplate['linkedoptions'] = $formlink->render();
+        // the form and elements the options come from, and which elements lists and spreadsheets show. The override of
+        // the source element is on the Advanced tab, because it is rarely needed.
+        $selectedLinkElementId = 0;
+        $advancedTabValues = array();
+        if($this->create()->isLinked) {
+            $dataToSendToTemplate['linkedSource'] = formulize_linkedSourceAdminState($ele_value[2] ?? null, $ele_value[EV_MULTIPLE_FORM_COLUMNS] ?? null, $ele_value[EV_MULTIPLE_LIST_COLUMNS] ?? null, $ele_value[EV_MULTIPLE_SPREADSHEET_COLUMNS] ?? null);
+            $dataToSendToTemplate['linkedSourceJson'] = formulize_linkedSourceAdminJson($dataToSendToTemplate['linkedSource']);
+            $advancedTabValues['linkedSourceOverride'] = $dataToSendToTemplate['linkedSource'];
+            $selectedLinkElementId = $dataToSendToTemplate['linkedSource']['sourceId'];
+        }
 				$element_handler = xoops_getmodulehandler('elements', 'formulize');
         $selectedElementObject = $selectedLinkElementId ? $element_handler->get($selectedLinkElementId) : null;
 
@@ -185,24 +192,6 @@ class formulizeCheckboxElementHandler extends formulizeBaseClassForListsElementH
 			list($optionSortOrder, $selectedOptionsSortOrder) = createFieldList($ele_value[12], false, $selectedElementObject->getVar('id_form'), "elements-ele_value[12]", _AM_ELE_LINKFIELD_ITSELF);
 			$dataToSendToTemplate['optionSortOrder'] = $optionSortOrder->render();
 
-            // list of elements to display when showing this element in a list
-            list($listValue, $selectedListValue) = createFieldList($ele_value[EV_MULTIPLE_LIST_COLUMNS], false, $selectedElementObject->getVar('id_form'),
-                "elements-ele_value[".EV_MULTIPLE_LIST_COLUMNS."]", _AM_ELE_LINKSELECTEDABOVE, true);
-            $listValue->setValue($ele_value[EV_MULTIPLE_LIST_COLUMNS]); // mark the current selections in the form element
-            $dataToSendToTemplate['listValue'] = $listValue->render();
-
-            // list of elements to display when showing this element as an html form element (in form or list screens)
-            list($displayElements, $selectedListValue) = createFieldList($ele_value[EV_MULTIPLE_FORM_COLUMNS], false, $selectedElementObject->getVar('id_form'),
-                "elements-ele_value[".EV_MULTIPLE_FORM_COLUMNS."]", _AM_ELE_LINKSELECTEDABOVE, true);
-            $displayElements->setValue($ele_value[EV_MULTIPLE_FORM_COLUMNS]); // mark the current selections in the form element
-            $dataToSendToTemplate['displayElements'] = $displayElements->render();
-
-            // list of elements to export to spreadsheet
-            list($exportValue, $selectedExportValue) = createFieldList($ele_value[EV_MULTIPLE_SPREADSHEET_COLUMNS], false, $selectedElementObject->getVar('id_form'),
-                "elements-ele_value[".EV_MULTIPLE_SPREADSHEET_COLUMNS."]", _AM_ELE_VALUEINLIST, true);
-            $exportValue->setValue($ele_value[EV_MULTIPLE_SPREADSHEET_COLUMNS]); // mark the current selections in the form element
-            $dataToSendToTemplate['exportValue'] = $exportValue->render();
-
 						// subform interface link
 						$form_handler = xoops_getmodulehandler('forms', 'formulize');
 						if($mainFormObject = $form_handler->get($selectedElementObject->getVar('id_form'))) {
@@ -216,12 +205,13 @@ class formulizeCheckboxElementHandler extends formulizeBaseClassForListsElementH
 
 		} else {
 			$dataToSendToTemplate['optionSortOrder'] = "";
-            $dataToSendToTemplate['exportValue'] = "";
-            $dataToSendToTemplate['displayElements'] = "";
-            $dataToSendToTemplate['listValue'] = "";
 		}
 
-
+        // linked checkboxes have a setting on the Advanced tab too. Other checkboxes keep returning only the Options
+        // tab's values, for any custom element type that extends this one and reads them.
+        if($advancedTabValues) {
+            return array('options-tab-values' => $dataToSendToTemplate, 'advanced-tab-values' => $advancedTabValues);
+        }
         return $dataToSendToTemplate;
     }
 
@@ -246,35 +236,48 @@ class formulizeCheckboxElementHandler extends formulizeBaseClassForListsElementH
 					'checkbox_formlink_anyorall'=>$ele_value['checkbox_formlink_anyorall']
 				); // initialize with the values that we don't need to parse/adjust
 
-        if(isset($_POST['formlink']) AND $_POST['formlink'] != "none") {
-					global $xoopsDB;
-					$sql_link = "SELECT ele_caption, id_form, ele_handle FROM " . $xoopsDB->prefix("formulize") . " WHERE ele_id = " . intval($_POST['formlink']);
-					$res_link = $xoopsDB->query($sql_link);
-					$array_link = $xoopsDB->fetchArray($res_link);
-					$ele_value[2] = formulize_linkedSourceString($array_link['id_form'], intval($_POST['formlink']));
+				// the source controls on the Options tab of linked checkboxes say what the link is made to, and which elements
+				// are shown in the form, in lists and in spreadsheets. Checkboxes that aren't linked don't have them.
+				$currentEleValue = $element->getVar('ele_value');
+				$linkedSource = formulize_linkedSourceFromAdminPost();
+				$linkTo = $linkedSource ? $linkedSource['source'] : null;
+				if($linkedSource AND isset($linkedSource['error'])) {
+					// nothing was chosen to link to, so leave the link as it was
+					print $linkedSource['error'];
+					foreach(array(2, EV_MULTIPLE_FORM_COLUMNS, EV_MULTIPLE_LIST_COLUMNS, EV_MULTIPLE_SPREADSHEET_COLUMNS) as $key) {
+						$ele_value[$key] = isset($currentEleValue[$key]) ? $currentEleValue[$key] : null;
+					}
+				} elseif($linkTo AND $linkTo != "none") {
+					$ele_value[2] = formulize_linkedSourceString($linkedSource['fid'], $linkTo);
+					$ele_value[EV_MULTIPLE_FORM_COLUMNS] = $linkedSource['form'];
+					$ele_value[EV_MULTIPLE_LIST_COLUMNS] = $linkedSource['list'];
+					$ele_value[EV_MULTIPLE_SPREADSHEET_COLUMNS] = $linkedSource['export'];
 					// ensure there is a primary relationship link representing this connection / update existing connection
 					// Get existing linked settings, if any
 					$currentLinkedFormId = 0;
 					$currentLinkedElementId = 0;
-					$currentEleValue = $element->getVar('ele_value');
 					if($element->isLinked) {
 							$currentEleValue2Parts = formulize_linkedSourceParts($currentEleValue[2]);
 							$currentLinkedFormId = $currentEleValue2Parts[0];
 							$currentLinkedElementId = convertElementHandlesToElementIds(array($currentEleValue2Parts[1]));
 							$currentLinkedElementId = $currentLinkedElementId[0];
 					}
-					if(!updateLinkedElementConnectionsInRelationships($element->getVar('fid'), $element->getVar('ele_id'), $array_link['id_form'], $_POST['formlink'], $currentLinkedFormId, $currentLinkedElementId)) {
+					if(!updateLinkedElementConnectionsInRelationships($element->getVar('fid'), $element->getVar('ele_id'), $linkedSource['fid'], $linkTo, $currentLinkedFormId, $currentLinkedElementId)) {
 						print _AM_FRAME_LINK_NO_SOURCE;
 					}
+					// the sort and the filters are drawn for the source element, so show them again for a new one
+					if($linkTo != $currentLinkedElementId) {
+						$_POST['reload_option_page'] = true;
+					}
 					if(isset($_POST['makeSubformInterface']) AND $_POST['makeSubformInterface']) {
-						if(makeSubformInterface($array_link['id_form'], $element->getVar('fid'), $element->getVar('ele_id'))) {
+						if(makeSubformInterface($linkedSource['fid'], $element->getVar('fid'), $element->getVar('ele_id'))) {
 							$_POST['reload_option_page'] = true;
 						}
 					}
 				} else {
           // a user requests to unlink the element and it is currently linked...
           $form_handler = xoops_getmodulehandler('forms', 'formulize');
-          if ($_POST['formlink'] == "none" AND $element->isLinked){
+          if ($linkTo == "none" AND $element->isLinked){
             $form_handler->updateField($element, $element->getVar("ele_handle"), "text");
             // remove any primary relationship link representing this connection
             deleteLinkedElementConnectionsInRelationships($element->getVar('fid'), $element->getVar('ele_id'));

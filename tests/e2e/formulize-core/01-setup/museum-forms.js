@@ -1,5 +1,5 @@
 const { expect } = require('@playwright/test');
-import { saveAdminForm, waitForAdminPageReady, editScreenPage, dbQuery, dbPrefix, sqlEscape, openApplicationAccordion, saveAndCloseEntry } from '../../utils';
+import { saveAdminForm, waitForAdminPageReady, editScreenPage, dbQuery, dbPrefix, sqlEscape, openApplicationAccordion, saveAndCloseEntry, chooseLinkedSource } from '../../utils';
 
 // What the setup specs that add forms to the museum share: 022 adds Locations and Loan Requests, and 023 adds Visits and Offers.
 
@@ -32,9 +32,13 @@ export async function makeRequired(page) {
 	await page.getByRole('group', { name: 'Make this element "required"' }).getByLabel('Yes').check();
 }
 
+// source is the form's title and the element's caption, as 'Form: Element'
 export async function linkToSource(page, source) {
+	const separator = source.indexOf(': ');
+	const formTitle = source.substring(0, separator);
+	const elementCaption = source.substring(separator + 2);
 	await page.getByRole('link', { name: 'Options' }).click();
-	await page.locator('#formlink').selectOption(source);
+	await chooseLinkedSource(page, formTitle, elementCaption);
 }
 
 export async function inheritPermissionsFromArtifacts(page, formTitle) {

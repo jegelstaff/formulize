@@ -6459,11 +6459,12 @@ function convertElementHandlesToElementIds($handles) {
 
 /**
  * Determine whether a set of alternate columns chosen for a linked element is in effect
- * Admins choose these columns from a multiselect field list (see createFieldList) and that list always starts with an opt-out option whose value is 'none'. When that option is part of the selection, the other selections are ignored and the caller falls back to its own default.
+ * They are stored as an array of element ids, or as array('none'), which is what the old multiple selection boxes in the admin UI posted when their opt-out option was selected. When 'none' is part of the value, the other values are ignored and the caller falls back to its own default.
  * We look for 'none' anywhere just to be safe.
- * NOTE: what "fall back to its own default" means is the caller's business, not ours, because the opt-out option is labelled differently depending on which setting it belongs to.
- * For EV_MULTIPLE_LIST_COLUMNS and EV_MULTIPLE_FORM_COLUMNS it is _AM_ELE_LINKSELECTEDABOVE ("Use the linked field selected above"), so the fallback is the linked element's own source column.
- * For EV_MULTIPLE_SPREADSHEET_COLUMNS it is _AM_ELE_VALUEINLIST ("Use the value displayed in the list"), so the fallback is the list columns, which in turn fall back to the source column.
+ * NOTE: what "fall back to its own default" means is the caller's business, not ours, because it differs between the settings.
+ * For EV_MULTIPLE_LIST_COLUMNS and EV_MULTIPLE_FORM_COLUMNS the fallback is the linked element's own source column.
+ * For EV_MULTIPLE_SPREADSHEET_COLUMNS the fallback is the list columns, which in turn fall back to the source column.
+ * The admin UI shows these settings as "Source element(s)", with "Show alternate element(s) in..." for lists and spreadsheets. formulize_linkedChoicesFromColumns() and formulize_linkedColumnsFromChoices() translate between the two.
  * That cascade is implemented in convertForeignKeysToReadableValues in extract.php - it is deliberate, not a missing condition.
  * @param mixed $altColumns The alternate columns value from ele_value, normally an array of element ids, but it can also be a string, or not set at all
  * @return bool True if the alternate columns should be used, false if the caller should fall back to its own default
@@ -6473,6 +6474,269 @@ function formulize_altColumnsAreInEffect($altColumns) {
 		return (bool) $altColumns AND $altColumns != 'none';
 	}
 	return count($altColumns) > 0 AND !in_array('none', $altColumns);
+}
+
+/**
+ * Work out what the Options tab of a linked element shows, from the four settings it stores about its source.
+ * The admin UI asks which elements to show in the form, and whether lists and spreadsheets show the same. The settings
+ * are kept the way they always have been, so this translates. What each stored 'none' means is explained at
+ * formulize_altColumnsAreInEffect(): the form and the list fall back to the source element, and the export falls back to
+ * the list. formulize_linkedColumnsFromChoices() does the reverse, and the two must stay in step.
+ * The values must already be element ids, not handles. formulize_linkedSourceAdminState() does that.
+ * @param int $sourceId The id of the source element, the element the link is made to
+ * @param mixed $formColumns The elements shown in the form, as stored, or 'none'
+ * @param mixed $listColumns The elements shown in lists, as stored, or 'none'
+ * @param mixed $exportColumns The elements exported, as stored, or 'none'
+ * @return array 'display' the elements to tick under "Source element(s)", 'listSame' and 'exportSame' whether lists and
+ * spreadsheets show exactly what the form shows, 'list' and 'export' what they do show, and 'override' the source
+ * element when it is not the first element shown, or 0
+ * @formulizeElement $sourceId one
+ * @formulizeElement $formColumns list
+ * @formulizeElement $listColumns list
+ * @formulizeElement $exportColumns list
+ */
+function formulize_linkedChoicesFromColumns($sourceId, $formColumns, $listColumns, $exportColumns) {
+	$sourceId = intval($sourceId);
+	$formShows = formulize_altColumnsAreInEffect($formColumns) ? array_values(array_map('intval', (array) $formColumns)) : array($sourceId);
+	$listShows = formulize_altColumnsAreInEffect($listColumns) ? array_values(array_map('intval', (array) $listColumns)) : array($sourceId);
+	$exportShows = formulize_altColumnsAreInEffect($exportColumns) ? array_values(array_map('intval', (array) $exportColumns)) : $listShows;
+	return array(
+		'display' => $formShows,
+		'listSame' => $listShows === $formShows,
+		'list' => $listShows,
+		'exportSame' => $exportShows === $formShows,
+		'export' => $exportShows,
+		'override' => $formShows[0] !== $sourceId ? $sourceId : 0
+	);
+}
+
+/**
+ * Work out the four settings a linked element stores about its source, from what was chosen on its Options tab.
+ * The reverse of formulize_linkedChoicesFromColumns(), so an element saved without changes keeps its settings.
+ * The source element is the override chosen on the Advanced tab, or else the first element shown. Each setting is
+ * stored as 'none' when that already means what was chosen, as the old multiple selection boxes did.
+ * @param array $display The ids of the elements ticked under "Source element(s)", in the form's order
+ * @param int $override The id of the element chosen on the Advanced tab to link to instead, or 0
+ * @param bool $listSame Whether lists show the same elements as the form
+ * @param array $list The ids of the elements ticked for lists, used when $listSame is false
+ * @param bool $exportSame Whether spreadsheets show the same elements as the form
+ * @param array $export The ids of the elements ticked for spreadsheets, used when $exportSame is false
+ * @return array|false 'source' the source element id, and 'form', 'list' and 'export' the values to store. False if no
+ * element was chosen at all.
+ * @formulizeElement $display list
+ * @formulizeElement $override one
+ * @formulizeElement $list list
+ * @formulizeElement $export list
+ */
+function formulize_linkedColumnsFromChoices($display, $override, $listSame, $list, $exportSame, $export) {
+	$display = array_values(array_filter(array_map('intval', (array) $display)));
+	$list = array_values(array_filter(array_map('intval', (array) $list)));
+	$export = array_values(array_filter(array_map('intval', (array) $export)));
+	$override = intval($override);
+	if(!$override AND !$display) {
+		return false;
+	}
+	$source = $override ? $override : $display[0];
+	$sourceOnly = array($source);
+	$none = array('none');
+
+	$formShows = $display ? $display : $sourceOnly;
+	$formStore = $formShows === $sourceOnly ? $none : $formShows;
+
+	if($listSame) {
+		$listShows = $formShows;
+		$listStore = $formStore;
+	} else {
+		$listShows = $list ? $list : $sourceOnly;
+		$listStore = $listShows === $sourceOnly ? $none : $listShows;
+	}
+
+	if($exportSame) {
+		$exportShows = $formShows;
+	} else {
+		$exportShows = $export ? $export : $listShows;
+	}
+	$exportStore = $exportShows === $listShows ? $none : $exportShows;
+
+	return array('source' => $source, 'form' => $formStore, 'list' => $listStore, 'export' => $exportStore);
+}
+
+/**
+ * The elements of a form that the Options tab of a linked element offers, as the source or as the elements to show.
+ * Only elements that hold data are offered, plus any that are already chosen, so that a setting made before is shown.
+ * @param int $fid The form whose elements are wanted
+ * @param array $alsoInclude Ids of elements to include even if they hold no data
+ * @return array Each element as array('id' => id, 'caption' => plain text caption), in the form's order
+ * @formulizeElement $alsoInclude list
+ */
+function formulize_adminElementChoicesForForm($fid, $alsoInclude = array()) {
+	$choices = array();
+	if(!$fid = intval($fid)) {
+		return $choices;
+	}
+	$alsoInclude = array_map('intval', (array) $alsoInclude);
+	$element_handler = xoops_getmodulehandler('elements', 'formulize');
+	foreach((array) $element_handler->getObjects(null, $fid) as $elementObject) {
+		$elementId = intval($elementObject->getVar('ele_id'));
+		if($elementObject->hasData OR in_array($elementId, $alsoInclude)) {
+			$choices[] = array('id' => $elementId, 'caption' => formulize_adminPlainText($elementObject->getVar('ele_caption', 'n'), 60));
+		}
+	}
+	return $choices;
+}
+
+/**
+ * Turn text that someone typed, such as a caption or a form title, into plain text for a choice in the admin UI.
+ * The text is translated, and its markup and entities are removed, so a script can show it with .text()
+ * @param string $text The text as stored
+ * @param int $maxLength The length to shorten it to, or 0 to leave it whole
+ * @return string The plain text
+ */
+function formulize_adminPlainText($text, $maxLength = 0) {
+	$text = trim(html_entity_decode(strip_tags(trans($text)), ENT_QUOTES, 'UTF-8'));
+	return $maxLength ? cutString($text, $maxLength) : $text;
+}
+
+/**
+ * The forms that a linked element can take its options from, for the Options tab. Table forms are left out, and so are
+ * the system-managed forms such as System Users and System Groups, which are all table forms. A form that's left out is
+ * still offered if it's the current source, so an existing link is shown as it is.
+ * @param int $currentFid The form the element links to now, or 0
+ * @return array Each form as array('id' => id, 'title' => plain text title), in order of title
+ */
+function formulize_linkedSourceFormChoices($currentFid = 0) {
+	$form_handler = xoops_getmodulehandler('forms', 'formulize');
+	$titles = $form_handler->getAllFormTitles();
+	$currentFid = intval($currentFid);
+	if($currentFid AND !isset($titles[$currentFid]) AND $currentFormObject = $form_handler->get($currentFid)) {
+		$titles[$currentFid] = $currentFormObject->getVar('form_title', 'n');
+	}
+	$choices = array();
+	foreach($titles as $fid => $title) {
+		$choices[] = array('id' => intval($fid), 'title' => formulize_adminPlainText($title));
+	}
+	usort($choices, function($a, $b) {
+		return strcasecmp($a['title'], $b['title']);
+	});
+	return $choices;
+}
+
+/**
+ * Everything the Options tab of a linked element needs to draw its source controls: the forms to choose from, the
+ * element choices in the current source form, and which are ticked. See formulize_linkedChoicesFromColumns().
+ * @param mixed $sourceValue The element's stored source (ele_value[2]), a linked source string when it's linked
+ * @param mixed $formColumns The elements shown in the form, as stored
+ * @param mixed $listColumns The elements shown in lists, as stored
+ * @param mixed $exportColumns The elements exported, as stored
+ * @return array 'fid' the source form or 0, 'sourceId', 'display', 'listSame', 'list', 'exportSame', 'export', 'override',
+ * 'forms' and 'elements'
+ * @formulizeElement $formColumns list
+ * @formulizeElement $listColumns list
+ * @formulizeElement $exportColumns list
+ */
+function formulize_linkedSourceAdminState($sourceValue, $formColumns, $listColumns, $exportColumns) {
+	$state = array(
+		'fid' => 0,
+		'sourceId' => 0,
+		'display' => array(),
+		'listSame' => true,
+		'list' => array(),
+		'exportSame' => true,
+		'export' => array(),
+		'override' => 0,
+		'elements' => array()
+	);
+	if(is_string($sourceValue) AND strstr($sourceValue, "#*=:*")) {
+		$parts = formulize_linkedSourceParts($sourceValue);
+		$element_handler = xoops_getmodulehandler('elements', 'formulize');
+		if($sourceElementObject = $element_handler->get($parts[1])) {
+			$state['fid'] = intval($sourceElementObject->getVar('id_form'));
+			$state['sourceId'] = intval($sourceElementObject->getVar('ele_id'));
+			$state = array_merge($state, formulize_linkedChoicesFromColumns(
+				$state['sourceId'],
+				formulize_altColumnsAsElementIds($formColumns),
+				formulize_altColumnsAsElementIds($listColumns),
+				formulize_altColumnsAsElementIds($exportColumns)
+			));
+			$chosen = array_merge(array($state['sourceId']), $state['display'], $state['list'], $state['export']);
+			$state['elements'] = formulize_adminElementChoicesForForm($state['fid'], $chosen);
+		}
+	}
+	$state['forms'] = formulize_linkedSourceFormChoices($state['fid']);
+	return $state;
+}
+
+/**
+ * The data for the script that draws the source controls of a linked element's Options tab, as JSON that can go
+ * straight into a script tag. It carries the script's words too.
+ * @param array $state What formulize_linkedSourceAdminState() returned
+ * @return string The JSON
+ */
+function formulize_linkedSourceAdminJson($state) {
+	$state['text'] = formulize_scriptText('_AM_ELE_LINKSRC_JS_');
+	return json_encode($state, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+}
+
+/**
+ * The alternate columns of a linked element as element ids. They can be stored as ids or handles. Elements that no
+ * longer exist are left out, and if none are left, the result is 'none', which is how the element is displayed.
+ * @param mixed $altColumns The columns as stored
+ * @return mixed An array of element ids, or array('none')
+ * @formulizeElement $altColumns list
+ */
+function formulize_altColumnsAsElementIds($altColumns) {
+	if(!formulize_altColumnsAreInEffect($altColumns)) {
+		return array('none');
+	}
+	$element_handler = xoops_getmodulehandler('elements', 'formulize');
+	$ids = array();
+	foreach((array) $altColumns as $elementIdOrHandle) {
+		if($elementObject = $element_handler->get($elementIdOrHandle)) {
+			$ids[] = intval($elementObject->getVar('ele_id'));
+		}
+	}
+	return $ids ? $ids : array('none');
+}
+
+/**
+ * Read the source controls of a linked element's Options tab from a save. The choices are kept only if they belong to
+ * the chosen form. See formulize_linkedColumnsFromChoices() for how they become the stored settings.
+ * @return array|false False if the page had no source controls, which is the case for lists that aren't linked.
+ * Otherwise 'source' is 'none' if no form was chosen, or the source element id, with 'fid', and 'form', 'list' and
+ * 'export' the settings to store. If a form was chosen but no element, 'error' has the message to show.
+ */
+function formulize_linkedSourceFromAdminPost() {
+	if(!isset($_POST['linked_source_fid'])) {
+		return false;
+	}
+	if(!$fid = intval($_POST['linked_source_fid'])) {
+		return array('source' => 'none');
+	}
+	$element_handler = xoops_getmodulehandler('elements', 'formulize');
+	$formElementIds = array();
+	foreach((array) $element_handler->getObjects(null, $fid) as $elementObject) {
+		$formElementIds[] = intval($elementObject->getVar('ele_id'));
+	}
+	// keep the form's order, and only the form's elements
+	$chosenInForm = function($postKey) use ($formElementIds) {
+		$posted = isset($_POST[$postKey]) ? array_map('intval', (array) $_POST[$postKey]) : array();
+		return array_values(array_intersect($formElementIds, $posted));
+	};
+	$override = isset($_POST['linked_source_override']) ? intval($_POST['linked_source_override']) : 0;
+	$override = in_array($override, $formElementIds) ? $override : 0;
+	$columns = formulize_linkedColumnsFromChoices(
+		$chosenInForm('linked_display_elements'),
+		$override,
+		empty($_POST['linked_list_alternate']),
+		$chosenInForm('linked_list_elements'),
+		empty($_POST['linked_export_alternate']),
+		$chosenInForm('linked_export_elements')
+	);
+	if(!$columns) {
+		return array('error' => _AM_ELE_LINKSRC_NO_ELEMENTS);
+	}
+	$columns['fid'] = $fid;
+	return $columns;
 }
 
 /**
