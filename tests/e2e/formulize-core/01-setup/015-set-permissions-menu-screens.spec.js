@@ -36,7 +36,6 @@ async function openCustomButton(page, heading) {
 	}
 	await expect(handleBox.first()).toBeVisible();
 }
-
 // Permission name suffixes (from form_permissions_group_panel.html):
 //   _view_form, _add_own_entry, _update_own_entry, _update_group_entries,
 //   _update_other_entries, _delete_own_entry, _delete_group_entries,
@@ -524,16 +523,15 @@ test.describe('Set columns and elements for screens', () => {
 		await page.goto(`/modules/formulize/admin/ui.php?page=screen&aid=${aid}&fid=${fid}&sid=${sid}`);
 		await waitForAdminPageReady(page);
 		await page.getByRole('link', { name: 'Custom buttons' }).click();
-		await page.getByRole('link', { name: 'Add a custom button' }).click();
-		await waitForAdminPageReady(page);
+		// it saves the page, which then reloads with the new button's drawer open
+		await saveAdminForm(page, page.getByRole('link', { name: 'Add a custom button' }));
 		await openCustomButton(page, 'New button');
 		await page.locator('input[name="handle_0"]').fill('mark_perfect_condition');
 		await page.locator('input[name="buttontext_0"]').fill('Mark as in perfect condition');
 		await page.locator('input[name="appearinline_0"][value="1"]').check();
 		await page.locator('select[name="applyto_0"]').selectOption('inline');
 		// adding an effect saves the button and reloads the page with the effect's settings on it
-		await page.locator('input.addeffectbutton[target="0"]').click();
-		await waitForAdminPageReady(page);
+		await saveAdminForm(page, page.locator('input.addeffectbutton[target="0"]'));
 		await openCustomButton(page, 'mark_perfect_condition');
 		await page.locator('select[name^="element_0["]').selectOption({ label: 'Condition' });
 		await page.locator('select[name^="action_0["]').selectOption('replace');

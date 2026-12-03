@@ -414,15 +414,18 @@ export async function applyColumnChanges(popup) {
 /**
  * Save changes on admin pages - handles both regular and popup saves
  * @param {*} page
- * @param {*} type
+ * @param {string|object} type 'regular' or 'popup', or a locator for a button or link that starts the page's save
+ * itself, and waits for it the same way
  * @param {*} timeout
  */
 export async function saveAdminForm(page, type = 'regular', timeout = 120000) {
 
 	let opacityTarget = 'div.admin-ui';
 
-	// type can be 'regular' or 'popup'
-	if(type == 'regular') {
+	// type can be 'regular' or 'popup', or the button or link to click for a regular save, for the ones that start the
+	// page's save themselves, such as "Add a custom button" on a list screen's Custom buttons tab
+	const startSave = typeof type == 'string' ? page.getByRole('button', { name: 'Save your changes' }) : type;
+	if(type != 'popup') {
 		// The page fades in over 250ms once it has loaded, and that fade is below full opacity too, so a save clicked during it would
 		// look as if it had started, and finished when the fade did. The save's own fade waits behind it, and so does the save itself
 		// when the code is checked first.
@@ -431,7 +434,7 @@ export async function saveAdminForm(page, type = 'regular', timeout = 120000) {
 		// still faded. A quick save can be over, and the page reloaded, between two checks of the opacity, so either will do.
 		const answered = page.waitForResponse(response => response.request().method() === 'POST' && response.url().includes('/admin/save.php'), { timeout });
 		answered.catch(() => {}); // a click that fails leaves it waiting
-		await page.getByRole('button', { name: 'Save your changes' }).click();
+		await startSave.click();
 		await Promise.any([answered, page.waitForFunction(
 			(selector) => {
 				const element = document.querySelector(selector);
