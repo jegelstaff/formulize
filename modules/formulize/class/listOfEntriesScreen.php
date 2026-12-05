@@ -97,8 +97,9 @@ class formulizeListOfEntriesScreen extends formulizeScreen {
         $this->initVar("desavetext", XOBJ_DTYPE_TXTBOX, NULL, false, 255);
         $this->initVar("columnwidth", XOBJ_DTYPE_INT);
         // how the width of list-view columns is determined: 'natural' (each column sized to its content,
-        // the default), 'full' (table stretches to 100% of the container, the old default behaviour), or
-        // 'fixed' (every column is the same pixel width, taken from columnwidth)
+        // the default), 'full' (table stretches to 100% of the container, the old default behaviour), 'fit'
+        // (like full, but the text in the columns wraps so the list fits its container without scrolling
+        // sideways, in Lyris), or 'fixed' (every column is the same pixel width, taken from columnwidth)
         $this->initVar("columnwidthmode", XOBJ_DTYPE_TXTBOX, 'natural', false, 10);
         $this->initVar("textwidth", XOBJ_DTYPE_INT);
         $this->initVar("customactions", XOBJ_DTYPE_ARRAY);

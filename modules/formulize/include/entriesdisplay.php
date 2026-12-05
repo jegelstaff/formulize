@@ -1876,7 +1876,7 @@ function drawEntries($fid, $cols, $frid, $currentURL, $uid, $settings, $member_h
 		$useHeadings = $screen->getVar('useheadings');
 		$repeatHeaders = $screen->getVar('repeatheaders');
 		$columnWidth = $screen->getVar('columnwidth');
-		$columnWidthMode = in_array($screen->getVar('columnwidthmode'), array('natural', 'full', 'fixed'))
+		$columnWidthMode = in_array($screen->getVar('columnwidthmode'), array('natural', 'full', 'fit', 'fixed'))
 			? $screen->getVar('columnwidthmode')
 			: ($columnWidth ? 'fixed' : 'natural'); // fall back the same way the old setting worked, for screens saved before this option existed
 		if($columnWidthMode == 'fixed' AND !$columnWidth) {
@@ -1988,6 +1988,9 @@ function drawEntries($fid, $cols, $frid, $currentURL, $uid, $settings, $member_h
 	// proportionally to fill the container, so it only gets the special treatment on that theme; other
 	// themes fall back to unstyled cells, which is the same as how the old "0" setting always rendered.
 	// 'full' (the old default) leaves cells unstyled, letting the table stretch to fill its container.
+	// 'fit' draws the cells the same as 'full', and Lyris lets their text wrap (fitColumnWidths, see the
+	// Lyris openlisttemplate and style.css), so the table can shrink to fit its container instead of
+	// scrolling sideways. Other themes draw it as 'full'.
 	// In the 'fixed' and (Lyris) 'natural' cases, an extra unstyled spacer column is appended so that a
 	// table narrower than its container still visually appears to extend to the far edge of that space,
 	// instead of leaving a gap - the real columns stay locked at their content/pixel width and the spacer
@@ -2018,6 +2021,7 @@ function drawEntries($fid, $cols, $frid, $currentURL, $uid, $settings, $member_h
 		'spacerNeeded' => $spacerNeeded,
 		'columnWidthStyle' => $columnWidthStyle,
 		'fixedColumnWidths' => ($columnWidthMode == 'fixed' AND $columnWidth) ? true : false,
+		'fitColumnWidths' => ($columnWidthMode == 'fit') ? true : false,
 		'colspan' => $colspan,
 		'downloadCalculationsURL' => $downloadCalculationsURL,
 		'downloadCalculationsText' => $downloadCalculationsText,

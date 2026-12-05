@@ -1252,8 +1252,9 @@ body:not(.formulize-inline) .lyris-page:has(> #listofentries .lyris-list-screen)
 }
 
 /* Column-width modes (issue #919): the list screen's "How should the width of the columns
-   in the list be determined?" setting drives which of these three shapes the table ends up
-   in. All three keep .lyris-list-table at width:100% / table-layout:auto - mainly what entriesdisplay.php
+   in the list be determined?" setting drives which of these shapes the table ends up
+   in ('fit', which wraps the text so the table fits its container, is described after them).
+   All of them keep .lyris-list-table at width:100% / table-layout:auto - mainly what entriesdisplay.php
    puts on the real column cells (columnWidthStyle, see drawEntries()) changes:
      - 'full'    - cells get no inline width, so the auto-layout algorithm distributes 100% of
                    the container across all columns, stretching them proportionally. No spacer
@@ -1293,6 +1294,31 @@ body:not(.formulize-inline) .lyris-page:has(> #listofentries .lyris-list-screen)
   overflow-wrap: anywhere;
   text-overflow: clip;
   line-height: var(--fz-leading-snug);
+}
+
+/* Fit to the screen ('fit' mode): the cells are drawn as in 'full' mode, with no inline width
+   and no spacer, and their text (headers included) wraps, so the table can shrink to the width
+   of .lyris-list__body instead of scrolling sideways. When the columns' text all fits on one
+   line, the columns share the space as in 'full'. When it doesn't, the browser shrinks each
+   column in proportion to how much it has that could wrap: a column of one-word values, such as
+   a status or a date, stays as it is, and the columns of longer text take the wrapping.
+   That is why it is overflow-wrap:break-word here and not anywhere, as in 'fixed' mode:
+   break-word leaves a column's minimum width at its longest word, and anywhere would make every
+   column's minimum one character, so a narrow screen would break short values mid-word too.
+   Web addresses and emails are the long words a list usually has, and getHTMLForList draws them
+   as links, so links in the cells break anywhere. Any other single word too long for the screen
+   still widens the table, and .lyris-list__body scrolls as a last resort. The filter row's
+   minimum column width (.lyris-list-table--filter-columns) is left off in this mode by the Lyris
+   openlisttemplate, so the filters take the width of their columns. */
+.lyris-list-table.lyris-list-table--fit-columns .column {
+  white-space: normal;
+  overflow-wrap: break-word;
+  text-overflow: clip;
+  line-height: var(--fz-leading-snug);
+}
+
+.lyris-list-table.lyris-list-table--fit-columns td.column a {
+  overflow-wrap: anywhere;
 }
 
 /* Columns with filters (issue #1076): when the screen's quicksearch setting is anything but "No" and the
@@ -2279,7 +2305,8 @@ body:has(#formulize-masquerade-block) {
      row can always be selected or opened, while every data column, the
      first one included, pans with the table (#1034).
      Horizontal scrolling comes from .lyris-list__body (overflow: auto) once
-     the nowrap cells force the table wider than the viewport. ---- */
+     the nowrap cells force the table wider than the viewport. Lists in fit to
+     the screen mode wrap their cells instead, so they seldom need it. ---- */
 
   /* divider shadow marks the edge of the pinned column */
   .lyris-list-table .lyris-cb {

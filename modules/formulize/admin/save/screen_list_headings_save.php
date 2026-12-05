@@ -68,7 +68,7 @@ $screen->setVar('repeatheaders',$screens['repeatheaders']);
 $screen->setVar('usesearchcalcmsgs',$screens['usesearchcalcmsgs']);
 $screen->setVar('usesearch',(array_key_exists('usesearch',$screens))?$screens['usesearch']:0);
 $screen->setVar('columnwidth',$screens['columnwidth']);
-$columnWidthModeOptions = array('natural', 'full', 'fixed');
+$columnWidthModeOptions = array('natural', 'full', 'fit', 'fixed');
 $columnWidthMode = (isset($screens['columnwidthmode']) AND in_array($screens['columnwidthmode'], $columnWidthModeOptions)) ? $screens['columnwidthmode'] : 'natural';
 $screen->setVar('columnwidthmode', $columnWidthMode);
 if($columnWidthMode == 'fixed' AND intval($screens['columnwidth']) <= 0) {
