@@ -504,6 +504,9 @@ define("_AM_ELE_DERIVED_NUMBER_OPTS","If this formula produces a number ...");
 define("_AM_ELE_REQUIREUNIQUE", "Users must enter a unique value into this box (no duplicates allowed)");
 // trim input for textboxes
 define("_AM_ELE_TRIMINPUT", "Remove extra spaces from within the user's text, and before and after");
+// values are HTML, for textboxes
+define("_AM_ELE_HOLDSHTML", "Values contain HTML formatting. Show it in lists and read-only views");
+define("_AM_ELE_HOLDSHTML_DESC", "Use this for settings an administrator types, such as a status with its own colour, which other forms show. The formatting is filtered for safety, so scripts, buttons and form fields are removed, and values aren't shortened in lists. Lists in forms that link to this box show the formatting too, and dropdowns show the text without it. Turn this on only if the people who can type in this box should be able to format what others see.");
 
 // added - start - August 227 2005 - jpc
 define("_AM_ELE_TYPE","What should people type in this box?");

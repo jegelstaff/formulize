@@ -510,9 +510,17 @@ class formulizeCheckboxElementHandler extends formulizeBaseClassForListsElementH
 			if($sourceValuesRes = $xoopsDB->query($sourceValuesQ)) {
 				$ele_value = array();
 				$ele_uitext = array();
+				// an option is plain text, so a column that stores HTML gives its text without the tags
+				$columnsStoreHtml = array();
+				foreach((!empty($linked_columns) ? $linked_columns : array($boxproperties[1])) as $sourceSelectHandle) {
+					$columnsStoreHtml[$sourceSelectHandle] = formulize_elementStoresHtml($sourceSelectHandle);
+				}
 				// rewrite the values and ui text based on the data coming out of the database
 				while($resultArray = $xoopsDB->fetchArray($sourceValuesRes)) {
 					$optionText = $resultArray[$sourceHandle];
+					if(!count((array) $linked_columns) AND !empty($columnsStoreHtml[$boxproperties[1]]) AND is_string($optionText)) {
+						$optionText = strip_tags(undoAllHTMLChars($optionText));
+					}
 					if(count((array) $linked_columns)) {
 						$linked_column_values = array();
 						foreach($linked_columns as $thisLinkedColumn) {
@@ -520,6 +528,9 @@ class formulizeCheckboxElementHandler extends formulizeBaseClassForListsElementH
 							if ($resultArray[$thisLinkedColumn] !== "") {
 								$linked_value = prepvalues($resultArray[$thisLinkedColumn], $thisLinkedColumn, $resultArray[0]);
 								$linked_value = $linked_value[0];
+							}
+							if(!empty($columnsStoreHtml[$thisLinkedColumn]) AND is_string($linked_value)) {
+								$linked_value = strip_tags(undoAllHTMLChars($linked_value));
 							}
 							if($linked_value != '' OR is_numeric($linked_value)) {
 									$linked_column_values[] = $linked_value;
@@ -772,7 +783,10 @@ class formulizeCheckboxElementHandler extends formulizeBaseClassForListsElementH
 	// for standard elements, this step is where linked selectboxes potentially become clickable or not, among other things
 	// Set certain properties in this function, to control whether the output will be sent through a "make clickable" function afterwards, sent through an HTML character filter (a security precaution), and trimmed to a certain length with ... appended.
 	function formatDataForList($value, $handle="", $entry_id=0, $textWidth=100) {
-			$this->clickable = true; // make urls clickable
+			// escaped, unless the values come from a linked source element that stores HTML, and then they are purified,
+			// and not made clickable, since markup can hold links of its own. Set on every call, the handler is shared.
+			$this->dataIsHtml = $this->alwaysFilterHtml = $this->linkedSourceStoresHtml($this->get($handle));
+			$this->clickable = !$this->dataIsHtml; // make urls clickable
 			$this->striphtml = true; // remove html tags as a security precaution
 			$this->length = 1000; // truncate to a maximum of 100 characters, and append ... on the end
 			return parent::formatDataForList($value, $handle, $entry_id, $textWidth); // always return the result of formatDataForList through the parent class (where the properties you set here are enforced)

@@ -45,6 +45,7 @@ define('ELE_VALUE_TEXT_UNIQUE_VALUE_REQUIRED', 9);
 define('ELE_VALUE_TEXT_SUFFIX', 10);
 define('ELE_VALUE_TEXT_DEFAULTVALUE_AS_PLACEHOLDER', 11);
 define('ELE_VALUE_TEXT_TRIM_VALUE', 12);
+define('ELE_VALUE_TEXT_HOLDS_HTML', 13); // 1/0 the values are HTML, shown as formatting when read-only. See storesHtml()
 
 class formulizeTextElement extends formulizeElement {
 
@@ -260,6 +261,7 @@ class formulizeTextElementHandler extends formulizeElementsHandler {
 		$ele_value[ELE_VALUE_TEXT_SUFFIX] = isset($formulizeConfig['number_suffix']) ? $formulizeConfig['number_suffix'] : '';
 		$ele_value[ELE_VALUE_TEXT_DEFAULTVALUE_AS_PLACEHOLDER] = 0;
 		$ele_value[ELE_VALUE_TEXT_TRIM_VALUE] = 1;
+		$ele_value[ELE_VALUE_TEXT_HOLDS_HTML] = 0;
 		return $ele_value;
 	}
 
@@ -297,6 +299,21 @@ class formulizeTextElementHandler extends formulizeElementsHandler {
 			$element->setVar('ele_value', $ele_value);
 		}
 		return $changed;
+	}
+
+	/**
+	 * A text box stores HTML when the admin turned on "Values contain HTML formatting". Number elements and
+	 * textareas share this handler's code but not the option, so only a text box can say yes.
+	 * See formulizeElementsHandler::storesHtml().
+	 * @param object $element The element
+	 * @return bool
+	 */
+	function storesHtml($element) {
+		if(!is_object($element) OR $element->getVar('ele_type') != 'text') {
+			return false;
+		}
+		$ele_value = $element->getVar('ele_value');
+		return !empty($ele_value[ELE_VALUE_TEXT_HOLDS_HTML]);
 	}
 
 	/**
@@ -368,9 +385,18 @@ class formulizeTextElementHandler extends formulizeElementsHandler {
 			// read-only: purify rather than escape - see makeValueSafeForReadOnlyDisplay() for the rule.
 			// This is also the sink for interpretTextboxValue()'s value, which is deliberately NOT made
 			// safe at substitution time because its return is also stored as the entry's default.
-			$form_ele = new XoopsFormLabel ($caption, formulize_text_to_hyperlink(
-				$this->makeValueSafeForReadOnlyDisplay($value, $element->getVar('ele_handle'), $entry_id)
-			), $markupName);
+			if($this->storesHtml($element)) {
+				// the value was escaped when it was saved, so decode it, or the purifier would only see text.
+				// It is markup, so it is not made clickable, which could put links inside its own links.
+				global $myts;
+				$form_ele = new XoopsFormLabel ($caption,
+					$this->makeValueSafeForReadOnlyDisplay($myts->undoHtmlSpecialChars($value), $element->getVar('ele_handle'), $entry_id, null, true),
+					$markupName);
+			} else {
+				$form_ele = new XoopsFormLabel ($caption, formulize_text_to_hyperlink(
+					$this->makeValueSafeForReadOnlyDisplay($value, $element->getVar('ele_handle'), $entry_id)
+				), $markupName);
+			}
 		}
 		return $form_ele;
 	}
@@ -456,14 +482,17 @@ class formulizeTextElementHandler extends formulizeElementsHandler {
 	// for standard elements, this step is where linked selectboxes potentially become clickable or not, among other things
 	// Set certain properties in this function, to control whether the output will be sent through a "make clickable" function afterwards, sent through an HTML character filter (a security precaution), and trimmed to a certain length with ... appended.
 	function formatDataForList($value, $handle="", $entry_id=0, $textWidth=100) {
-		$this->dataIsHtml = false; // a text value is plain text - it gets HTML-escaped by the canonical path
 		$elementObject = $this->get($handle);
 		$ele_value = $elementObject->getVar('ele_value');
+		// a text value is plain text and gets HTML-escaped by the canonical path, unless the admin said the
+		// element holds HTML, and then it is purified. Set both on every call, the handler is shared.
+		$this->dataIsHtml = $this->alwaysFilterHtml = $this->storesHtml($elementObject);
 		// "Associated element" linking is a per-element CONFIG (same for every entry). When it is on,
 		// composeMarkupForList does the per-entry match+link build AND the no-match plain-text fallback
 		// (truncate + linkify) itself - so turn off the parent's truncate/linkify to avoid cutting or
-		// double-processing the markup it returns.
-		if(isset($ele_value[$this->associatedElementKey]) AND $ele_value[$this->associatedElementKey]) {
+		// double-processing the markup it returns. Markup is never cut or made clickable either, and
+		// composeMarkupForList leaves it alone.
+		if($this->dataIsHtml OR (isset($ele_value[$this->associatedElementKey]) AND $ele_value[$this->associatedElementKey])) {
 			$this->clickable = false;
 			$this->length = 0;
 		} else {
@@ -480,8 +509,8 @@ class formulizeTextElementHandler extends formulizeElementsHandler {
 	function composeMarkupForList($value, $handle="", $entry_id=0, $rawValue=null, $textWidth=100) {
 		$elementObject = $this->get($handle);
 		$ele_value = $elementObject->getVar('ele_value');
-		if(!isset($ele_value[$this->associatedElementKey]) OR !$ele_value[$this->associatedElementKey]) {
-			return $value; // not associated - leave the escaped value for the parent to truncate/linkify
+		if(!isset($ele_value[$this->associatedElementKey]) OR !$ele_value[$this->associatedElementKey] OR $this->treatDataAsHtml()) {
+			return $value; // not associated, or purified markup - leave the value for the parent
 		}
 		$associatedElementMatchingText = $this->getAssociatedElementMatchingText((string) $rawValue, $ele_value[$this->associatedElementKey], $textWidth);
 		if($associatedElementMatchingText !== false) {

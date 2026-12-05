@@ -460,12 +460,13 @@ class formulizeElement extends FormulizeObject {
 class formulizeElementsHandler {
 
 	var $db;
-	// The four properties below are set by an element type's formatDataForList() and enforced by the
+	// The properties below are set by an element type's formatDataForList() and enforced by the
 	// base formatDataForList(). See treatDataAsHtml() for the meaning of $dataIsHtml's three states.
 	var $clickable;         // used in formatDataForList
 	var $striphtml;         // DEPRECATED - superseded by $dataIsHtml, see treatDataAsHtml()
 	var $length;            // used in formatDataForList
 	var $dataIsHtml = null; // null = escape (unless legacy striphtml===false), false = escape, true = purify
+	var $alwaysFilterHtml = false; // purify even when the site's filtering preference is off. Set it on every call, see storesHtml()
 
 	function __construct(&$db) {
 		$this->db =& $db;
@@ -2166,7 +2167,7 @@ class formulizeElementsHandler {
 		} elseif($this->treatDataAsHtml()) {
 			// intentional markup (derived values, rich text): allow-list filter rather than escape,
 			// so admin-authored formatting survives while script vectors do not
-			$value = formulize_purifyHtmlValue($value, $handle, $entry_id);
+			$value = formulize_purifyHtmlValue($value, $handle, $entry_id, $this->alwaysFilterHtml);
 		} else {
 			$value = $myts->htmlSpecialChars($value);
 		}
@@ -2236,6 +2237,55 @@ class formulizeElementsHandler {
 	}
 
 	/**
+	 * Does this element store HTML that an admin chose to have shown as formatting? Then its values are
+	 * purified, not escaped, wherever they are shown read-only, and linked elements that show them do the
+	 * same. Purifying is safe whoever typed the value, so this is about what the data is, not who wrote it.
+	 * The filter applies even when the site's filtering preference is off, because that preference exists
+	 * for markup sites relied on before filtering, and these values were never shown as HTML before.
+	 *
+	 * The base says no. A text box says yes when its "Values contain HTML formatting" option is on.
+	 * Call it through formulize_elementStoresHtml() when you have an element of an unknown type.
+	 * See ai-context/xss-and-purification.md.
+	 *
+	 * @param object $element The element
+	 * @return bool
+	 */
+	function storesHtml($element) {
+		return false;
+	}
+
+	/**
+	 * Does this linked element show, in lists, values from an element in its source form that stores HTML?
+	 * When a list shows more than one column of the source, one of them storing HTML is enough, because the
+	 * columns arrive joined into one value. Purifying the others is safe, it only removes markup from them.
+	 *
+	 * @param object $element The linked element
+	 * @return bool
+	 */
+	function linkedSourceStoresHtml($element) {
+		if(!is_object($element) OR !$element->isLinked) {
+			return false;
+		}
+		// asked for every cell of a list, and the answer depends only on the element's settings
+		static $cachedAnswers = array();
+		$elementId = $element->getVar('ele_id');
+		if(isset($cachedAnswers[$elementId])) {
+			return $cachedAnswers[$elementId];
+		}
+		$cachedAnswers[$elementId] = false;
+		include_once XOOPS_ROOT_PATH.'/modules/formulize/include/extract.php';
+		if($sourceColumns = formulize_linkedElementSourceColumns($element->getVar('ele_value'))) {
+			foreach($sourceColumns[1] as $sourceHandle) {
+				if(formulize_elementStoresHtml($sourceHandle)) {
+					$cachedAnswers[$elementId] = true;
+					break;
+				}
+			}
+		}
+		return $cachedAnswers[$elementId];
+	}
+
+	/**
 	 * Wrap the value in any markup this element type needs (a link, etc).
 	 *
 	 * IMPORTANT: $value has ALREADY been escaped/purified when this is called, so markup built here
@@ -2292,13 +2342,14 @@ class formulizeElementsHandler {
 	 * @param int $entry_id Optional. Entry id, for tagging purification log events
 	 * @param string|null $joiner Optional. When $value is an array, the separator to join the safe parts
 	 *                            with (eg. ", " for a select, "<br>" for a checkbox). Defaults to ", ".
+	 * @param bool $alwaysFilter Optional. Filter even when the site's filtering preference is off. See storesHtml().
 	 * @return string The value, purified (or escaped, if purification was unavailable)
 	 */
-	function makeValueSafeForReadOnlyDisplay($value, $handle="", $entry_id=0, $joiner=null) {
+	function makeValueSafeForReadOnlyDisplay($value, $handle="", $entry_id=0, $joiner=null, $alwaysFilter=false) {
 		if(is_array($value)) {
 			$safeParts = array();
 			foreach($value as $part) {
-				$safeParts[] = $this->makeValueSafeForReadOnlyDisplay($part, $handle, $entry_id);
+				$safeParts[] = $this->makeValueSafeForReadOnlyDisplay($part, $handle, $entry_id, null, $alwaysFilter);
 			}
 			return implode($joiner === null ? ", " : $joiner, $safeParts);
 		}
@@ -2307,7 +2358,7 @@ class formulizeElementsHandler {
 		if(!is_string($value) OR $value === '') {
 			return $value;
 		}
-		return formulize_purifyHtmlValue($value, $handle, $entry_id);
+		return formulize_purifyHtmlValue($value, $handle, $entry_id, $alwaysFilter);
 	}
 
 	    // determine if the element is disabled for the specified user

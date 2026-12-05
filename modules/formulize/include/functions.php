@@ -7417,6 +7417,9 @@ function formulize_gatherFilterOptions($elementObject, $element_identifier, $met
 									// a snapshot list saves the text of the option rather than the entry id, so the text is what to search for
 									$isSnapshot = !empty($ele_value['snapshot']);
 									$linked_column_count = count((array) $linked_columns);
+									// an option is plain text, so a column that stores HTML gives its text without the tags. Not for a snapshot
+									// list, where the label is matched against the stored text, tags and all
+									$linkedColumnsStoreHtml = $isSnapshot ? array() : array_map('formulize_elementStoresHtml', (array) $linked_columns);
 									while ($dataRow = $xoopsDB->fetchRow($dataResult)) {
 											$linked_column_values = array();
 											foreach (range(0, ($linked_column_count-1)) as $linked_column_index) {
@@ -7424,6 +7427,9 @@ function formulize_gatherFilterOptions($elementObject, $element_identifier, $met
 													if ($dataRow[$linked_column_index] !== "") {
 															$linked_value = prepvalues($dataRow[$linked_column_index], $linked_columns[$linked_column_index], $dataRow[$linked_column_count]);
 															$linked_value = $linked_value[0];
+													}
+													if(!empty($linkedColumnsStoreHtml[$linked_column_index]) AND is_string($linked_value)) {
+															$linked_value = strip_tags(undoAllHTMLChars($linked_value));
 													}
 													if($linked_value != '' OR is_numeric($linked_value)) {
 															$linked_column_values[] = $linked_value;
@@ -8722,9 +8728,12 @@ function formulize_enforceHtmlPurification() {
  * @param string $value The raw value, as it will appear in the page
  * @param string $handle Optional. Element handle, used to tag the log events (never the value content)
  * @param int $entry_id Optional. Entry id, used to tag the log events
+ * @param bool $alwaysFilter Optional. Filter the value even when the site's "Filter unsafe HTML from displayed data?"
+ *        preference is off. That preference keeps sites that relied on unfiltered markup working, so a value that
+ *        has only been shown as HTML since a newer option asked for it has no reason to bypass the filter.
  * @return string The value, purified (or escaped, if purification was not possible)
  */
-function formulize_purifyHtmlValue($value, $handle = '', $entry_id = 0) {
+function formulize_purifyHtmlValue($value, $handle = '', $entry_id = 0, $alwaysFilter = false) {
 
     global $myts;
     if(!is_string($value) OR $value === '') {
@@ -8752,7 +8761,8 @@ function formulize_purifyHtmlValue($value, $handle = '', $entry_id = 0) {
         return $myts->htmlSpecialChars($value);
     }
 
-    if($purified !== $value AND !formulize_enforceHtmlPurification()) {
+    $enforce = ($alwaysFilter OR formulize_enforceHtmlPurification());
+    if($purified !== $value AND !$enforce) {
         // Report-only: record WHERE purification would change something, so real installs can be assessed
         // before enforcement is turned on. Deliberately logs NO value content - the value is potentially
         // malicious markup, and the log viewer renders every field unescaped (Smarty autoescape is off
@@ -8762,7 +8772,27 @@ function formulize_purifyHtmlValue($value, $handle = '', $entry_id = 0) {
             "Purification WOULD alter this element's value, but it is being output unfiltered because HTML purification enforcement is off (report-only mode).");
     }
 
-    return formulize_enforceHtmlPurification() ? $purified : $value;
+    return $enforce ? $purified : $value;
+}
+
+/**
+ * Does an element store HTML that an admin chose to have shown as formatting? Its values are then purified,
+ * not escaped, wherever they are shown read-only, including in lists of linked elements that show them, and
+ * their tags are taken out where only plain text can go, such as the options of a dropdown.
+ * See ai-context/xss-and-purification.md.
+ *
+ * @param int|string|object $elementIdentifier The element id, handle, or object
+ * @return bool True if the element's values are HTML to be shown as formatting
+ * @formulizeElement $elementIdentifier one
+ */
+function formulize_elementStoresHtml($elementIdentifier) {
+	$element_handler = xoops_getmodulehandler('elements', 'formulize');
+	$element = is_object($elementIdentifier) ? $elementIdentifier : $element_handler->get($elementIdentifier);
+	if(!is_object($element)) {
+		return false;
+	}
+	$elementTypeHandler = xoops_getmodulehandler($element->getVar('ele_type').'Element', 'formulize');
+	return $elementTypeHandler ? $elementTypeHandler->storesHtml($element) : false;
 }
 
 

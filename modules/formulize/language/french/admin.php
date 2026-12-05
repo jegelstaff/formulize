@@ -349,6 +349,8 @@ define("_AM_ELE_IB_DESC","La légende ne s'affiche pas. Seul le texte de cette c
 define("_AM_ELE_INSERTBREAK","Contenu HTML pour cette ligne");
 define("_AM_ELE_ITALIQ","Italique");
 define("_AM_ELE_MAX_LENGTH","Longueur maximale");
+define("_AM_ELE_HOLDSHTML", "Les valeurs contiennent une mise en forme HTML. L'afficher dans les listes et en lecture seule");
+define("_AM_ELE_HOLDSHTML_DESC", "À utiliser pour des réglages saisis par un administrateur, comme un statut avec sa propre couleur, que d'autres formulaires affichent. La mise en forme est filtrée par sécurité : les scripts, les boutons et les champs de formulaire sont retirés, et les valeurs ne sont pas raccourcies dans les listes. Les listes des formulaires liés à cette case affichent aussi la mise en forme, et les listes déroulantes affichent le texte sans elle. N'activez cette option que si les personnes qui peuvent écrire dans cette case doivent pouvoir mettre en forme ce que les autres voient.");
 define("_AM_ELE_MODIF","Aire de saisie de texte non modifiable");
 define("_AM_ELE_MODIF_ONE","Texte a afficher (couvrant toutes les cellules)");
 define("_AM_ELE_MULTIPLE","Autoriser la sélection multiple");

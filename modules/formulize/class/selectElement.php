@@ -1022,6 +1022,8 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 				$reslinkedvaluesq = $xoopsDB->query($sourceValuesQ);
 				if($reslinkedvaluesq) {
 					$linked_column_count = count((array) $linked_columns);
+					// an option is plain text, so a column that stores HTML gives its text without the tags
+					$linkedColumnsStoreHtml = array_map('formulize_elementStoresHtml', (array) $linked_columns);
 					while($rowlinkedvaluesq = $xoopsDB->fetchRow($reslinkedvaluesq)) {
 						$linked_column_values = array();
 						foreach (range(1, $linked_column_count) as $linked_column_index) {
@@ -1029,6 +1031,9 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 							if ($rowlinkedvaluesq[$linked_column_index] !== "") {
 								$linked_value = prepvalues($rowlinkedvaluesq[$linked_column_index], $linked_columns[$linked_column_index - 1], $rowlinkedvaluesq[0]);
 								$linked_value = (is_array($linked_value) AND isset($linked_value[0])) ? $linked_value[0] : null;
+							}
+							if(!empty($linkedColumnsStoreHtml[$linked_column_index - 1]) AND is_string($linked_value)) {
+								$linked_value = strip_tags(undoAllHTMLChars($linked_value));
 							}
 							if($linked_value != '' OR is_numeric($linked_value)) {
 								$linked_column_values[] = $linked_value;
@@ -1901,9 +1906,11 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 	}
 
 	function formatDataForList($value, $handle="", $entry_id=0, $textWidth=100) {
-		$this->dataIsHtml = false; // a select value is plain text - it gets HTML-escaped by the canonical path
 		$element = $this->get($handle);
 		$ele_value = $element->getVar('ele_value');
+		// a select value is plain text and gets HTML-escaped by the canonical path, unless it comes from a
+		// source element that stores HTML, and then it is purified. Set both on every call, the handler is shared.
+		$this->dataIsHtml = $this->alwaysFilterHtml = $this->linkedSourceStoresHtml($element);
 
 		if($this->isClickableInList($ele_value)) {
 			// composeMarkupForList builds the <a> from the (escaped) value plus a per-entry lookup, and
@@ -1912,7 +1919,7 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 			$this->clickable = false;
 			$this->length = 0;
 		} else {
-			$this->clickable = true;
+			$this->clickable = !$this->dataIsHtml; // markup is never made clickable, it can hold links of its own
 			$this->length = $textWidth;
 			// legacy UI-text swap (non-clickable path only, as before)
 			if($element->getVar('ele_uitextshow')) {
@@ -1935,7 +1942,8 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 			return $value; // not a clickable-in-list element - leave the escaped value as-is
 		}
 		$rawValue = (string) $rawValue;
-		$displayText = printSmart(trans($value), $textWidth); // $value already escaped; truncate the visible text
+		// $value is already escaped or purified. Truncate the visible text, unless it's markup, which cutting would break
+		$displayText = $this->treatDataAsHtml() ? trans($value) : printSmart(trans($value), $textWidth);
 
 		// --- link into the source form of a linked selectbox ---
 		if($element->isLinked) {

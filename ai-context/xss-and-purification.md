@@ -73,11 +73,14 @@ Some callers compute a value, not display text. `interpretTextboxValue()` is the
 |---|---|---|
 | A plain value in a list | Escape | `formatDataForList()` |
 | A value in a list that's exactly the text of one of a radio button's, a checkbox's or a select's options, or the UI text shown for one | Leave alone | `formatDataForList()`, when `valueIsAdminAuthored()` is true |
-| What a user typed for an "Other" option, and every value of a linked element or a list of users | Escape | `formatDataForList()` |
+| What a user typed for an "Other" option, every value of a list of users, and every value of a linked element unless its source stores HTML | Escape | `formatDataForList()` |
 | A new value a user typed in an autocomplete, which becomes one of its options | Decode every level of entities, strip tags, escape | `formulizeSelectElementHandler::prepareDataForSaving()` |
 | A value that's meant to be HTML in a list, such as a derived value or rich text | Purify | `formatDataForList()`, when `treatDataAsHtml()` is true |
+| A value in a list from an element that stores HTML, or from a linked element whose list columns include one | Purify, even with filtering off | `formatDataForList()`, from `storesHtml()` and `linkedSourceStoresHtml()` |
+| A linked option's label in a form or a list filter, when its source column stores HTML | Strip the tags, then escape | The linked option code in the select and checkbox elements, and `formulize_gatherFilterOptions()` |
 | A value in an editable field | Escape, exactly once | `icms_form_elements_Text::render()` and `Textarea::render()` |
 | A value in a disabled element or the print view | Purify | `makeValueSafeForReadOnlyDisplay()` |
+| A disabled text box that stores HTML, or its print view | Decode one level, then purify, even with filtering off | `formulizeTextElementHandler::render()` |
 | The label of a linked option, which comes from another form's entries | Escape | The element's render code |
 | A caption, help text or static content with no `{reference}` | Leave alone | |
 | The same text with a `{reference}` filled in | Purify the whole result | `formulize_replaceCurlyBracketVariables()` |
@@ -107,6 +110,16 @@ Each element type's `formatDataForList()` sets `$this->dataIsHtml`, and `formatD
 
 Pass data to `makeValueSafeForReadOnlyDisplay()`, not markup you've already built. The purifier removes `<form>`, `<input>`, `<button>` and `<select>`, so a control would disappear. Make the value safe first, then build around it. For a multi-value element, pass an array and a joiner, so the parts are filtered separately and your joiner isn't.
 
+## Elements whose values are HTML: `storesHtml()`
+
+Sometimes a form is part of a system's configuration, such as a list of statuses with their own colours, and other forms show its values. An admin can say an element holds HTML, and then its values are purified instead of escaped wherever they're shown read-only. Today only the text box has this, as its **Values contain HTML formatting** option. Its handler's `storesHtml()` says yes, and `formulize_elementStoresHtml()` asks any element.
+
+- **The signal is the element's configuration, not who wrote the value.** Purifying is safe whoever typed it, so trust doesn't come into it. It would only matter for leaving a value alone, and that isn't offered. Entry metadata couldn't give that signal anyway: `mod_uid` is recorded per entry, not per field, so an admin who corrects one field would make everything a user typed in the others look trusted.
+- **Stored values are escaped,** because the text box escapes on save. The list wrapper decodes one level before formatting, and the read-only render has to decode too, or the purifier only sees text.
+- **The filter applies even when filtering is off.** That preference exists for markup that sites relied on before filtering, and these values were never shown as HTML before the option. `$alwaysFilterHtml` on the handler and the `$alwaysFilter` parameter of `formulize_purifyHtmlValue()` carry this. A type's `formatDataForList()` sets `$alwaysFilterHtml` on every call, because the handler is shared.
+- **Linked elements follow their source.** A list purifies a linked value when any of the columns it shows stores HTML, because the columns arrive joined. An option in a dropdown can only be plain text, so the form strips the tags from that column's values instead. A snapshot list's filter keeps the tags, because it matches the stored text with them.
+- **HTML is never truncated or made clickable,** so a column holding it can be wide.
+
 ## Filtering and reporting
 
 Purification follows the **Filter unsafe HTML from displayed data?** preference, `formulizeEnforceHtmlPurification`.
@@ -114,7 +127,7 @@ Purification follows the **Filter unsafe HTML from displayed data?** preference,
 - On, which is the default for a new site, the filtered value is shown.
 - Off, the original value is shown, and Formulize logs which elements the filter would have changed. A site upgrading from before this setting starts off, through patch 007, because filtering can remove markup a site relies on. This lets a site see what would change before turning it on.
 
-If the setting can't be read, filtering is on. If the purifier isn't available, or is turned off in the ICMS preferences, the value is escaped instead. Unfiltered HTML is never the fallback.
+Values from an element that stores HTML are filtered either way. See [above](#elements-whose-values-are-html-storeshtml). If the setting can't be read, filtering is on. If the purifier isn't available, or is turned off in the ICMS preferences, the value is escaped instead. Unfiltered HTML is never the fallback.
 
 **Don't log values.** Log the element and entry that a problem is in, because a value could be malicious markup and logs aren't a safe place to display it. `formulize_logPurifyEvent()` is the pattern.
 
