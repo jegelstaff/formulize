@@ -42,7 +42,7 @@ These are the words you'll meet when you use Formulize or build something with i
 | Form screen | Lets people create and edit entries, on one or more pages |
 | List screen | Shows the entries in a form as a list, to find, search and open them |
 | Calendar screen | Shows entries on a calendar |
-| Map screen | Shows entries on a map |
+| Map screen | Shows entries on a map, as pins or as areas. See [Map screens](/documentation/map_screens) |
 | Template screen | Shows whatever you want, in a custom template |
 
 **Menu**

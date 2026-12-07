@@ -385,6 +385,11 @@ jobs:
       if: ${{ matrix.php && !inputs.test_filter && !cancelled() && (success() || steps.setup.outcome == 'success') }}
       run: docker exec formulize-web-1 php /var/www/html/tests/element_code_files_test.php
 
+    # Needs the application booted, to load the element class, and writes nothing
+    - name: PHP integrity tests (how a Map Shape element's value is stored)
+      if: ${{ matrix.php && !inputs.test_filter && !cancelled() && (success() || steps.setup.outcome == 'success') }}
+      run: docker exec formulize-web-1 php /var/www/html/tests/map_shape_normalize_test.php
+
     # Needs the application booted too, and writes nothing of the system's
     - name: PHP integrity tests (the looks that come with a theme, and writing look files)
       if: ${{ matrix.php && !inputs.test_filter && !cancelled() && (success() || steps.setup.outcome == 'success') }}

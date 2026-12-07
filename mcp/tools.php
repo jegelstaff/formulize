@@ -799,6 +799,8 @@ Note that the list-like properties (columns, editable_columns, available_views, 
 
 The form needs a number or text element for each of latitude and longitude, and an element to label the pins with. Use get_form_details to find the element handles, and create_text_box_element, with the number type, to add any that are missing. A map screen can only use the elements of its own form.
 
+A map screen can show areas instead of pins: set plot_by to shapes, and give a Map Shape element as shape_element. Each entry is then drawn as the area in its Map Shape element, and the latitude and longitude elements are not needed. Use create_map_shape_element to add a Map Shape element to the form.
+
 Like a list screen, a map screen can have search filters above the map, and fundamental filters that permanently restrict which entries it shows. Users only ever see the entries their permissions allow.
 
 Use update_map_screen to change a screen later, and get_screen_details or list_screens to inspect screens. To put the screen in the menu, use create_menu_item.',
@@ -814,7 +816,7 @@ Use update_map_screen to change a screen later, and get_screen_details or list_s
 							'description' => 'Required. The name of the screen.'
 						]
 					], $this->screenBaseSchema('create'), $this->mapScreenSharedProperties('create')),
-					'required' => ['form_id', 'title', 'latitude_element', 'longitude_element', 'label_element']
+					'required' => ['form_id', 'title', 'label_element']
 				]
 			];
 
@@ -3078,7 +3080,9 @@ Call with no arguments to get the list of topics, each with a one-line summary. 
 		if($title === '') {
 			throw new FormulizeMCPException('title is required', 'invalid_data');
 		}
-		foreach(['latitude_element', 'longitude_element', 'label_element'] as $required) {
+		// a map of points needs its latitude and longitude, and a map of areas its Map Shape element
+		$requiredElements = ($arguments['plot_by'] ?? 'points') === 'shapes' ? ['shape_element', 'label_element'] : ['latitude_element', 'longitude_element', 'label_element'];
+		foreach($requiredElements as $required) {
 			if(!isset($arguments[$required]) OR in_array($arguments[$required], ['', 0, '0'], true)) {
 				throw new FormulizeMCPException("$required is required. Use get_form_details to find the element handles.", 'invalid_data');
 			}
@@ -3119,11 +3123,18 @@ Call with no arguments to get the list of topics, each with a one-line summary. 
 			throw new FormulizeMCPException("Map screen $screen_id was not found.", 'invalid_data');
 		}
 		$this->assertFormIsEditableByTools($existingScreen->getVar('fid'), allowTableForms: true);
-		// the elements that place and label the pins can be changed but not taken away, since the map cannot be
-		// drawn without them
-		foreach(['latitude_element', 'longitude_element', 'label_element'] as $required) {
+		// the elements that place and label the entries can be changed but not taken away, since the map cannot be
+		// drawn without them: the latitude and longitude on a map of points, and the Map Shape element on a map of areas
+		$plotBy = $arguments['plot_by'] ?? (string) $existingScreen->getVar('plot_by', 'n');
+		$requiredElements = $plotBy === 'shapes'
+			? ['shape_element' => 'shape_element', 'label_element' => 'label_element']
+			: ['latitude_element' => 'lat_element', 'longitude_element' => 'lng_element', 'label_element' => 'label_element'];
+		foreach($requiredElements as $required => $setting) {
 			if(array_key_exists($required, $arguments) AND in_array($arguments[$required], ['', 0, '0', null], true)) {
 				throw new FormulizeMCPException("$required cannot be removed, because the map cannot be drawn without it. Give another element instead, or leave it out to keep the current one.", 'invalid_data');
+			}
+			if(!array_key_exists($required, $arguments) AND in_array((string) $existingScreen->getVar($setting), ['', '0'], true)) {
+				throw new FormulizeMCPException("This map has no $required, which it needs to show entries as ".($plotBy === 'shapes' ? 'areas' : 'points').". Give one too.", 'invalid_data');
 			}
 		}
 		$properties = $this->buildMapScreenProperties($arguments, $existingScreen) + $this->buildScreenBaseProperties($arguments);
@@ -3151,14 +3162,25 @@ Call with no arguments to get the list of topics, each with a one-line summary. 
 		$isUpdate = ($mode === 'update');
 		$omitted = $isUpdate ? 'Optional. Left unchanged if omitted.' : 'Optional.';
 		$required = $isUpdate ? 'Optional. Left unchanged if omitted; it cannot be removed.' : 'Required.';
+		$requiredForPoints = $isUpdate ? 'Optional. Left unchanged if omitted; on a map of points it cannot be removed.' : 'Required on a map of points, which is the default.';
+		$requiredForShapes = $isUpdate ? 'Optional. Left unchanged if omitted; on a map of areas it cannot be removed.' : 'Required on a map of areas.';
 		return [
+			'plot_by' => [
+				'type' => 'string',
+				'enum' => ['points', 'shapes'],
+				'description' => $omitted." How the map shows each entry: 'points' (the default) as a pin, placed by latitude_element and longitude_element; 'shapes' as an area, drawn by shape_element. Switching keeps the other way's elements, so switching back works."
+			],
 			'latitude_element' => [
 				'type' => ['string', 'integer'],
-				'description' => $required.' The element holding each entry\'s latitude, in decimal degrees from -90 to 90 (eg: 43.6532), as a handle or id. Get handles from get_form_details.'
+				'description' => $requiredForPoints.' The element holding each entry\'s latitude, in decimal degrees from -90 to 90 (eg: 43.6532), as a handle or id. Get handles from get_form_details.'
 			],
 			'longitude_element' => [
 				'type' => ['string', 'integer'],
-				'description' => $required.' The element holding each entry\'s longitude, in decimal degrees from -180 to 180 (eg: -79.3832), as a handle or id.'
+				'description' => $requiredForPoints.' The element holding each entry\'s longitude, in decimal degrees from -180 to 180 (eg: -79.3832), as a handle or id.'
+			],
+			'shape_element' => [
+				'type' => ['string', 'integer'],
+				'description' => $requiredForShapes.' The Map Shape element holding each entry\'s area, as a handle or id, from this screen\'s form. Use create_map_shape_element to add one.'
 			],
 			'label_element' => [
 				'type' => ['string', 'integer'],
@@ -3257,6 +3279,7 @@ Call with no arguments to get the list of topics, each with a one-line summary. 
 		$elementMap = [
 			'latitude_element' => 'lat_element',
 			'longitude_element' => 'lng_element',
+			'shape_element' => 'shape_element',
 			'label_element' => 'label_element',
 			'description_element' => 'description_element'
 		];
@@ -3279,6 +3302,15 @@ Call with no arguments to get the list of topics, each with a one-line summary. 
 		}
 		if(array_key_exists('show_view_entry_link', $arguments)) {
 			$properties['show_view_entry_link'] = $arguments['show_view_entry_link'] ? 1 : 0;
+		}
+		if(array_key_exists('plot_by', $arguments)) {
+			if(!in_array($arguments['plot_by'], ['points', 'shapes'], true)) {
+				throw new FormulizeMCPException(
+					"'".(is_scalar($arguments['plot_by']) ? $arguments['plot_by'] : gettype($arguments['plot_by']))."' is not a valid value for plot_by. Use points or shapes.",
+					'invalid_data'
+				);
+			}
+			$properties['plot_by'] = $arguments['plot_by'];
 		}
 		if(array_key_exists('open_entries_in', $arguments)) {
 			$destinations = ['drawer' => 'drawer', 'full_screen' => 'screen'];
@@ -4013,6 +4045,10 @@ Do not use foreign key values with linked elements; use the readable value inste
 		$arguments['type'] = 'grid';
 		return $this->upsert_form_element($arguments, isCreate: true);
 	}
+	private function create_map_shape_element($arguments) {
+		$arguments['type'] = 'mapShape';
+		return $this->upsert_form_element($arguments, isCreate: true);
+	}
 	private function create_selector_element($arguments) {
 		return $this->upsert_form_element($arguments, isCreate: true);
 	}
@@ -4058,6 +4094,10 @@ Do not use foreign key values with linked elements; use the readable value inste
 	}
 	private function update_table_of_elements($arguments) {
 		$arguments['type'] = 'grid';
+		return $this->upsert_form_element($arguments, isCreate: false);
+	}
+	private function update_map_shape_element($arguments) {
+		$arguments['type'] = 'mapShape';
 		return $this->upsert_form_element($arguments, isCreate: false);
 	}
 	private function update_selector_element($arguments) {

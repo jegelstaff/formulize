@@ -806,5 +806,20 @@ define("_formulize_MAP_VIEW_ENTRY", "Voir l'entrée");
 // Le bouton d'ajout affiche CANCEL pendant qu'on choisit sur la carte où va la nouvelle entrée.
 define("_formulize_MAP_JS_CANCEL", "Annuler");
 define("_formulize_MAP_JS_PLACE_HINT", "Cliquez sur la carte là où va la nouvelle entrée. Appuyez sur Échap pour annuler.");
+// sur une carte de zones, pendant qu'on dessine la zone d'une nouvelle entrée
+define("_formulize_MAP_JS_DRAW_HINT", "Cliquez sur la carte à chaque coin de la nouvelle zone. Cliquez de nouveau sur le premier coin, ou appuyez sur Entrée, pour terminer. Retour arrière enlève le dernier coin, et Échap annule.");
+define("_formulize_MAP_JS_FINISH", "Terminer la zone");
+define("_formulize_MAP_JS_UNDO", "Enlever le dernier coin");
+
+// ---- Éléments de forme sur une carte (class/mapShapeElement.php et include/js/mapshape.js) ----
+define("_formulize_MAP_SHAPE_DRAW", "Dessiner la zone");
+define("_formulize_MAP_SHAPE_CLEAR", "Effacer");
+// en lecture seule, pour une entrée sans zone
+define("_formulize_MAP_SHAPE_NONE", "Aucune zone dessinée");
+// dans une liste d'entrées, à la place des coordonnées. %s est le nombre de coins
+define("_formulize_MAP_SHAPE_LIST_SUMMARY", "Zone de %s coins");
+// Le bouton Dessiner affiche CANCEL pendant qu'on dessine.
+define("_formulize_MAP_SHAPE_JS_DRAW_HINT", "Cliquez sur la carte à chaque coin de la zone. Cliquez de nouveau sur le premier coin pour terminer. Appuyez sur Échap pour annuler. Ensuite, faites glisser un coin pour le déplacer, faites glisser le point entre deux coins pour en ajouter un, ou faites un clic droit sur un coin pour l'enlever.");
+define("_formulize_MAP_SHAPE_JS_CANCEL", "Annuler");
 
 include_once XOOPS_ROOT_PATH.'/modules/formulize/language/english/main.php';
