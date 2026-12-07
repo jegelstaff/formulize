@@ -131,6 +131,26 @@
       <p><label for="show_view_entry_link_no"><input id="show_view_entry_link_no" type="radio" name="screens-show_view_entry_link" value="0"<{if !$content.show_view_entry_link}> checked<{/if}>> No</label></p>
       <div class="description"><{$smarty.const._AM_MAP_SHOW_VIEW_ENTRY_LINK_DESC}></div>
     </div>
+    <br>
+    <div class="form-item">
+      <label><{$smarty.const._AM_MAP_EDITDESTINATION_LABEL}></label>
+      <div class="form-radios">
+        <label for="map-editdestination-drawer"><input type="radio" id="map-editdestination-drawer" name="screens-editdestination" value="drawer"<{if $content.editdestination eq 'drawer'}> checked="checked"<{/if}>> <{$smarty.const._AM_FORMULIZE_SCREEN_LOE_EDITDESTINATION_DRAWER}></label>
+      </div>
+      <div class="form-radios">
+        <label for="map-editdestination-screen"><input type="radio" id="map-editdestination-screen" name="screens-editdestination" value="screen"<{if $content.editdestination neq 'drawer'}> checked="checked"<{/if}>> <{$smarty.const._AM_FORMULIZE_SCREEN_LOE_EDITDESTINATION_SCREEN}></label>
+      </div>
+      <div class="description"><{$smarty.const._AM_MAP_EDITDESTINATION_DESC}></div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend><{$smarty.const._AM_MAP_ADD_BUTTON_LEGEND}></legend>
+    <div class="form-item">
+      <label for="screens-add_button_text"><{$smarty.const._AM_MAP_ADD_BUTTON_TEXT}></label>
+      <input type="text" id="screens-add_button_text" name="screens-add_button_text" value="<{$content.add_button_text}>">
+      <div class="description"><{$smarty.const._AM_MAP_ADD_BUTTON_TEXT_DESC}></div>
+    </div>
   </fieldset>
 
   <fieldset>

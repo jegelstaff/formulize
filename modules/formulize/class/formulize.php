@@ -1191,6 +1191,9 @@ class formulizeHandler {
 			}
 			$properties['columns'] = $columns;
 		}
+		if(isset($properties['editdestination']) AND !in_array($properties['editdestination'], array('drawer', 'screen'), true)) {
+			throw new Exception("'".$properties['editdestination']."' is not a valid place for entries to open. Use drawer or screen.");
+		}
 		if(isset($properties['tileset']) AND !in_array($properties['tileset'], self::mapScreenTilesets(), true)) {
 			throw new Exception(sprintf(_AM_MAP_SCREEN_ERROR_TILESET, (is_scalar($properties['tileset']) ? $properties['tileset'] : gettype($properties['tileset'])), implode(', ', self::mapScreenTilesets())));
 		}
@@ -1209,7 +1212,7 @@ class formulizeHandler {
 		$arrayFields = array('columns', 'fundamental_filters');
 		// the text settings insert() writes with getVar()'s default format, which HTML encodes on the way to the
 		// database, so a value read back off a saved screen is encoded once already. See the decoding below.
-		$textFields = array('filter_button_text');
+		$textFields = array('filter_button_text', 'add_button_text');
 		$handledSpecially = array_merge($arrayFields, $textFields, array('fid', 'sid', 'screen_handle'));
 
 		foreach($properties as $key => $value) {

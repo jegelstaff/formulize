@@ -23,7 +23,9 @@
  *
  * Public API (window.formulize.drawer):
  *   open({ title, html, footerHtml })  - show arbitrary content
- *   openEntry({ fid, frid, sid, entryId, title }) - load a Formulize entry form
+ *   openEntry({ fid, frid, sid, entryId, title, prefill }) - load a Formulize entry form. prefill
+ *                                        is what a new entry starts out with, such as the
+ *                                        point a map screen's Add button was given
  *   openNewEntry({ fid, sid, startingValues, onClosed })
  *                                      - show the form for a new entry over whatever is showing, on the page or
  *                                        in the drawer, and then go back to that as it was. onClosed is called
@@ -741,7 +743,7 @@
     }
 
     // Load a Formulize form/entry into the drawer as an editable, elements-only form.
-    // opts: { fid, frid, entryId, sid, entryFid, entryFrid }. The form submits in the standard Formulize
+    // opts: { fid, frid, entryId, sid, entryFid, entryFrid, prefill }. The form submits in the standard Formulize
     // manner (POST to readelements.php) rather than navigating a full page.
     function openEntryInDrawer(opts) {
         if (typeof jQuery === 'undefined') { return; }
@@ -758,7 +760,22 @@
         openDrawer({ title: opts.title || '' });
         layoutHeader(entryHeaderTemplate);
         updateBackButton();
-        fetchIntoDrawer(buildEntryUrl(currentFrame.params));
+        fetchIntoDrawer(buildEntryUrl(currentFrame.params) + prefillQuery(opts.prefill));
+    }
+
+    // What a new entry starts out with, sent as prefill_<name> with the first load only, so a save or a page change
+    // never sends it again. The endpoint decides what it accepts: a map screen's Add button sends
+    // { map: <screen id>, lat, lng }, which the endpoint checks against that screen (see formulize_mapScreenNewEntryPrefill).
+    function prefillQuery(prefill) {
+        var params = [];
+        if (prefill) {
+            for (var name in prefill) {
+                if (prefill.hasOwnProperty(name) && prefill[name] !== null && prefill[name] !== undefined) {
+                    params.push('prefill_' + encodeURIComponent(name) + '=' + encodeURIComponent(prefill[name]));
+                }
+            }
+        }
+        return params.length ? '&' + params.join('&') : '';
     }
 
     // ---- A new entry, over whatever is showing ---------------------------------

@@ -805,7 +805,11 @@ define("_formulize_SHOW_PARTIAL_MATCHES", "afficher les résultats partiels");
 define("_formulize_NEW_VALUE", "Nouvelle valeur : ");
 define("_formulize_NEW_VALUE_FORM", "Nouvelle valeur : %1\$s - %2\$s"); // %1$s est ce que la personne a tapé, et %2$s est _formulize_NEW_VALUE_FORM_LINK, sous forme de lien
 define("_formulize_NEW_VALUE_FORM_LINK", "remplir les détails");
-// the link in a map pin's popup that opens the entry
+// ---- Écrans de type carte (include/mapdisplay.php et include/js/mapscreen.js) ----
+// le lien de la fenêtre d'un repère qui ouvre l'entrée
 define("_formulize_MAP_VIEW_ENTRY", "Voir l'entrée");
+// Le bouton d'ajout affiche CANCEL pendant qu'on choisit sur la carte où va la nouvelle entrée.
+define("_formulize_MAP_JS_CANCEL", "Annuler");
+define("_formulize_MAP_JS_PLACE_HINT", "Cliquez sur la carte là où va la nouvelle entrée. Appuyez sur Échap pour annuler.");
 
 include_once XOOPS_ROOT_PATH.'/modules/formulize/language/english/main.php';
