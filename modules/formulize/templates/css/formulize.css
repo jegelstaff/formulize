@@ -1967,12 +1967,6 @@ div.formulize-office-use-only-start-hidden {
 	}
 }
 
-/* Leaflet gives a map's panes and controls z-indexes from 400 to 1000, which would put them over the drawer and
-   anything else that floats over the page. Each map keeps them to itself. */
-.leaflet-container {
-	isolation: isolate;
-}
-
 /* ============================================================
    Right slide-out drawer component (issue #99)
    ------------------------------------------------------------
