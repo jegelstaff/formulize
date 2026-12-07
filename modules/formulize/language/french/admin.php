@@ -1117,5 +1117,21 @@ define("_AM_ELE_MAPSHAPE_START_DESC", "La latitude et la longitude du centre de 
 define("_AM_ELE_MAPSHAPE_LAT", "Latitude");
 define("_AM_ELE_MAPSHAPE_LNG", "Longitude");
 define("_AM_ELE_MAPSHAPE_ZOOM", "Zoom");
+define("_AM_ELE_MAPSHAPEAREA_SHAPE_ELEMENT", "Élément de forme sur une carte mesuré");
+define("_AM_ELE_MAPSHAPEAREA_SHAPE_ELEMENT_DESC", "La superficie de la zone de cet élément est calculée chaque fois qu'une entrée est enregistrée.");
+define("_AM_ELE_MAPSHAPEAREA_NO_SHAPE_ELEMENTS", "Ce formulaire n'a aucun élément de forme sur une carte");
+define("_AM_ELE_MAPSHAPEAREA_NEEDS_SHAPE", "Erreur : la superficie d'une zone a besoin d'un élément de forme sur une carte du même formulaire à mesurer.");
+define("_AM_ELE_MAPSHAPEAREA_UNIT", "Unité");
+define("_AM_ELE_MAPSHAPEAREA_UNIT_HECTARES", "Hectares");
+define("_AM_ELE_MAPSHAPEAREA_UNIT_ACRES", "Acres");
+define("_AM_ELE_MAPSHAPEAREA_UNIT_SQUARE_KILOMETRES", "Kilomètres carrés");
+define("_AM_ELE_MAPSHAPEAREA_UNIT_SQUARE_MILES", "Milles carrés");
+define("_AM_ELE_MAPSHAPEAREA_UNIT_SQUARE_METRES", "Mètres carrés");
+define("_AM_ELE_MAPSHAPEAREA_DECIMALS", "Décimales");
+define("_AM_ELE_MAPSHAPEAREA_UPDATE_LEGEND", "La superficie des zones des entrées");
+define("_AM_ELE_MAPSHAPEAREA_UPDATE", "Mettre à jour les superficies");
+define("_AM_ELE_MAPSHAPEAREA_UPDATING", "Mise à jour des superficies...");
+define("_AM_ELE_MAPSHAPEAREA_UPDATED", "Les superficies sont à jour.");
+define("_AM_ELE_MAPSHAPEAREA_UPDATE_DESC", "La superficie de chaque entrée est calculée quand l'entrée est enregistrée. Après avoir changé l'unité ou les décimales, ou ajouté cet élément à un formulaire qui a déjà des zones, cliquez sur Mettre à jour les superficies pour toutes les recalculer. Sur un formulaire qui a beaucoup d'entrées, cela peut prendre un moment.");
 
 include_once XOOPS_ROOT_PATH.'/modules/formulize/language/english/admin.php'; // just to catch whatever constants might be missing

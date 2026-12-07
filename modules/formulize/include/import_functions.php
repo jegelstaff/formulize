@@ -1194,8 +1194,7 @@ function importCsvProcess(& $importSet, $regfid, $validateOverride, $pkColumn=fa
 
     if(isset($_POST['updatederived']) AND $_POST['updatederived']) {
     // update derived values based on the form only
-        $ele_types = $formObject->getVar('elementTypes');
-        if(in_array('derived',$ele_types)) {
+        if(formulize_formHasDerivedValues($formObject)) {
     foreach($entriesMap as $entry) {
         //if($entry > 200) { break; }
         //print "Entry $entry Memory usage: ".memory_get_usage()."<br>";

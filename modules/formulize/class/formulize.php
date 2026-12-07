@@ -161,6 +161,10 @@ class formulizeHandler {
 				'singular' => 'map shape element',
 				'plural' => 'map shape elements'
 			),
+			'mapareas' => array(
+				'singular' => 'map shape area element',
+				'plural' => 'map shape area elements'
+			),
 
 		);
 	}
@@ -2829,10 +2833,11 @@ class formulizeHandler {
 	 * @param string $dataType The data type to use for the database field for this element. If null, default determination of datatypes is used.
 	 * @param bool $pi If true, this element will be set as the Principal Identifier for the form it belongs to. Only one element per form can be the Principal Identifier, so if another element is already the PI it will be replaced.
 	 * @param bool $makeSubformInterface If true, and this is a linked element, a subform interface will be created on the main form, that the linked entries in this element's form can be easily created/edited
+	 * @param bool $withCompanions If true, a new element whose type comes with other elements, as a Map Shape element comes with the size of its area, gets them too, through its handler's afterElementCreated() method. Imports pass false, since what they bring in already has them.
 	 * @throws Exception if there are any problems creating or updating the element
 	 * @return object returns the element object
 	 */
-	public static function upsertElementSchemaAndResources($elementObjectProperties, $screenIdsAndPagesForAdding = array(), $screenIdsAndPagesForRemoving = array(), $dataType = null, $pi = false, $makeSubformInterface = false) {
+	public static function upsertElementSchemaAndResources($elementObjectProperties, $screenIdsAndPagesForAdding = array(), $screenIdsAndPagesForRemoving = array(), $dataType = null, $pi = false, $makeSubformInterface = false, $withCompanions = true) {
 
 		$element_id = 0;
 		// if ele_id is set in the properties array, use that to load the element object
@@ -3016,6 +3021,11 @@ class formulizeHandler {
 			if($makeSubformInterface) {
 				makeSubformInterface(getSourceFormIdForLinkedElement($elementObject), $elementObject->getVar('fid'), $elementObject->getVar('ele_id'));
 			}
+		}
+
+		// an element type that comes with other elements makes them now, once the new element and its field exist
+		if($elementIsNew AND $withCompanions AND method_exists($element_handler, 'afterElementCreated')) {
+			$element_handler->afterElementCreated($elementObject);
 		}
 
 		return $elementObject;
