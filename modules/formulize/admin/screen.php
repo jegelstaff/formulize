@@ -645,6 +645,15 @@ if ($screen_id != "new" && $settings['type'] == 'map') {
     $mapSettings['tileset_attribution']  = $screen->getVar('tileset_attribution');
     $mapSettings['editdestination']      = $screen->getVar('editdestination');
     $mapSettings['add_button_text']      = $screen->getVar('add_button_text');
+    $mapSettings['plot_by']              = $screen->getVar('plot_by');
+    $mapSettings['shape_element']        = $screen->getVar('shape_element');
+    // the form's Map Shape elements, which are the only elements that can hold the areas on a map
+    $mapSettings['shapeelementoptions']  = array();
+    foreach ($elementOptionsById as $optionElementId => $optionLabel) {
+        if (elementTypeIsOrExtends(_getElementObject($optionElementId), 'mapShape')) {
+            $mapSettings['shapeelementoptions'][$optionElementId] = $optionLabel;
+        }
+    }
 
     // view entry screen options
     $mapSettings['viewentryscreenoptions'] = generateViewEntryScreenOptions($screen->getVar('frid'), $form_id);

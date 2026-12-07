@@ -1956,7 +1956,9 @@ That makes the template groups the right place to set and change permissions tha
 		$viewEntryScreen = $value('viewentryscreen');
 		$tileset = (string) $value('tileset');
 		$screen = $this->screenBaseDetails($screenRow) + [
+			'plot_by' => $value('plot_by') == 'shapes' ? 'shapes' : 'points',
 			'latitude_element' => $element('lat_element'),
+			'shape_element' => $element('shape_element'),
 			'longitude_element' => $element('lng_element'),
 			'label_element' => $element('label_element'),
 			'description_element' => $element('description_element'),

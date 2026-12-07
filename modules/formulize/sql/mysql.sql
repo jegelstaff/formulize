@@ -511,6 +511,8 @@ CREATE TABLE `formulize_screen_map` (
   `show_view_entry_link` tinyint(1) NOT NULL DEFAULT 1,
   `editdestination` varchar(10) NOT NULL DEFAULT 'screen',
   `add_button_text` varchar(255) NOT NULL DEFAULT '',
+  `plot_by` varchar(10) NOT NULL DEFAULT 'points',
+  `shape_element` varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`sid`)
 ) ENGINE=InnoDB;
 

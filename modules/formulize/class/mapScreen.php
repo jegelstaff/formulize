@@ -61,6 +61,8 @@ class formulizeMapScreen extends formulizeScreen {
         $this->initVar("tileset_attribution", XOBJ_DTYPE_TXTBOX, NULL, false, 1000);
         $this->initVar("editdestination", XOBJ_DTYPE_TXTBOX, 'screen', false, 10); // 'drawer' or 'screen', where entries open
         $this->initVar("add_button_text", XOBJ_DTYPE_TXTBOX, '', false, 255); // blank for no Add button
+        $this->initVar("plot_by", XOBJ_DTYPE_TXTBOX, 'points', false, 10); // 'points', by lat_element and lng_element, or 'shapes', by shape_element
+        $this->initVar("shape_element", XOBJ_DTYPE_TXTBOX, '', false, 255); // a Map Shape element, for 'shapes'
     }
 
     /**
@@ -70,7 +72,7 @@ class formulizeMapScreen extends formulizeScreen {
      */
     protected function elementColumnSettings() {
         return array('lat_element' => 'value', 'lng_element' => 'value', 'label_element' => 'value',
-            'description_element' => 'value', 'columns' => 'rows');
+            'description_element' => 'value', 'shape_element' => 'value', 'columns' => 'rows');
     }
 }
 
@@ -122,7 +124,7 @@ class formulizeMapScreenHandler extends formulizeScreenHandler {
         }
         $screen->assignVar('sid', $sid);
         if (!$update) {
-            $sql = sprintf("INSERT INTO %s (sid, lat_element, lng_element, label_element, description_element, viewentryscreen, show_view_entry_link, columns, fundamental_filters, filter_button_text, tileset, tileset_url, tileset_key, tileset_attribution, editdestination, add_button_text) VALUES (%u, %s, %s, %s, %s, %s, %u, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            $sql = sprintf("INSERT INTO %s (sid, lat_element, lng_element, label_element, description_element, viewentryscreen, show_view_entry_link, columns, fundamental_filters, filter_button_text, tileset, tileset_url, tileset_key, tileset_attribution, editdestination, add_button_text, plot_by, shape_element) VALUES (%u, %s, %s, %s, %s, %s, %u, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                 $this->db->prefix('formulize_screen_map'),
                 $screen->getVar('sid'),
                 $this->db->quoteString($screen->getVar('lat_element')),
@@ -139,10 +141,12 @@ class formulizeMapScreenHandler extends formulizeScreenHandler {
                 $this->db->quoteString($screen->getVar('tileset_key', 'n')),
                 $this->db->quoteString($screen->getVar('tileset_attribution', 'n')),
                 $this->db->quoteString($screen->getVar('editdestination', 'n') == 'drawer' ? 'drawer' : 'screen'),
-                $this->db->quoteString($screen->getVar('add_button_text'))
+                $this->db->quoteString($screen->getVar('add_button_text')),
+                $this->db->quoteString($screen->getVar('plot_by', 'n') == 'shapes' ? 'shapes' : 'points'),
+                $this->db->quoteString($screen->getVar('shape_element'))
             );
         } else {
-            $sql = sprintf("UPDATE %s SET lat_element = %s, lng_element = %s, label_element = %s, description_element = %s, viewentryscreen = %s, show_view_entry_link = %u, columns = %s, fundamental_filters = %s, filter_button_text = %s, tileset = %s, tileset_url = %s, tileset_key = %s, tileset_attribution = %s, editdestination = %s, add_button_text = %s WHERE sid = %u",
+            $sql = sprintf("UPDATE %s SET lat_element = %s, lng_element = %s, label_element = %s, description_element = %s, viewentryscreen = %s, show_view_entry_link = %u, columns = %s, fundamental_filters = %s, filter_button_text = %s, tileset = %s, tileset_url = %s, tileset_key = %s, tileset_attribution = %s, editdestination = %s, add_button_text = %s, plot_by = %s, shape_element = %s WHERE sid = %u",
                 $this->db->prefix('formulize_screen_map'),
                 $this->db->quoteString($screen->getVar('lat_element')),
                 $this->db->quoteString($screen->getVar('lng_element')),
@@ -159,6 +163,8 @@ class formulizeMapScreenHandler extends formulizeScreenHandler {
                 $this->db->quoteString($screen->getVar('tileset_attribution', 'n')),
                 $this->db->quoteString($screen->getVar('editdestination', 'n') == 'drawer' ? 'drawer' : 'screen'),
                 $this->db->quoteString($screen->getVar('add_button_text')),
+                $this->db->quoteString($screen->getVar('plot_by', 'n') == 'shapes' ? 'shapes' : 'points'),
+                $this->db->quoteString($screen->getVar('shape_element')),
                 $screen->getVar('sid')
             );
         }

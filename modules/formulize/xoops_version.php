@@ -39,7 +39,7 @@ $modversion = array(
 	'license' => "GPL-2.0",
 	'image' => "images/formulize.gif",
 	'dirname' => "formulize",
-	'dbversion' => 41,
+	'dbversion' => 42,
 	'onUpdate' => "include/on_update.php"
 );
 
@@ -213,6 +213,8 @@ $modversion['formulize_element_references'] = array(
 				'describe' => 'the label on each pin'),
 			'description_element' => array('shape' => 'value', 'holds' => 'either', 'on_delete' => 'set', 'set_to' => '',
 				'describe' => 'the description on each pin'),
+			'shape_element' => array('shape' => 'value', 'holds' => 'either', 'on_delete' => 'set', 'set_to' => '',
+				'describe' => 'the area of each entry, which a screen showing areas cannot be drawn without'),
 			// as a list screen's columns: the element at 0, the search the column starts with at 1
 			'columns' => array(
 				array('shape' => 'rows', 'at' => 0, 'holds' => 'either', 'on_delete' => 'remove',

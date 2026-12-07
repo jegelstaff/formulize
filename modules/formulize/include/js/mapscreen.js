@@ -1,17 +1,21 @@
 /**
- * Formulize map screens: the map, its pins, and adding an entry where someone clicks.
+ * Formulize map screens: the map, its pins or areas, and adding an entry from the map.
  *
  * displayMap() in include/mapdisplay.php prints the map's markup and calls formulizeMapScreen.init() with
- * the map's settings and its pins. A page can have more than one map; each keeps its own state here.
+ * the map's settings and its entries. A page can have more than one map; each keeps its own state here.
+ *
+ * A map shows its entries as points, placed by a latitude and a longitude element, or as areas, drawn by a
+ * Map Shape element (config.plotBy). The helpers for shapes are in mapshape.js, which displayMap() loads.
  *
  * Entries open in the drawer or full screen, as the screen's "Where should entries open?" setting says.
  * In the drawer, the page reloads the map with its filter form after a save, which keeps its centre,
  * zoom and searches. Full screen, the form is posted with the entry to show, and the map comes back the
  * same way, through the hidden settings the form carries.
  *
- * Adding an entry: the Add button puts the map into placing mode, a click on the map marks the spot,
- * and the new entry opens with that latitude and longitude filled in. displayMap(), and the drawer's
- * endpoint, check the point and put it in the form with formulize_setNewEntryPrefill().
+ * Adding an entry: the Add button puts the map into placing mode. On a map of points, a click marks the
+ * spot; on a map of areas, clicks mark the corners of a new area, and clicking the first corner again
+ * finishes it. Then the new entry opens with that point or area filled in. displayMap(), and the drawer's
+ * endpoint, check what was sent and put it in the form with formulize_setNewEntryPrefill().
  */
 (function () {
 	'use strict';
@@ -21,10 +25,13 @@
 
 	var maps = {};
 	var firstMapId = null;
+	// an area drawn to add an entry stops at this many corners, so it fits in the address the drawer loads it with
+	var MAX_DRAWN_CORNERS = 300;
 
 	function init(config) {
 		var state = {
 			config: config,
+			shapes: config.plotBy === 'shapes',
 			map: null,
 			form: document.getElementById(config.formId),
 			hint: document.getElementById(config.mapId + '-hint'),
@@ -32,6 +39,7 @@
 			addLabel: '',
 			placing: false,
 			pending: null,
+			colour: '#3388ff',
 			text: formulizeText(config.text || {})
 		};
 		maps[config.mapId] = state;
@@ -69,11 +77,12 @@
 		var config = state.config;
 		var map = L.map(config.mapId);
 		state.map = map;
+		var container = map.getContainer();
+		state.colour = window.formulizeMapShape ? window.formulizeMapShape.accentColour(container) : state.colour;
 		// Leaflet focuses the map when it is pressed on, so the arrow keys move it, and then puts back the window's
 		// scroll position - but here the page scrolls inside the theme's content area, which it does not put back.
 		// In Chrome that scroll moves the pin out from under the pointer before the button comes up, and the click
 		// that should open its popup is lost. Focusing the map first, without scrolling, leaves Leaflet nothing to do.
-		var container = map.getContainer();
 		container.addEventListener('mousedown', function () {
 			container.focus({ preventScroll: true });
 		}, true);
@@ -84,10 +93,18 @@
 		var bounds = L.latLngBounds();
 		for (var i = 0; i < config.entries.length; i++) {
 			var e = config.entries[i];
-			var marker = L.marker([e.lat, e.lng], { title: e.label });
-			marker.bindPopup(e.popup_html);
-			marker.addTo(map);
-			bounds.extend([e.lat, e.lng]);
+			if (state.shapes) {
+				var area = L.polygon(e.corners, { color: state.colour, weight: 2, fillOpacity: 0.2 });
+				area.bindPopup(e.popup_html);
+				area.bindTooltip(e.label, { sticky: true });
+				area.addTo(map);
+				bounds.extend(area.getBounds());
+			} else {
+				var marker = L.marker([e.lat, e.lng], { title: e.label });
+				marker.bindPopup(e.popup_html);
+				marker.addTo(map);
+				bounds.extend([e.lat, e.lng]);
+			}
 		}
 		if (config.saved) {
 			map.setView([config.saved.lat, config.saved.lng], config.saved.zoom);
@@ -107,10 +124,22 @@
 			state.form.querySelector('.formulize-map-zoom').value = map.getZoom();
 		});
 		map.on('click', function (event) {
-			if (state.placing) {
+			if (state.placing && !state.shapes) {
 				placePoint(state, event.latlng);
 			}
 		});
+		if (state.shapes && map.pm) {
+			map.on('pm:create', function (event) {
+				if (state.placing) {
+					placeArea(state, event.layer);
+				}
+			});
+			map.on('pm:vertexadded', function (event) {
+				if (state.placing && event.workingLayer && event.workingLayer.getLatLngs().length >= MAX_DRAWN_CORNERS) {
+					finishArea(state);
+				}
+			});
+		}
 	}
 
 	// ---- Adding an entry -------------------------------------------------------
@@ -120,20 +149,63 @@
 			return;
 		}
 		state.placing = true;
-		state.map.getContainer().style.cursor = 'crosshair';
-		if (state.hint) {
-			state.hint.textContent = state.text.text('PLACE_HINT');
-			state.hint.style.display = '';
+		if (state.shapes) {
+			if (!state.map.pm) {
+				state.placing = false;
+				return;
+			}
+			state.map.pm.enableDraw('Polygon', {
+				snappable: false,
+				allowSelfIntersection: true,
+				templineStyle: { color: state.colour },
+				hintlineStyle: { color: state.colour, dashArray: [5, 5] },
+				pathOptions: { color: state.colour, weight: 2, fillOpacity: 0.2 }
+			});
+		} else {
+			state.map.getContainer().style.cursor = 'crosshair';
 		}
+		showHint(state);
 		if (state.addButton) {
 			state.addButton.textContent = state.text.text('CANCEL');
 		}
+	}
+
+	// The hint over the map says what to do. While an area is being drawn, it has buttons to finish the area and to
+	// take back the last corner, as well as the keys for them, since not everyone finds the first corner again.
+	function showHint(state) {
+		if (!state.hint) {
+			return;
+		}
+		state.hint.textContent = '';
+		var words = document.createElement('p');
+		words.textContent = state.text.text(state.shapes ? 'DRAW_HINT' : 'PLACE_HINT');
+		state.hint.appendChild(words);
+		if (state.shapes) {
+			var buttons = document.createElement('div');
+			buttons.className = 'fz-cluster fz-mt-2';
+			buttons.appendChild(hintButton(state.text.text('FINISH'), 'fz-btn fz-btn--sm fz-btn--primary', function () { finishArea(state); }));
+			buttons.appendChild(hintButton(state.text.text('UNDO'), 'fz-btn fz-btn--sm', function () { removeLastCorner(state); }));
+			state.hint.appendChild(buttons);
+		}
+		state.hint.style.display = '';
+	}
+
+	function hintButton(label, className, action) {
+		var button = document.createElement('button');
+		button.type = 'button';
+		button.className = className;
+		button.textContent = label;
+		button.addEventListener('click', action);
+		return button;
 	}
 
 	function stopPlacing(state) {
 		state.placing = false;
 		if (state.map) {
 			state.map.getContainer().style.cursor = '';
+			if (state.shapes && state.map.pm) {
+				state.map.pm.disableDraw();
+			}
 		}
 		if (state.hint) {
 			state.hint.style.display = 'none';
@@ -144,12 +216,41 @@
 		}
 	}
 
+	// Leaflet-Geoman's own Finish and Remove Last Vertex actions call these
+	function finishArea(state) {
+		var draw = state.map && state.map.pm && state.map.pm.Draw && state.map.pm.Draw.Polygon;
+		if (draw && draw._finishShape) {
+			draw._finishShape();
+		}
+	}
+
+	function removeLastCorner(state) {
+		var draw = state.map && state.map.pm && state.map.pm.Draw && state.map.pm.Draw.Polygon;
+		if (draw && draw._removeLastVertex) {
+			draw._removeLastVertex();
+		}
+	}
+
 	function placePoint(state, latlng) {
 		var point = latlng.wrap(); // a map panned round the world gives longitudes past 180
 		stopPlacing(state);
 		removePending(state);
 		state.pending = L.marker(point, { opacity: 0.6 }).addTo(state.map);
-		openNewEntry(state, round(point.lat), round(point.lng));
+		openNewEntry(state, { lat: round(point.lat), lng: round(point.lng) });
+	}
+
+	function placeArea(state, layer) {
+		var shape = window.formulizeMapShape.toGeoJSON(window.formulizeMapShape.outerRing(layer));
+		stopPlacing(state);
+		removePending(state);
+		if (!shape) {
+			state.map.removeLayer(layer);
+			return;
+		}
+		// the area stays on the map, outlined, while its entry is open
+		layer.setStyle({ color: state.colour, dashArray: '6 6', fillOpacity: 0.1 });
+		state.pending = layer;
+		openNewEntry(state, { shape: shape });
 	}
 
 	function removePending(state) {
@@ -159,16 +260,23 @@
 		state.pending = null;
 	}
 
-	function openNewEntry(state, lat, lng) {
+	// what is either a point, { lat, lng }, or an area, { shape } as GeoJSON
+	function openNewEntry(state, what) {
 		var config = state.config;
 		if (config.openInDrawer && window.formulize && window.formulize.drawer) {
 			window.formulize.onEntrySaved = function () { submitForm(state); };
 			window.formulize.onDrawerClosed = function () { removePending(state); };
+			var prefill = { map: config.mapScreen };
+			for (var key in what) {
+				if (what.hasOwnProperty(key)) {
+					prefill[key] = what[key];
+				}
+			}
 			window.formulize.drawer.openEntry({
 				fid: config.fid,
 				sid: config.addEntryScreen || '',
 				entryId: '',
-				prefill: { map: config.mapScreen, lat: lat, lng: lng }
+				prefill: prefill
 			});
 			return;
 		}
@@ -176,8 +284,9 @@
 			return;
 		}
 		state.form.querySelector('.formulize-map-ventry').value = 'addnew';
-		state.form.querySelector('.formulize-map-prefill-lat').value = lat;
-		state.form.querySelector('.formulize-map-prefill-lng').value = lng;
+		state.form.querySelector('.formulize-map-prefill-lat').value = what.lat !== undefined ? what.lat : '';
+		state.form.querySelector('.formulize-map-prefill-lng').value = what.lng !== undefined ? what.lng : '';
+		state.form.querySelector('.formulize-map-prefill-shape').value = what.shape || '';
 		state.form.submit();
 	}
 
@@ -187,12 +296,19 @@
 	}
 
 	document.addEventListener('keydown', function (event) {
-		if (event.key !== 'Escape') {
-			return;
-		}
 		for (var id in maps) {
-			if (maps.hasOwnProperty(id) && maps[id].placing) {
-				stopPlacing(maps[id]);
+			if (!maps.hasOwnProperty(id) || !maps[id].placing) {
+				continue;
+			}
+			var state = maps[id];
+			if (event.key === 'Escape') {
+				stopPlacing(state);
+			} else if (state.shapes && event.key === 'Enter') {
+				event.preventDefault();
+				finishArea(state);
+			} else if (state.shapes && event.key === 'Backspace' && !/^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) {
+				event.preventDefault();
+				removeLastCorner(state);
 			}
 		}
 	});
@@ -231,6 +347,7 @@
 		state.form.querySelector('.formulize-map-ventry').value = '';
 		state.form.querySelector('.formulize-map-prefill-lat').value = '';
 		state.form.querySelector('.formulize-map-prefill-lng').value = '';
+		state.form.querySelector('.formulize-map-prefill-shape').value = '';
 		state.form.submit();
 	}
 
