@@ -593,9 +593,13 @@ if ($screen_id != "new" && $settings['type'] == 'map') {
     $screen = $screen_handler->get($screen_id);
     $form_id = $screen->getVar('fid');
 
-    // element options for lat/lng/label/description dropdowns
+    // element options for lat/lng/label/description dropdowns, and the filters. Only the screen's own form,
+    // because the map gathers its entries from that form alone (see displayMap() and upsertMapScreen()).
+    // Named as the forms to use, rather than as no relationship, so the options keep their form title prefix.
     $selectedFramework = $screen->getVar('frid');
+    $allFidsToUse = array($form_id);
     include XOOPS_ROOT_PATH.'/modules/formulize/admin/generateTemplateElementHandleHelp.php';
+    unset($allFidsToUse);
 
     // column options for filters (same as advanceview options in list of entries)
     $mapSettings = array();

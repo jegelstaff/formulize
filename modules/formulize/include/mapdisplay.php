@@ -303,7 +303,8 @@ function displayMap($frid = 0, $fid = 0, $screen = null) {
 
     // --- 13. Screen title and filter button text ---
     $title = $screen ? $screen->getVar('title') : '';
-    $filter_button_text = $screen ? htmlspecialchars((string) $screen->getVar('filter_button_text'), ENT_QUOTES) : '';
+    // stored HTML encoded (see formulizeHandler::upsertMapScreen), so decoded and then escaped once for the page
+    $filter_button_text = $screen ? htmlspecialchars(undoAllHTMLChars((string) $screen->getVar('filter_button_text', 'n'))) : '';
 
     // --- 14. Render: Leaflet assets, then form wrapper around toptemplate, then map template ---
     // The form is always output (even with no filters) so that hidden map state fields
