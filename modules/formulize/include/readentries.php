@@ -113,17 +113,20 @@ function formulize_readEntries($formIdOrHandle, $options = array(), $user = null
 	if (!is_array($fields)) {
 		throw new FormulizeApiException('The fields parameter must be an array of element handles', 'invalid_arguments');
 	}
-	if (count($fields) == 0) {
-		throw new FormulizeApiException('At least one field must be requested in the fields parameter', 'invalid_arguments');
-	}
 	// Refuse anything this user may not see, before we go anywhere near the data. The same
 	// list gates the sort field and the filter below, so a field that cannot be returned
 	// cannot be used to order or select entries either.
 	$allowedFields = formulize_apiAllowedFieldHandles($fid, $relationship, $user);
+	// A caller who asked for nothing is told what they could have asked for, so one retry can
+	// put it right. The list is only what this user may see anyway, so it reveals nothing.
+	$noFieldsContext = array('valid_element_handles' => array_keys($allowedFields));
+	if (count($fields) == 0) {
+		throw new FormulizeApiException('At least one field must be requested in the fields parameter', 'invalid_arguments', $noFieldsContext);
+	}
 	formulize_apiCheckFieldPermissions($fields, $allowedFields);
 	$fieldsByForm = formulize_apiValidateElementHandles($fields, $fid);
 	if (empty($fieldsByForm)) {
-		throw new FormulizeApiException('At least one field must be requested in the fields parameter', 'invalid_arguments');
+		throw new FormulizeApiException('At least one field must be requested in the fields parameter', 'invalid_arguments', $noFieldsContext);
 	}
 
 	// ---- sorting --------------------------------------------------------

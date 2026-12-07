@@ -289,15 +289,16 @@ Use list_applications for a list of every application in the system; this tool i
 			'get_entries_from_form' => [
 				'name' => 'get_entries_from_form',
 						'description' =>
-'Retrieve entries from a form with optional filtering, sorting, and pagination. Supports both simple entry ID lookup and complex multi-condition filtering. Returns data in a structured format suitable for analysis or display. It is strongly recommended to use filtering to limit the results you get back, so that it doesn\'t return too many entries at once. You can filter by multiple elements at once, and you should when possible, to reduce the size of the dataset amd exclude irrelevant entries. You can filter for non-blank values with the "{BLANK}" search term. Results come back 100 entries at a time by default. When a form has many entries, page through them with limitSize and limitStart rather than asking for them all at once. Every response states how many entries were returned (entries_returned) and how many match in total (total_matching_entries), which can be far more. To find out how many entries match, you do not need to retrieve them: ask for one element with limitSize 1 and read total_matching_entries.
+'Retrieve entries from a form. Every call must list the elements to return, as element handles in the elements parameter. Get the handles from the get_form_details tool before calling this one. Filtering, sorting and pagination are optional. Supports both simple entry ID lookup and complex multi-condition filtering. Returns data in a structured format suitable for analysis or display. It is strongly recommended to use filtering to limit the results you get back, so that it doesn\'t return too many entries at once. You can filter by multiple elements at once, and you should when possible, to reduce the size of the dataset amd exclude irrelevant entries. You can filter for non-blank values with the "{BLANK}" search term. Results come back 100 entries at a time by default. When a form has many entries, page through them with limitSize and limitStart rather than asking for them all at once. Every response states how many entries were returned (entries_returned) and how many match in total (total_matching_entries), which can be far more. To find out how many entries match, you do not need to retrieve them: put one element in elements, set limitSize to 1, and read total_matching_entries.
 
 Examples:
-- Get specific entry: {"form_id": 5, "filter": 526}
-- Search by name: {"form_id": 5, "filter": [{"element": "name", "operator": "LIKE", "value": "John"}]}
-- Get all the entries with a non-blank value in the "email" field, when you know there are not many of them: {"form_id": 5, "filter": [{"element": "email", "operator": "!=", "value": "{BLANK}"}], "limitSize": null}
-- Multiple conditions: {"form_id": 5, "filter": [{"element": "age", "operator": ">=", "value": "18"}, {"element": "status", "operator": "=", "value": "active"}], "and_or": "AND"}
-- Grouping conditions, ex. status = active AND (region = east OR region = west): {"form_id": 5, "filter": [{"element": "status", "operator": "=", "value": "active"}, {"any": [{"element": "region", "operator": "=", "value": "east"}, {"element": "region", "operator": "=", "value": "west"}]}]}
-- Entries with no matching _connected_ entry (has no effect with only a single form), ex. donors who have given no artifacts from the BCE era (includes donors with no artifacts at all): {"form_id": 6, "relationship_id": -1, "filter": [{"none": [{"element": "artifacts_era", "operator": "=", "value": "BCE"}]}]}',
+- Get specific entry: {"form_id": 5, "elements": ["name", "email"], "filter": 526}
+- Search by name: {"form_id": 5, "elements": ["name", "email"], "filter": [{"element": "name", "operator": "LIKE", "value": "John"}]}
+- Get all the entries with a non-blank value in the "email" field, when you know there are not many of them: {"form_id": 5, "elements": ["name", "email"], "filter": [{"element": "email", "operator": "!=", "value": "{BLANK}"}], "limitSize": null}
+- Multiple conditions: {"form_id": 5, "elements": ["name", "age", "status"], "filter": [{"element": "age", "operator": ">=", "value": "18"}, {"element": "status", "operator": "=", "value": "active"}], "and_or": "AND"}
+- Grouping conditions, ex. status = active AND (region = east OR region = west): {"form_id": 5, "elements": ["name", "status", "region"], "filter": [{"element": "status", "operator": "=", "value": "active"}, {"any": [{"element": "region", "operator": "=", "value": "east"}, {"element": "region", "operator": "=", "value": "west"}]}]}
+- Count the matching entries without retrieving them: {"form_id": 5, "elements": ["name"], "filter": [{"element": "status", "operator": "=", "value": "active"}], "limitSize": 1}
+- Entries with no matching _connected_ entry (has no effect with only a single form), ex. donors who have given no artifacts from the BCE era (includes donors with no artifacts at all): {"form_id": 6, "elements": ["donors_name"], "relationship_id": -1, "filter": [{"none": [{"element": "artifacts_era", "operator": "=", "value": "BCE"}]}]}',
 				'inputSchema' => [
 					'type' => 'object',
 					'properties' => [
@@ -308,7 +309,7 @@ Examples:
 						'elements' => [
 							'type' => 'array',
 							'items' => ['type' => 'string'],
-							'description' => 'Required. An array of element handles to include in results. Get valid handles from the get_form_details tool. Only include the elements you need, to minimize the amount of data returned. You do not need to specify metadata elements, like entry_id and creation_datetime because metadata is always included in the results. Elements from connected forms can be included, if the \'relationship_id\' property is set to -1.'
+							'description' => 'Required, with at least one element handle. Nothing is returned for elements you leave out, and a call without this parameter fails. Get valid handles from the get_form_details tool. Only include the elements you need, to minimize the amount of data returned. Metadata, like entry_id and creation_datetime, comes back with every entry, so there is no need to list it here. Elements from connected forms can be included, if the \'relationship_id\' property is set to -1.'
 						],
 						'filter' => [
 							'oneOf' => [

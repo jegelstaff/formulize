@@ -95,7 +95,7 @@ Errors return an http status code and a body like this:
 }
 ```
 
-_message_ is a plain explanation that is suitable to show to people. _code_ does not change, so use it when your code needs to react to a particular error. _hint_ is only included on some errors, and is aimed at the developer: it explains the likely cause, such as a missing API key.
+_message_ is a plain explanation that is suitable to show to people. _code_ does not change, so use it when your code needs to react to a particular error. _hint_ is only included on some errors, and is aimed at the developer: it explains the likely cause, such as a missing API key. Some errors include _context_, with details that help put the request right. When _fields_ is missing, for example, `context.valid_element_handles` lists the fields you may ask for.
 
 Two errors have no body at all, only the status code: 503 when the Public API is not enabled, and 404 when the address does not match any part of the API, such as a misspelling of `form` in the URL. Read the body with that in mind.
 

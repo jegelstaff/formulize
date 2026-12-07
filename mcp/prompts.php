@@ -299,7 +299,9 @@ trait prompts {
 						$searches ? "Filter the entries in this way: $searches." : "",
 						$limit ? "I don't want all the entries, I just want $limit." : "",
 						$sortDetails ? "I want the entries sorted a certain way: $sortDetails." : "",
-						$elements ? "Only include certain elements in the query: $elements." : ""
+						$elements
+							? "Only include these elements: $elements. Find their handles with the get_form_details tool, and list them in the elements parameter of get_entries_from_form."
+							: "Include every element of the form: find their handles with the get_form_details tool, and list them all in the elements parameter of get_entries_from_form."
 					)
 				]
 			],

@@ -805,6 +805,15 @@ test.describe('Public API read endpoint', () => {
 			data: {}
 		});
 		expect(noFields.status()).toBe(400);
+		// and the refusal lists what could have been asked for, so a caller can put it right in one try
+		const noFieldsError = (await noFields.json()).error;
+		expect(noFieldsError.code).toBe('invalid_arguments');
+		expect(noFieldsError.context.valid_element_handles).toEqual(expect.arrayContaining(['donors_name', 'entry_id']));
+
+		// a list of nothing but blanks is the same as no list
+		const blankFields = await apiRead(request, { fields: [''] });
+		expect(blankFields.status()).toBe(400);
+		expect((await blankFields.json()).error.context.valid_element_handles).toContain('donors_name');
 
 		// a field that does not exist
 		const badField = await request.post(readUrl(FORM), {
