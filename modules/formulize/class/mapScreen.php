@@ -59,6 +59,8 @@ class formulizeMapScreen extends formulizeScreen {
         $this->initVar("tileset_url", XOBJ_DTYPE_TXTBOX, NULL, false, 1000);
         $this->initVar("tileset_key", XOBJ_DTYPE_TXTBOX, NULL, false, 255);
         $this->initVar("tileset_attribution", XOBJ_DTYPE_TXTBOX, NULL, false, 1000);
+        $this->initVar("editdestination", XOBJ_DTYPE_TXTBOX, 'screen', false, 10); // 'drawer' or 'screen', where entries open
+        $this->initVar("add_button_text", XOBJ_DTYPE_TXTBOX, '', false, 255); // blank for no Add button
     }
 
     /**
@@ -120,7 +122,7 @@ class formulizeMapScreenHandler extends formulizeScreenHandler {
         }
         $screen->assignVar('sid', $sid);
         if (!$update) {
-            $sql = sprintf("INSERT INTO %s (sid, lat_element, lng_element, label_element, description_element, viewentryscreen, show_view_entry_link, columns, fundamental_filters, filter_button_text, tileset, tileset_url, tileset_key, tileset_attribution) VALUES (%u, %s, %s, %s, %s, %s, %u, %s, %s, %s, %s, %s, %s, %s)",
+            $sql = sprintf("INSERT INTO %s (sid, lat_element, lng_element, label_element, description_element, viewentryscreen, show_view_entry_link, columns, fundamental_filters, filter_button_text, tileset, tileset_url, tileset_key, tileset_attribution, editdestination, add_button_text) VALUES (%u, %s, %s, %s, %s, %s, %u, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                 $this->db->prefix('formulize_screen_map'),
                 $screen->getVar('sid'),
                 $this->db->quoteString($screen->getVar('lat_element')),
@@ -135,10 +137,12 @@ class formulizeMapScreenHandler extends formulizeScreenHandler {
                 $this->db->quoteString($screen->getVar('tileset', 'n')),
                 $this->db->quoteString($screen->getVar('tileset_url', 'n')),
                 $this->db->quoteString($screen->getVar('tileset_key', 'n')),
-                $this->db->quoteString($screen->getVar('tileset_attribution', 'n'))
+                $this->db->quoteString($screen->getVar('tileset_attribution', 'n')),
+                $this->db->quoteString($screen->getVar('editdestination', 'n') == 'drawer' ? 'drawer' : 'screen'),
+                $this->db->quoteString($screen->getVar('add_button_text'))
             );
         } else {
-            $sql = sprintf("UPDATE %s SET lat_element = %s, lng_element = %s, label_element = %s, description_element = %s, viewentryscreen = %s, show_view_entry_link = %u, columns = %s, fundamental_filters = %s, filter_button_text = %s, tileset = %s, tileset_url = %s, tileset_key = %s, tileset_attribution = %s WHERE sid = %u",
+            $sql = sprintf("UPDATE %s SET lat_element = %s, lng_element = %s, label_element = %s, description_element = %s, viewentryscreen = %s, show_view_entry_link = %u, columns = %s, fundamental_filters = %s, filter_button_text = %s, tileset = %s, tileset_url = %s, tileset_key = %s, tileset_attribution = %s, editdestination = %s, add_button_text = %s WHERE sid = %u",
                 $this->db->prefix('formulize_screen_map'),
                 $this->db->quoteString($screen->getVar('lat_element')),
                 $this->db->quoteString($screen->getVar('lng_element')),
@@ -153,6 +157,8 @@ class formulizeMapScreenHandler extends formulizeScreenHandler {
                 $this->db->quoteString($screen->getVar('tileset_url', 'n')),
                 $this->db->quoteString($screen->getVar('tileset_key', 'n')),
                 $this->db->quoteString($screen->getVar('tileset_attribution', 'n')),
+                $this->db->quoteString($screen->getVar('editdestination', 'n') == 'drawer' ? 'drawer' : 'screen'),
+                $this->db->quoteString($screen->getVar('add_button_text')),
                 $screen->getVar('sid')
             );
         }

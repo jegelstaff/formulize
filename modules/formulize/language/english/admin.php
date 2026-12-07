@@ -191,6 +191,13 @@ define("_AM_MAP_TEMPLATES_THEME_LABEL","Showing templates for use with this them
 define("_AM_MAP_TEMPLATES_TOP_LEGEND","Top Template");
 define("_AM_MAP_TEMPLATES_MAP_LEGEND","Map Template");
 define("_AM_MAP_TEMPLATES_BOTTOM_LEGEND","Bottom Template");
+define("_AM_MAP_OPTIONS_TAB","Map Options");
+define("_AM_MAP_EDITDESTINATION_LABEL","Where should entries open?");
+define("_AM_MAP_EDITDESTINATION_DESC","This is where the View Entry link in each popup opens the entry, and where the Add button opens a new one.");
+define("_AM_MAP_ADD_BUTTON_LEGEND","Adding Entries");
+define("_AM_MAP_ADD_BUTTON_TEXT","Add button text");
+define("_AM_MAP_ADD_BUTTON_TEXT_DESC","The text on the button that adds an entry. People click the button, then click the map where the new entry goes, and the form opens with the latitude and longitude filled in. Leave blank for no button. The button only appears for people who can add entries to this form.");
+define("_AM_MAP_ADD_BUTTON_DEFAULT","Add to the map");
 define("_AM_SETTINGS_FORM_TITLE_QUESTION","What is the name of the form?");
 define("_AM_SETTINGS_FORM_TITLE","Form title: ");
 define("_AM_SETTINGS_FORM_SINGULAR","Singular: ");

@@ -98,6 +98,17 @@ if($screen AND $entry_id AND $entryFid AND $entryFid != $screen->getVar('fid')) 
     $entry_id = (is_numeric($entry_id) AND $entry_id > 0) ? intval($entry_id) : "";
 }
 
+// A new entry from a map screen's Add button starts out with the point that was clicked on the map, for that screen's
+// latitude and longitude elements. Only when the map is on the form being drawn and the user can add from it, and
+// only the point is taken from the request, checked as a pair of numbers (see formulize_mapScreenNewEntryPrefill).
+if($entry_id === "" AND !empty($_GET['prefill_map'])) {
+    $prefillMapScreen = xoops_getmodulehandler('mapScreen', 'formulize')->get(intval($_GET['prefill_map']));
+    if($prefillMapScreen AND $prefillMapScreen->getVar('type') == 'map' AND $prefillMapScreen->getVar('fid') == $fid
+        AND formulize_mapScreenCanAdd($prefillMapScreen, $fid)) {
+        formulize_setNewEntryPrefill($fid, formulize_mapScreenNewEntryPrefill($prefillMapScreen, $_GET));
+    }
+}
+
 // Multi-page navigation: the drawer drives paging through this endpoint. `page` is the
 // page to render and `prevpage` is the page being left, which we encode as "page-sid"
 // the way displayFormPages expects so it honours the request even in elements-only mode.

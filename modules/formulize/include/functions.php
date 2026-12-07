@@ -13606,6 +13606,50 @@ function secondPassWritingSubformEntryDefaults($target_fid,$target_entry,$exclud
 }
 
 /**
+ * Set values that a new entry in a form starts out with, for the rest of this request. A map screen uses this to
+ * fill in the latitude and longitude of the point someone clicked, before it draws the form for the new entry.
+ *
+ * The form shows these values in place of the elements' defaults (see getEntryValues(), which puts them in with
+ * the dynamic defaults), and they are saved with the entry when the person saves it, like anything they typed.
+ * They are values as the database stores them, and as the form posts them, which for numbers and text is the
+ * same thing. Only elements the person's groups can see are filled in.
+ *
+ * Set them before the form is drawn, because the values of a new entry are gathered once per request.
+ *
+ * @param int $fid The form.
+ * @param array $valuesByHandle The values, keyed by element handle.
+ * @return void
+ * @formulizeElement $valuesByHandle keys
+ */
+function formulize_setNewEntryPrefill($fid, $valuesByHandle) {
+	$GLOBALS['formulize_newEntryPrefill'][intval($fid)] = is_array($valuesByHandle) ? $valuesByHandle : array();
+}
+
+/**
+ * Is an element shown to any of these groups, by its "Which groups should see this element" setting? Only that
+ * setting: whether it is private, or hidden by its display conditions in a given entry, is for the caller.
+ * @param object $elementObject The element.
+ * @param array $groups The group ids.
+ * @return bool
+ */
+function formulize_elementShownToGroups($elementObject, $groups) {
+	$display = $elementObject->getVar('ele_display');
+	if($display == 1) {
+		return true;
+	}
+	return (strstr((string) $display, ",") AND array_intersect((array) $groups, explode(",", $display))) ? true : false;
+}
+
+/**
+ * The values a new entry in a form starts out with in this request, if any. See formulize_setNewEntryPrefill().
+ * @param int $fid The form.
+ * @return array The values, keyed by element handle.
+ */
+function formulize_newEntryPrefill($fid) {
+	return isset($GLOBALS['formulize_newEntryPrefill'][intval($fid)]) ? $GLOBALS['formulize_newEntryPrefill'][intval($fid)] : array();
+}
+
+/**
  * Gets the default values for all elements in an entry, or just one element, usually for a new entry, but there is a double pass case for subform entries
  * Returns database level values, ie: what the default value would equate to in the database.
  * If a target_entry was specified, and the default value of the element, when considering the other values in that entry already (if the element type is capable of doing so), would be the same as what is already in the database, then no default value is returned for that element
