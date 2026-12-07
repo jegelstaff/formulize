@@ -790,6 +790,55 @@ Note that the list-like properties (columns, editable_columns, available_views, 
 				]
 			];
 
+			// ----- Map screen tools: create_map_screen / update_map_screen -----
+			// A map screen shows a form's entries as pins on a map, placed by a latitude and a longitude element.
+			// Both tools share one set of settings properties, built by mapScreenSharedProperties().
+			$this->tools['create_map_screen'] = [
+				'name' => 'create_map_screen',
+				'description' => 'Create a new map screen for an existing form. A map screen shows the entries in a form as pins on a map. Each pin is placed by the values of two elements in the entry, a latitude and a longitude, in decimal degrees (eg: 43.6532 and -79.3832). Entries with no valid coordinates are left off the map. Clicking a pin opens a popup with the entry\'s label, an optional description, and a link to the entry.
+
+The form needs a number or text element for each of latitude and longitude, and an element to label the pins with. Use get_form_details to find the element handles, and create_text_box_element, with the number type, to add any that are missing. A map screen can only use the elements of its own form.
+
+Like a list screen, a map screen can have search filters above the map, and fundamental filters that permanently restrict which entries it shows. Users only ever see the entries their permissions allow.
+
+Use update_map_screen to change a screen later, and get_screen_details or list_screens to inspect screens. To put the screen in the menu, use create_menu_item.',
+				'inputSchema' => [
+					'type' => 'object',
+					'properties' => array_merge([
+						'form_id' => [
+							'type' => 'integer',
+							'description' => 'Required. The id of the form this screen belongs to.'
+						],
+						'title' => [
+							'type' => 'string',
+							'description' => 'Required. The name of the screen.'
+						]
+					], $this->screenBaseSchema('create'), $this->mapScreenSharedProperties('create')),
+					'required' => ['form_id', 'title', 'latitude_element', 'longitude_element', 'label_element']
+				]
+			];
+
+			$this->tools['update_map_screen'] = [
+				'name' => 'update_map_screen',
+				'description' => 'Update an existing map screen. Only the settings you provide are changed; anything you omit is left exactly as it is.
+
+Note that search_filters and fundamental_filters are REPLACED in full when you provide them, rather than being added to. Use get_screen_details first to see what the screen currently has, then send the complete new list.',
+				'inputSchema' => [
+					'type' => 'object',
+					'properties' => array_merge([
+						'screen_id' => [
+							'type' => 'integer',
+							'description' => 'Required. The id of the map screen to update.'
+						],
+						'title' => [
+							'type' => 'string',
+							'description' => 'Optional. A new name for the screen.'
+						]
+					], $this->screenBaseSchema('update'), $this->mapScreenSharedProperties('update')),
+					'required' => ['screen_id']
+				]
+			];
+
 			$groupPropertiesDescription = 'Groups are what permissions are given to; users can belong to one or more groups. All users with accounts are members of the Registered Users group (group 2). Before creating a group, check with list_groups whether something suitable already exists. Do not create new groups when the existing ones would meet the need.
 
 Creating a group gives it no permissions and no members. Use set_form_permissions to say what it can do, and update_group_members to put people in it.';
@@ -3007,6 +3056,261 @@ Call with no arguments to get the list of topics, each with a one-line summary. 
 		}
 		$this->applyDefaultScreenFlag($arguments, $screen, 'is_default_list_screen', 'defaultlist');
 		return $this->get_screen_details(['screen_id' => $screen->getVar('sid')]);
+	}
+
+	/**
+	 * Create a new map screen on a form.
+	 * @param array $arguments The tool arguments (see the create_map_screen inputSchema).
+	 * @return array The created screen's details (from get_screen_details).
+	 */
+	private function create_map_screen($arguments) {
+		if (!$this->isUserAWebmaster()) {
+			throw new FormulizeMCPException(
+				"Permission denied: Only webmasters can create map screens.",
+				'authentication_error',
+			);
+		}
+		$form_id = intval($arguments['form_id'] ?? 0);
+		$title = trim($arguments['title'] ?? '');
+		if(!$form_id) {
+			throw new FormulizeMCPException('form_id is required', 'invalid_data');
+		}
+		if($title === '') {
+			throw new FormulizeMCPException('title is required', 'invalid_data');
+		}
+		foreach(['latitude_element', 'longitude_element', 'label_element'] as $required) {
+			if(!isset($arguments[$required]) OR in_array($arguments[$required], ['', 0, '0'], true)) {
+				throw new FormulizeMCPException("$required is required. Use get_form_details to find the element handles.", 'invalid_data');
+			}
+		}
+		// as with the other screens, table forms are allowed: their elements are fixed by the underlying table,
+		// but the screens that present them are Formulize's own
+		$this->assertFormIsEditableByTools($form_id, allowTableForms: true);
+		$properties = $this->buildMapScreenProperties($arguments, null) + $this->buildScreenBaseProperties($arguments);
+		$properties['fid'] = $form_id;
+		$properties['title'] = $title;
+		try {
+			$screen = formulizeHandler::upsertMapScreen($properties, 0);
+		} catch (Exception $e) {
+			throw new FormulizeMCPException($e->getMessage(), 'invalid_data');
+		}
+		return $this->get_screen_details(['screen_id' => $screen->getVar('sid')]);
+	}
+
+	/**
+	 * Update an existing map screen. Only provided settings are changed.
+	 * @param array $arguments The tool arguments (see the update_map_screen inputSchema).
+	 * @return array The updated screen's details (from get_screen_details).
+	 */
+	private function update_map_screen($arguments) {
+		if (!$this->isUserAWebmaster()) {
+			throw new FormulizeMCPException(
+				"Permission denied: Only webmasters can update map screens.",
+				'authentication_error',
+			);
+		}
+		$screen_id = intval($arguments['screen_id'] ?? 0);
+		if(!$screen_id) {
+			throw new FormulizeMCPException('screen_id is required', 'invalid_data');
+		}
+		$screen_handler = xoops_getmodulehandler('mapScreen', 'formulize');
+		$existingScreen = $screen_handler->get($screen_id);
+		if(!$existingScreen OR $existingScreen->getVar('type') != 'map') {
+			throw new FormulizeMCPException("Map screen $screen_id was not found.", 'invalid_data');
+		}
+		$this->assertFormIsEditableByTools($existingScreen->getVar('fid'), allowTableForms: true);
+		// the elements that place and label the pins can be changed but not taken away, since the map cannot be
+		// drawn without them
+		foreach(['latitude_element', 'longitude_element', 'label_element'] as $required) {
+			if(array_key_exists($required, $arguments) AND in_array($arguments[$required], ['', 0, '0', null], true)) {
+				throw new FormulizeMCPException("$required cannot be removed, because the map cannot be drawn without it. Give another element instead, or leave it out to keep the current one.", 'invalid_data');
+			}
+		}
+		$properties = $this->buildMapScreenProperties($arguments, $existingScreen) + $this->buildScreenBaseProperties($arguments);
+		if(isset($arguments['title'])) {
+			$title = trim($arguments['title']);
+			if($title !== '') {
+				$properties['title'] = $title;
+			}
+		}
+		try {
+			$screen = formulizeHandler::upsertMapScreen($properties, $screen_id);
+		} catch (Exception $e) {
+			throw new FormulizeMCPException($e->getMessage(), 'invalid_data');
+		}
+		return $this->get_screen_details(['screen_id' => $screen->getVar('sid')]);
+	}
+
+	/**
+	 * Build the settings properties shared by create_map_screen and update_map_screen. Only the wording differs:
+	 * on create an omitted setting takes a default, while on update it is left alone.
+	 * @param string $mode 'create' or 'update'.
+	 * @return array The JSON schema properties array.
+	 */
+	private function mapScreenSharedProperties($mode) {
+		$isUpdate = ($mode === 'update');
+		$omitted = $isUpdate ? 'Optional. Left unchanged if omitted.' : 'Optional.';
+		$required = $isUpdate ? 'Optional. Left unchanged if omitted; it cannot be removed.' : 'Required.';
+		return [
+			'latitude_element' => [
+				'type' => ['string', 'integer'],
+				'description' => $required.' The element holding each entry\'s latitude, in decimal degrees from -90 to 90 (eg: 43.6532), as a handle or id. Get handles from get_form_details.'
+			],
+			'longitude_element' => [
+				'type' => ['string', 'integer'],
+				'description' => $required.' The element holding each entry\'s longitude, in decimal degrees from -180 to 180 (eg: -79.3832), as a handle or id.'
+			],
+			'label_element' => [
+				'type' => ['string', 'integer'],
+				'description' => $required.' The element whose value labels each pin. It is the heading of the pin\'s popup, and shows when the pointer rests on the pin. Usually the form\'s principal identifier, such as a name or title.'
+			],
+			'description_element' => [
+				'type' => ['string', 'integer'],
+				'description' => $omitted.' An element whose value is shown in the pin\'s popup, under the label. Send 0 or an empty string for no description.'
+			],
+			'search_filters' => [
+				'type' => 'array',
+				'description' => ($isUpdate
+					? 'Optional. The search filters above the map, in the order they appear. Providing this REPLACES the current filters; provide an empty array ([]) to remove them all. Omit it to leave them unchanged.'
+					: 'Optional. Search filters to put above the map, in the order they appear, so users can narrow down which entries are shown. Omit it for a map with no filters.')
+					.' Each filter works the same way as a Quicksearch control on a list screen column.',
+				'items' => [
+					'type' => 'object',
+					'properties' => [
+						'element' => [
+							'type' => ['string', 'integer'],
+							'description' => 'Required. The element to search by, as a handle or id, from this screen\'s form. You can also use the metadata fields every entry has: creation_datetime, creation_uid, mod_datetime, mod_uid, creator_email and owner_groups.'
+						],
+						'search_type' => [
+							'type' => 'string',
+							'enum' => array_keys(formulizeHandler::listScreenSearchTypes()),
+							'description' => "Optional. The kind of search control. Leave it out to use the one the element is set to use (its list_search_interface, see get_element_details). 'search_box_with_checklist' = a box to type in, with a checklist of matching values; 'search_box' = a plain box to type in; 'dropdown' = pick one of the values present in the entries; 'dropdown_exclude' = pick a value to leave out; 'date_range' = a from/to pair of dates; 'time_range' = a from/to pair of times; 'month_current_year' = pick a month of the current year; 'month_last_12_months' = pick one of the last twelve months. The date and month ones only work on an element that holds dates, and 'time_range' only on one that holds times."
+						],
+						'default_search_value' => [
+							'type' => 'string',
+							'description' => 'Optional. A value the filter starts out with, so the map starts out filtered by it. The user can clear or change it. If users must not be able to change it, use fundamental_filters instead.'
+						]
+					],
+					'required' => ['element']
+				]
+			],
+			'fundamental_filters' => array_merge($this->displayConditionsSchema('map screen', false, $isUpdate), [
+				'description' => 'Optional. Conditions that permanently restrict which entries this map can ever show. Unlike a search filter, the user cannot see or undo them. This setting applies only to this screen; users may be able to see other entries elsewhere, depending on their permissions, which are set with set_form_permissions. '
+					.($isUpdate
+						? 'Providing this REPLACES the current filters; provide an empty array ([]) to remove them all. Omit it to leave them unchanged. '
+						: 'Omit it (or provide an empty array) for a map that shows every entry the user has permission to see. ')
+					.'Each condition has an element from this screen\'s form, an operator, a value, and a \'type\' flag of \'match-all\' (combined with AND) or \'match-one-or-more\' (combined with OR). Use readable values for linked elements, not foreign keys. Use "{BLANK}" to match blank values, and dynamic values such as {TODAY}, {TODAY+7}, {NOW} and {USER} (the user looking at the map).'
+			]),
+			'filter_button_text' => [
+				'type' => 'string',
+				'description' => $omitted.' The text on the button that applies the search filters. Dropdown filters apply as soon as a value is picked, so the button matters most for filters people type into. Set an empty string for no button.'
+			],
+			'view_entry_screen' => [
+				'type' => ['integer', 'string'],
+				'description' => $omitted." Which form screen opens when a user follows the link in a pin's popup. The default is the form's default form screen. Use a specific screen id to choose a different form screen, or the string 'default' to go back to the default."
+			],
+			'show_view_entry_link' => [
+				'type' => 'boolean',
+				'description' => $omitted.' Whether each pin\'s popup has a link that opens the entry. Default is true. Turn it off for a map that only shows where things are.'
+			],
+			'tileset' => [
+				'type' => 'string',
+				'enum' => formulizeHandler::mapScreenTilesets(),
+				'description' => $omitted." The map imagery: 'osm' = OpenStreetMap street map (the default); 'topo' = OpenTopoMap, with terrain and contour lines; 'esri' = Esri satellite imagery; 'custom' = another tile service, which needs custom_tile_url."
+			],
+			'custom_tile_url' => [
+				'type' => 'string',
+				'description' => $omitted." Only used when tileset is 'custom', and required then. The tile service's address, with {z}, {x} and {y} where the zoom and tile numbers go, {s} for a subdomain if the service uses them, and {key} where the key goes, eg: https://tiles.example.com/{z}/{x}/{y}.png?key={key}"
+			],
+			'custom_tile_key' => [
+				'type' => 'string',
+				'description' => $omitted." Only used when tileset is 'custom'. The key the tile service gave you, which replaces {key} in custom_tile_url. It is sent to everyone's browser as part of the tile addresses, so use a key the service allows to be public. get_screen_details reports whether one is set, but not what it is."
+			],
+			'custom_tile_attribution' => [
+				'type' => 'string',
+				'description' => $omitted." Only used when tileset is 'custom'. The credit the tile service requires, shown in the corner of the map. It can include HTML links."
+			]
+		];
+	}
+
+	/**
+	 * Translate the friendly create_map_screen / update_map_screen arguments into the internal object-var
+	 * properties consumed by formulizeHandler::upsertMapScreen(). Only keys present in $arguments are included,
+	 * so this supports partial updates.
+	 * @param array $arguments The tool arguments.
+	 * @param formulizeMapScreen|null $existingScreen The screen being updated, or null when creating. Needed to
+	 *        tell whether a custom tile set ends up with an address.
+	 * @return array The internal $properties array for the upsert method.
+	 * @throws FormulizeMCPException on a value that is not valid for the setting it was given for.
+	 */
+	private function buildMapScreenProperties($arguments, $existingScreen) {
+		$properties = [];
+		$elementMap = [
+			'latitude_element' => 'lat_element',
+			'longitude_element' => 'lng_element',
+			'label_element' => 'label_element',
+			'description_element' => 'description_element'
+		];
+		foreach($elementMap as $arg => $col) {
+			if(array_key_exists($arg, $arguments)) {
+				$properties[$col] = is_null($arguments[$arg]) ? '' : $arguments[$arg];
+			}
+		}
+		$textMap = [
+			'filter_button_text' => 'filter_button_text',
+			'custom_tile_url' => 'tileset_url',
+			'custom_tile_key' => 'tileset_key',
+			'custom_tile_attribution' => 'tileset_attribution'
+		];
+		foreach($textMap as $arg => $col) {
+			if(array_key_exists($arg, $arguments)) {
+				$properties[$col] = trim((string) $arguments[$arg]);
+			}
+		}
+		if(array_key_exists('show_view_entry_link', $arguments)) {
+			$properties['show_view_entry_link'] = $arguments['show_view_entry_link'] ? 1 : 0;
+		}
+		if(array_key_exists('tileset', $arguments)) {
+			if(!is_string($arguments['tileset']) OR !in_array($arguments['tileset'], formulizeHandler::mapScreenTilesets(), true)) {
+				throw new FormulizeMCPException(
+					"'".(is_scalar($arguments['tileset']) ? $arguments['tileset'] : gettype($arguments['tileset']))."' is not a valid tileset. Use one of: ".implode(', ', formulizeHandler::mapScreenTilesets()).".",
+					'invalid_data'
+				);
+			}
+			$properties['tileset'] = $arguments['tileset'];
+		}
+		// a custom tile set draws nothing without an address, whichever of the two settings is changing
+		$tileset = $properties['tileset'] ?? ($existingScreen ? (string) $existingScreen->getVar('tileset', 'n') : '');
+		$tileUrl = $properties['tileset_url'] ?? ($existingScreen ? (string) $existingScreen->getVar('tileset_url', 'n') : '');
+		if($tileset === 'custom' AND $tileUrl === '') {
+			throw new FormulizeMCPException("A 'custom' tileset needs custom_tile_url, the address of the tile service.", 'invalid_data');
+		}
+		// the screen used when a user follows the link in a popup. 'default', 'none' and 0 all mean "the form's
+		// default form screen", which the admin interface stores as the string 'none'
+		if(array_key_exists('view_entry_screen', $arguments)) {
+			$viewEntryScreen = $arguments['view_entry_screen'];
+			if(is_numeric($viewEntryScreen) AND intval($viewEntryScreen) > 0) {
+				$properties['viewentryscreen'] = $this->validatedViewEntryScreen(intval($viewEntryScreen));
+			} elseif(in_array($viewEntryScreen, ['default', 'none', '', 0, '0'], true)) {
+				$properties['viewentryscreen'] = 'none';
+			} else {
+				throw new FormulizeMCPException(
+					"'".(is_scalar($viewEntryScreen) ? $viewEntryScreen : gettype($viewEntryScreen))."' is not a valid view_entry_screen. Use the id of a form screen, or 'default'.",
+					'invalid_data'
+				);
+			}
+		}
+		try {
+			if(array_key_exists('search_filters', $arguments)) {
+				$properties['columns'] = formulizeHandler::buildMapScreenSearchFilters($arguments['search_filters']);
+			}
+			if(array_key_exists('fundamental_filters', $arguments)) {
+				$properties['fundamental_filters'] = formulizeHandler::buildConditionStorageArray($arguments['fundamental_filters']);
+			}
+		} catch (Exception $e) {
+			throw new FormulizeMCPException($e->getMessage(), 'invalid_data');
+		}
+		return $properties;
 	}
 
 	/**

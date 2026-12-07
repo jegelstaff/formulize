@@ -1105,6 +1105,214 @@ class formulizeHandler {
 	}
 
 	/**
+	 * The map screen settings that name a single element, which must be elements of the screen's own form,
+	 * because the map gathers its entries from that form alone (displayMap() uses no relationship).
+	 * @return array The property names.
+	 */
+	public static function mapScreenSingleElementProperties() {
+		return array('lat_element', 'lng_element', 'label_element', 'description_element');
+	}
+
+	/**
+	 * The tile sets a map screen can use. 'custom' takes its address, key and attribution from the screen's
+	 * tileset_url, tileset_key and tileset_attribution settings. The rest are presets in displayMap().
+	 * @return array The tileset values.
+	 */
+	public static function mapScreenTilesets() {
+		return array('osm', 'topo', 'esri', 'custom');
+	}
+
+	/**
+	 * Create or update a map screen. The counterpart of upsertListScreen, and works the same way: a new screen
+	 * starts from the defaults, the form must not be locked and the user must be able to edit it, only the
+	 * properties given are changed, and the handle is settled the same way.
+	 *
+	 * Callers (the MCP tools, the admin save handler) pass INTERNAL object-var names and values: lat_element,
+	 * columns as rows of array(element, default search value, search type), and so on. The element settings take
+	 * an id or a handle, and the screen object stores ids (see formulizeScreen::elementColumnSettings()). Array
+	 * properties may be plain arrays or already-serialized strings.
+	 *
+	 * @param array $properties Screen object properties to set (partial update). Must include 'fid' when creating a new screen (ie: when $sid is 0).
+	 * @param int $sid Optional. The screen id to update. If 0 (default) a new screen is created.
+	 * @throws Exception on invalid input, permission failure, locked form, or database error.
+	 * @return formulizeMapScreen The saved screen object.
+	 */
+	public static function upsertMapScreen($properties = array(), $sid = 0) {
+		global $xoopsDB, $xoopsUser;
+		$screen_handler = xoops_getmodulehandler('mapScreen', 'formulize');
+		$form_handler = xoops_getmodulehandler('forms', 'formulize');
+		$gperm_handler = xoops_gethandler('groupperm');
+		$mid = getFormulizeModId();
+
+		$sid = intval($sid);
+		$screenIsNew = true;
+		$screen = false;
+		if($sid AND $screen = $screen_handler->get($sid)) {
+			if($screen->getVar('type') != 'map') {
+				throw new Exception("Screen $sid is not a map screen and cannot be updated by this method.");
+			}
+			$screenIsNew = false;
+			$fid = intval($screen->getVar('fid'));
+		} else {
+			$sid = 0;
+			$fid = isset($properties['fid']) ? intval($properties['fid']) : 0;
+			if(!$fid OR !$newFormObject = $form_handler->get($fid)) {
+				throw new Exception("A valid form_id is required to create a new map screen.");
+			}
+			$screen = $screen_handler->create();
+			$screen_handler->setDefaultScreenVars($screen, $newFormObject);
+			$screen->setVar('type', 'map');
+		}
+
+		// permission and lock checks against the form the screen belongs to
+		if(!$formObject = $form_handler->get($fid)) {
+			throw new Exception("Could not load the form ($fid) for this screen.");
+		}
+		if($formObject->getVar('lockedform')) {
+			throw new Exception("The form is locked and its screens cannot be modified.");
+		}
+		if(!$xoopsUser OR $gperm_handler->checkRight("edit_form", $fid, $xoopsUser->getGroups(), $mid) == false) {
+			throw new Exception("Permission denied: You don't have permission to edit this form's screens.");
+		}
+
+		// the elements a map is drawn from must be on the screen's own form, and the filter columns too, apart
+		// from the metadata fields every entry has
+		foreach(self::mapScreenSingleElementProperties() as $property) {
+			if(!isset($properties[$property])) {
+				continue;
+			}
+			if(in_array($properties[$property], array('', 0, '0'), true)) {
+				$properties[$property] = ''; // no element
+			} else {
+				$properties[$property] = self::mapScreenElementOfForm($properties[$property], $fid, $property);
+			}
+		}
+		if(array_key_exists('columns', $properties)) {
+			$columns = is_string($properties['columns']) ? unserialize($properties['columns']) : $properties['columns'];
+			$columns = is_array($columns) ? $columns : array();
+			foreach($columns as $index => $column) {
+				if(!is_array($column) OR !isset($column[0]) OR $column[0] === '') {
+					throw new Exception("Every search filter must name an element.");
+				}
+				if(!isMetaDataField($column[0])) {
+					$columns[$index][0] = self::mapScreenElementOfForm($column[0], $fid, 'a search filter');
+				}
+			}
+			$properties['columns'] = $columns;
+		}
+		if(isset($properties['tileset']) AND !in_array($properties['tileset'], self::mapScreenTilesets(), true)) {
+			throw new Exception("'".$properties['tileset']."' is not a valid tile set. Use one of: ".implode(', ', self::mapScreenTilesets()).".");
+		}
+
+		// keys that this method sets explicitly below, so they are skipped by the generic loop
+		$arrayFields = array('columns', 'fundamental_filters');
+		// the text settings insert() writes with getVar()'s default format, which HTML encodes on the way to the
+		// database, so a value read back off a saved screen is encoded once already. See the decoding below.
+		$textFields = array('filter_button_text');
+		$handledSpecially = array_merge($arrayFields, $textFields, array('fid', 'sid', 'screen_handle'));
+
+		foreach($properties as $key => $value) {
+			if(in_array($key, $handledSpecially)) {
+				continue;
+			}
+			$screen->setVar($key, $value);
+		}
+		$screen->setVar('fid', $fid);
+
+		// insert() serializes getVar() of these, which unserializes, so they are set serialized to round-trip
+		foreach($arrayFields as $field) {
+			if(array_key_exists($field, $properties)) {
+				$value = $properties[$field];
+				$screen->setVar($field, is_string($value) ? $value : serialize($value));
+			}
+		}
+
+		// a provided text value is set raw so insert() encodes it exactly once; one that was not provided is
+		// decoded back to raw on an update, so re-saving it does not encode it a second time
+		foreach($textFields as $textField) {
+			if(array_key_exists($textField, $properties)) {
+				$screen->setVar($textField, (string) $properties[$textField]);
+			} elseif(!$screenIsNew) {
+				$screen->setVar($textField, undoAllHTMLChars($screen->getVar($textField, 'n')));
+			}
+		}
+
+		$screen_handler->settleHandle($screen, array_key_exists('screen_handle', $properties) ? $properties['screen_handle'] : '');
+
+		if(!$newSid = $screen_handler->insert($screen)) {
+			throw new Exception("Could not save the map screen properly: ".$xoopsDB->error());
+		}
+		$screen->assignVar('sid', $newSid);
+
+		return $screen;
+	}
+
+	/**
+	 * Resolve an element reference for a map screen setting, and check it is an element of the screen's form.
+	 * @param mixed $elementReference An element id or handle.
+	 * @param int $fid The screen's form.
+	 * @param string $what What the element is for, for the error message.
+	 * @throws Exception if the element does not exist or is on another form.
+	 * @return int The element id.
+	 * @formulizeElement $elementReference one
+	 */
+	private static function mapScreenElementOfForm($elementReference, $fid, $what) {
+		if(!$elementObject = _getElementObject($elementReference)) {
+			throw new Exception("Element '".(is_scalar($elementReference) ? $elementReference : gettype($elementReference))."', given for $what, could not be found.");
+		}
+		if(intval($elementObject->getVar('id_form')) != intval($fid)) {
+			throw new Exception("Element '".$elementObject->getVar('ele_handle')."', given for $what, is not in this screen's form. A map screen can only use the elements of its own form.");
+		}
+		return intval($elementObject->getVar('ele_id'));
+	}
+
+	/**
+	 * Translate a friendly list of map search filters into the rows a map screen stores in its columns
+	 * setting: array(element, default search value, search type). The search types are the ones list screen
+	 * columns use, under the same names (see listScreenSearchTypes()).
+	 *
+	 * Each filter is an associative array:
+	 *   - element (required): an element id or handle, or a metadata field name
+	 *   - search_type: one of the keys of listScreenSearchTypes(). Left out, the filter gets the search type its
+	 *     element is set to use (see formulize_defaultSearchTypeForColumn())
+	 *   - default_search_value: a value the filter starts out with
+	 *
+	 * @param array $filterDefinitions Ordered list of filter definitions.
+	 * @throws Exception if an element reference cannot be resolved, or a search type is not recognized.
+	 * @return array The columns rows.
+	 */
+	public static function buildMapScreenSearchFilters($filterDefinitions) {
+		$searchTypes = self::listScreenSearchTypes();
+		$columns = array();
+		if(!is_array($filterDefinitions)) {
+			return $columns;
+		}
+		foreach($filterDefinitions as $filterDef) {
+			if(!is_array($filterDef)) {
+				$filterDef = array('element' => $filterDef); // tolerate a bare element reference
+			}
+			if(!isset($filterDef['element']) OR $filterDef['element'] === '') {
+				throw new Exception("Every search filter must specify an element.");
+			}
+			$handle = self::resolveElementHandle($filterDef['element']);
+			if(isset($filterDef['search_type']) AND $filterDef['search_type'] !== '') {
+				if(!isset($searchTypes[$filterDef['search_type']])) {
+					throw new Exception("'".$filterDef['search_type']."' is not a valid search_type. Use one of: ".implode(', ', array_keys($searchTypes)).".");
+				}
+				$searchType = $searchTypes[$filterDef['search_type']];
+			} else {
+				$searchType = formulize_defaultSearchTypeForColumn($handle);
+			}
+			$columns[] = array(
+				$handle,
+				isset($filterDef['default_search_value']) ? (string) $filterDef['default_search_value'] : '',
+				$searchType
+			);
+		}
+		return $columns;
+	}
+
+	/**
 	 * Translate a friendly list of column definitions into the internal "advanceview" storage array of a list
 	 * screen: an ordered list of array($handle, $searchValue, $sortDirection, $searchInterface). The advanceview
 	 * is what decides which columns the list starts out showing, in what order, sorted how, and what kind of

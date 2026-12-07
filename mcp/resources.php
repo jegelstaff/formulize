@@ -1818,6 +1818,9 @@ That makes the template groups the right place to set and change permissions tha
 					if($row['type'] == 'listOfEntries') {
 						return $this->listScreenDetails($row, $screenTypeData);
 					}
+					if($row['type'] == 'map') {
+						return $this->mapScreenDetails($row, $screenTypeData);
+					}
 					$screen = ['screen_type' => $this->friendlyScreenType($row['type'])] + $row + $screenTypeData;
 					// the only friendly key on an otherwise raw report, because it is the one thing here that
 					// a tool can write, and a boolean nobody can read back is a setting nobody can verify
@@ -1910,6 +1913,65 @@ That makes the template groups the right place to set and change permissions tha
 			'editable_columns_save_button_text' => (string) $value('desavetext')
 		];
 
+		return $screen;
+	}
+
+	/**
+	 * Report a map screen in the same vocabulary the create_map_screen and update_map_screen tools accept, so it
+	 * can be read, changed and written back. The filters are replaced rather than merged on the way in, so the read
+	 * side has to speak the same language as the write side or the round trip does not work.
+	 *
+	 * The tile key is reported only as whether there is one. It reaches every visitor's browser inside the tile
+	 * addresses, so it is not secret, but there is no reason to hand it to a model either.
+	 *
+	 * @param array $screenRow The row from formulize_screen.
+	 * @param array $screenTypeData The row from formulize_screen_map, with its serialized fields already unserialized and its text fields already decoded.
+	 * @return array The screen, described in tool vocabulary.
+	 */
+	private function mapScreenDetails($screenRow, $screenTypeData) {
+		$value = function($key) use ($screenTypeData) {
+			return isset($screenTypeData[$key]) ? $screenTypeData[$key] : null;
+		};
+		// the row is read straight from the table rather than through the screen object, which stores elements as
+		// ids, so they are turned into handles here
+		$element = function($key) use ($value) {
+			$reference = $value($key);
+			return ($reference === null OR $reference === '' OR $reference === '0') ? '' : formulizeHandler::resolveElementHandle($reference);
+		};
+		$searchTypes = array_flip(formulizeHandler::listScreenSearchTypes());
+		$filters = [];
+		foreach((array) $value('columns') as $column) {
+			if(!is_array($column) OR !isset($column[0]) OR $column[0] === '') {
+				continue;
+			}
+			$filter = [
+				'element' => formulizeHandler::resolveElementHandle($column[0]),
+				'search_type' => $searchTypes[$column[2] ?? 'Box'] ?? 'search_box'
+			];
+			if(isset($column[1]) AND $column[1] !== '') {
+				$filter['default_search_value'] = $column[1];
+			}
+			$filters[] = $filter;
+		}
+		$viewEntryScreen = $value('viewentryscreen');
+		$tileset = (string) $value('tileset');
+		$screen = $this->screenBaseDetails($screenRow) + [
+			'latitude_element' => $element('lat_element'),
+			'longitude_element' => $element('lng_element'),
+			'label_element' => $element('label_element'),
+			'description_element' => $element('description_element'),
+			'search_filters' => $filters,
+			'fundamental_filters' => $this->tidyUpOldConditionsArrayFormat($value('fundamental_filters')),
+			'filter_button_text' => (string) $value('filter_button_text'),
+			'view_entry_screen' => (is_numeric($viewEntryScreen) AND intval($viewEntryScreen) > 0) ? intval($viewEntryScreen) : 'default',
+			'show_view_entry_link' => (bool) $value('show_view_entry_link'),
+			'tileset' => $tileset !== '' ? $tileset : 'osm'
+		];
+		if($screen['tileset'] == 'custom') {
+			$screen['custom_tile_url'] = (string) $value('tileset_url');
+			$screen['custom_tile_key_is_set'] = ((string) $value('tileset_key')) !== '';
+			$screen['custom_tile_attribution'] = (string) $value('tileset_attribution');
+		}
 		return $screen;
 	}
 
