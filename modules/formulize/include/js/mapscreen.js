@@ -6,6 +6,7 @@
  *
  * A map shows its entries as points, placed by a latitude and a longitude element, or as areas, drawn by a
  * Map Shape element (config.plotBy). The helpers for shapes are in mapshape.js, which displayMap() loads.
+ * An area too small to see at the map's zoom is shown as a pin instead, see showAreasOrPins().
  *
  * Entries open in the drawer or full screen, as the screen's "Where should entries open?" setting says.
  * In the drawer, the page reloads the map with its filter form after a save, which keeps its centre,
@@ -27,6 +28,9 @@
 	var firstMapId = null;
 	// an area drawn to add an entry stops at this many corners, so it fits in the address the drawer loads it with
 	var MAX_DRAWN_CORNERS = 300;
+	// an area that would be smaller than this on screen, across its longer side, is shown as a pin instead, so it can
+	// still be seen and clicked when the map is zoomed out
+	var SMALLEST_AREA_PIXELS = 20;
 
 	function init(config) {
 		var state = {
@@ -39,6 +43,7 @@
 			addLabel: '',
 			placing: false,
 			pending: null,
+			areas: [], // on a map of areas, each entry's area and its pin: { area, pin }
 			colour: '#3388ff',
 			text: formulizeText(config.text || {})
 		};
@@ -94,10 +99,13 @@
 		for (var i = 0; i < config.entries.length; i++) {
 			var e = config.entries[i];
 			if (state.shapes) {
+				// each area has a pin as well, in the middle of it, for when it's too small to see; see showAreasOrPins()
 				var area = L.polygon(e.corners, { color: state.colour, weight: 2, fillOpacity: 0.2 });
 				area.bindPopup(e.popup_html);
 				area.bindTooltip(e.label, { sticky: true });
-				area.addTo(map);
+				var pin = L.marker(area.getBounds().getCenter(), { title: e.label });
+				pin.bindPopup(e.popup_html);
+				state.areas.push({ area: area, pin: pin });
 				bounds.extend(area.getBounds());
 			} else {
 				var marker = L.marker([e.lat, e.lng], { title: e.label });
@@ -112,6 +120,10 @@
 			map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
 		} else {
 			map.setView([0, 0], 2);
+		}
+		if (state.shapes) {
+			showAreasOrPins(state);
+			map.on('zoomend', function () { showAreasOrPins(state); });
 		}
 		// the form carries where the map is, so it comes back to the same place
 		map.on('moveend zoomend', function () {
@@ -139,6 +151,32 @@
 					finishArea(state);
 				}
 			});
+		}
+	}
+
+	/**
+	 * Show each area as itself while it's big enough to see and click at the map's zoom, and as a pin when it isn't.
+	 * How big an area looks depends on its size as well as the zoom, so each one is measured on its own: the longer side
+	 * of the box around it, in screen pixels at this zoom. A large region can stay an area at a zoom where a small lot
+	 * is already a pin.
+	 */
+	function showAreasOrPins(state) {
+		var map = state.map;
+		var zoom = map.getZoom();
+		for (var i = 0; i < state.areas.length; i++) {
+			var item = state.areas[i];
+			var box = item.area.getBounds();
+			var corner1 = map.project(box.getNorthWest(), zoom);
+			var corner2 = map.project(box.getSouthEast(), zoom);
+			var size = Math.max(Math.abs(corner2.x - corner1.x), Math.abs(corner2.y - corner1.y));
+			var show = size < SMALLEST_AREA_PIXELS ? item.pin : item.area;
+			var hide = show === item.pin ? item.area : item.pin;
+			if (map.hasLayer(hide)) {
+				map.removeLayer(hide);
+			}
+			if (!map.hasLayer(show)) {
+				map.addLayer(show);
+			}
 		}
 	}
 
