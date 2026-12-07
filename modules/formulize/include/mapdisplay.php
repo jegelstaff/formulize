@@ -117,23 +117,53 @@ function formulize_mapTileLayer($tileset, $url = '', $key = '', $attribution = '
 }
 
 /**
- * Print the tags that load Leaflet, the library that draws the maps, once per page however many maps it has.
+ * The tags that load what the maps need, each only once per request, however many maps the page has: Leaflet, which
+ * draws the maps, and for drawing and changing shapes, Leaflet-Geoman (free edition, MIT licence), and the scripts
+ * of Formulize's own that draw the shapes and give them their words.
+ *
+ * Returned rather than printed, so an element can put them in its markup. The drawer runs each script file once per
+ * page, so a form it shows after another still has them.
+ *
+ * @param bool $withShapeEditing Whether shapes will be drawn or changed, which needs Leaflet-Geoman as well.
+ * @return string The tags, or an empty string when this request has already given them.
+ */
+function formulize_mapAssetsMarkup($withShapeEditing = false) {
+    static $leafletGiven = false;
+    static $shapesGiven = false;
+    static $editingGiven = false;
+    $markup = '';
+    if (!$leafletGiven) {
+        $leafletGiven = true;
+        $markup .= '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" integrity="sha512-xodZBNTC5n17Xt2atTPuE1HxjVMSvLVW9ocqUKLsCC5CXdbqCmblAshOMAS6/keqq/sMZMZ19scR4PsZChSR7A==" crossorigin="">' . "\n";
+        $markup .= '<script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js" integrity="sha512-XQoYMqMTK8LvdxXYG3nZ448hOEQiglfqkJs1NOQV44cWnUrBc8PkAOcXy20w0vlaXaVUearIOBhiXZ5V3ynxwA==" crossorigin=""></script>' . "\n";
+    }
+    if ($withShapeEditing AND !$editingGiven) {
+        $editingGiven = true;
+        $markup .= '<link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.20.8/dist/leaflet-geoman.css" integrity="sha384-++juJE6hRzkkV4Ri9H2C+3yjCTdEk4PaZxptm3cpgKKjuMcAHErn35Q/0sGitZCR" crossorigin="">' . "\n";
+        $markup .= '<script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.20.8/dist/leaflet-geoman.min.js" integrity="sha384-IvgCjLBHGEyNeTA3wklE1rAgQ6w6UosOkx35x9bKYhBT51z2XYdWEI3EuZUOmJG5" crossorigin=""></script>' . "\n";
+    }
+    if (!$shapesGiven) {
+        $shapesGiven = true;
+        $markup .= '<script src="' . XOOPS_URL . formulize_textScriptPath() . '"></script>' . "\n";
+        $markup .= '<script src="' . XOOPS_URL . '/modules/formulize/include/js/mapshape.js?v=' . formulize_get_file_version('/modules/formulize/include/js/mapshape.js') . '"></script>' . "\n";
+    }
+    return $markup;
+}
+
+/**
+ * Print the tags that load what a map screen needs. See formulize_mapAssetsMarkup().
+ * @param bool $withShapeEditing Whether shapes will be drawn, which needs Leaflet-Geoman as well.
  * @return void
  */
-function formulize_printLeafletAssets() {
-    static $printed = false;
-    if ($printed) {
-        return;
-    }
-    $printed = true;
-    echo '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" integrity="sha512-xodZBNTC5n17Xt2atTPuE1HxjVMSvLVW9ocqUKLsCC5CXdbqCmblAshOMAS6/keqq/sMZMZ19scR4PsZChSR7A==" crossorigin="">' . "\n";
-    echo '<script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js" integrity="sha512-XQoYMqMTK8LvdxXYG3nZ448hOEQiglfqkJs1NOQV44cWnUrBc8PkAOcXy20w0vlaXaVUearIOBhiXZ5V3ynxwA==" crossorigin=""></script>' . "\n";
+function formulize_printLeafletAssets($withShapeEditing = false) {
+    echo formulize_mapAssetsMarkup($withShapeEditing);
 }
 
 /**
  * Can the current user add entries from this map screen? Only when the screen has an Add button, the user can add
  * entries to the form (webmasters always can), and their groups can see and change the elements the new entry's
- * position goes into, since otherwise the form could not show or save it.
+ * position goes into, since otherwise the form could not show or save it: the latitude and longitude elements on a
+ * map of points, and the Map Shape element on a map of areas.
  *
  * @param formulizeMapScreen $screen The map screen.
  * @param int $fid The screen's form.
@@ -150,7 +180,8 @@ function formulize_mapScreenCanAdd($screen, $fid) {
         return false;
     }
     $element_handler = xoops_getmodulehandler('elements', 'formulize');
-    foreach (array('lat_element', 'lng_element') as $setting) {
+    $positionSettings = $screen->getVar('plot_by', 'n') == 'shapes' ? array('shape_element') : array('lat_element', 'lng_element');
+    foreach ($positionSettings as $setting) {
         $elementObject = _getElementObject($screen->getVar($setting));
         if (!$elementObject OR $elementObject->getVar('id_form') != $fid OR !formulize_elementShownToGroups($elementObject, $groups)
             OR $element_handler->isElementDisabledForUser($elementObject, $xoopsUser)) {
@@ -162,19 +193,32 @@ function formulize_mapScreenCanAdd($screen, $fid) {
 
 /**
  * The values a new entry added from a map screen starts with: the latitude and longitude of the point that was clicked,
- * for the elements the screen is drawn from. See formulize_startingValuesForNewEntry(). Only for someone who can add
- * from the map, and only numbers in range are accepted, so nothing else from the request can reach the form.
- * Longitudes beyond the date line, which Leaflet gives for a map that has been panned round the world, are brought
- * back into -180 to 180.
+ * for the elements the screen is drawn from, or on a map of areas the area that was drawn, for its Map Shape element.
+ * See formulize_startingValuesForNewEntry(). Only for someone who can add from the map, and only numbers in range are
+ * accepted, so nothing else from the request can reach the form. Longitudes beyond the date line, which Leaflet gives
+ * for a map that has been panned round the world, are brought back into -180 to 180.
  *
  * @param int $fid The form that the new entry is in.
- * @param array $request What the request says, from $_POST['formulize_startingValues']: id, the map screen, and lat and lng, the point.
- * @return array The values, keyed by element handle, or an empty array if the map isn't on this form or there is no valid point.
+ * @param array $request What the request says, from $_POST['formulize_startingValues']: id, the map screen, and lat and
+ *        lng, the point, or shape, the area, as GeoJSON.
+ * @return array The values, keyed by element handle, or an empty array if the map isn't on this form or there is no
+ *         valid point or area.
  */
 function formulize_mapScreenStartingValues($fid, $request) {
     $screen = xoops_getmodulehandler('mapScreen', 'formulize')->get(intval($request['id']));
     if (!$screen OR $screen->getVar('type') != 'map' OR $screen->getVar('fid') != $fid OR !formulize_mapScreenCanAdd($screen, $fid)) {
         return array();
+    }
+    // on a map of areas, the area that was drawn, for the screen's Map Shape element. It's only taken as a shape,
+    // rebuilt from its numbers (see formulizeMapShapeElementHandler::normalizePolygon()).
+    if ($screen->getVar('plot_by', 'n') == 'shapes') {
+        $shapeElementObject = _getElementObject($screen->getVar('shape_element'));
+        if (!$shapeElementObject OR $shapeElementObject->getVar('id_form') != $fid OR !isset($request['shape']) OR !is_string($request['shape'])) {
+            return array();
+        }
+        xoops_getmodulehandler('mapShapeElement', 'formulize');
+        $shape = formulizeMapShapeElementHandler::normalizePolygon($request['shape']);
+        return $shape === false ? array() : array($shapeElementObject->getVar('ele_handle') => $shape);
     }
     $lat = isset($request['lat']) ? $request['lat'] : null;
     $lng = isset($request['lng']) ? $request['lng'] : null;
@@ -217,18 +261,29 @@ function displayMap($frid = 0, $fid = 0, $screen = null) {
     }
 
     // --- 2. Get screen settings ---
+    // a map shows entries as points, placed by a latitude and a longitude element, or as areas, by a Map Shape element
+    $plotShapes          = ($screen AND $screen->getVar('plot_by', 'n') == 'shapes');
     $lat_element         = $screen ? $screen->getVar('lat_element') : '';
     $lng_element         = $screen ? $screen->getVar('lng_element') : '';
+    $shape_element       = $screen ? $screen->getVar('shape_element') : '';
     $label_element       = $screen ? $screen->getVar('label_element') : '';
     $description_element = $screen ? $screen->getVar('description_element') : '';
-    if (!$lat_elementObject = _getElementObject($lat_element)) {
-        throw new Exception("Latitude element not found when trying to display map: " . $lat_element);
+    if ($plotShapes) {
+        if (!$shape_elementObject = _getElementObject($shape_element)) {
+            throw new Exception("Map shape element not found when trying to display map: " . $shape_element);
+        }
+        $shape_element = $shape_elementObject->getVar('ele_handle');
+        xoops_getmodulehandler('mapShapeElement', 'formulize');
+    } else {
+        if (!$lat_elementObject = _getElementObject($lat_element)) {
+            throw new Exception("Latitude element not found when trying to display map: " . $lat_element);
+        }
+        $lat_element = $lat_elementObject->getVar('ele_handle');
+        if (!$lng_elementObject = _getElementObject($lng_element)) {
+            throw new Exception("Longitude element not found when trying to display map: " . $lng_element);
+        }
+        $lng_element = $lng_elementObject->getVar('ele_handle');
     }
-    $lat_element = $lat_elementObject->getVar('ele_handle');
-    if (!$lng_elementObject = _getElementObject($lng_element)) {
-        throw new Exception("Longitude element not found when trying to display map: " . $lng_element);
-    }
-    $lng_element = $lng_elementObject->getVar('ele_handle');
     if (!$label_elementObject = _getElementObject($label_element)) {
         throw new Exception("Label element not found when trying to display map: " . $label_element);
     }
@@ -352,12 +407,20 @@ function displayMap($frid = 0, $fid = 0, $screen = null) {
             continue;
         }
 
-        $lat = getValue($entry, $lat_element, raw: true);
-        $lng = getValue($entry, $lng_element, raw: true);
-
-        // Skip entries without valid, non-zero coordinates
-        if ($lat === '' OR $lat === null OR $lng === '' OR $lng === null OR !is_numeric($lat) OR !is_numeric($lng) OR (floatval($lat) == 0 AND floatval($lng) == 0)) {
-            continue;
+        // Skip entries without a shape, on a map of areas, or without valid, non-zero coordinates, on a map of points
+        if ($plotShapes) {
+            $shapeValue = getValue($entry, $shape_element, raw: true);
+            if (!$corners = formulizeMapShapeElementHandler::polygonCorners(is_string($shapeValue) ? $shapeValue : '')) {
+                continue;
+            }
+            $position = array('corners' => $corners);
+        } else {
+            $lat = getValue($entry, $lat_element, raw: true);
+            $lng = getValue($entry, $lng_element, raw: true);
+            if ($lat === '' OR $lat === null OR $lng === '' OR $lng === null OR !is_numeric($lat) OR !is_numeric($lng) OR (floatval($lat) == 0 AND floatval($lng) == 0)) {
+                continue;
+            }
+            $position = array('lat' => floatval($lat), 'lng' => floatval($lng));
         }
 
         $entry_ids = getEntryIds($entry, $fid);
@@ -381,11 +444,9 @@ function displayMap($frid = 0, $fid = 0, $screen = null) {
 
         $map_entries[] = array(
             'entry_id'   => intval($entry_id),
-            'lat'        => floatval($lat),
-            'lng'        => floatval($lng),
             'label'      => $label,
             'popup_html' => $popup_html,
-        );
+        ) + $position;
     }
 
     // --- 10. Build $filters array: heading (htmlspecialchars'd) => input markup ---
@@ -442,7 +503,8 @@ function displayMap($frid = 0, $fid = 0, $screen = null) {
     // --- 12. Render: Leaflet, then the form around the top template, then the map template ---
     // The form is always output (even with no filters) so that hidden map state fields
     // (lat/lng/zoom) are always available for restoring position after navigating to an entry.
-    formulize_printLeafletAssets();
+    // drawing a new area needs Leaflet-Geoman as well
+    formulize_printLeafletAssets($plotShapes AND $canAdd);
     $lat_val  = $saved_map_lat  !== null ? $saved_map_lat  : '';
     $lng_val  = $saved_map_lng  !== null ? $saved_map_lng  : '';
     $zoom_val = $saved_map_zoom !== null ? $saved_map_zoom : '';
@@ -457,6 +519,7 @@ function displayMap($frid = 0, $fid = 0, $screen = null) {
 <input type="hidden" name="formulize_startingValues[id]" class="formulize-map-start-id" value="">
 <input type="hidden" name="formulize_startingValues[lat]" class="formulize-map-start-lat" value="">
 <input type="hidden" name="formulize_startingValues[lng]" class="formulize-map-start-lng" value="">
+<input type="hidden" name="formulize_startingValues[shape]" class="formulize-map-start-shape" value="">
 HTML;
     formulize_screenMapTemplate($screen, 'top', array(
         'title'              => $title,
@@ -490,13 +553,13 @@ HTML;
         'viewEntryScreen' => $viewentryscreen,
         'addEntryScreen'  => $addentryscreen,
         'openInDrawer'    => $openInDrawer,
+        'plotBy'          => $plotShapes ? 'shapes' : 'points',
         'canAdd'          => $canAdd,
         'text'            => formulize_scriptText('_formulize_MAP_JS_'),
     );
     $mapConfigJson = json_encode($mapConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
-    $textScript = XOOPS_URL . formulize_textScriptPath();
+    // formulize_printLeafletAssets() has given the script that gives the map its words
     $mapScript = XOOPS_URL . '/modules/formulize/include/js/mapscreen.js?v=' . formulize_get_file_version('/modules/formulize/include/js/mapscreen.js');
-    echo "<script src=\"$textScript\"></script>\n";
     echo "<script src=\"$mapScript\"></script>\n";
     echo "<script>formulizeMapScreen.init($mapConfigJson);</script>\n";
 }

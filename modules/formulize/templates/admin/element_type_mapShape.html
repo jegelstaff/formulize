@@ -1,0 +1,55 @@
+<div class="panel-content content">
+  <fieldset>
+    <div class="form-item">
+      <label for="mapshape-tileset"><{$smarty.const._AM_MAP_TILESET_LABEL}></label>
+      <select id="mapshape-tileset" name="elements-ele_value[tileset]" size="1">
+        <option value="osm"<{if $content.ele_value.tileset eq 'osm'}> selected<{/if}>><{$smarty.const._AM_MAP_TILESET_OSM}></option>
+        <option value="topo"<{if $content.ele_value.tileset eq 'topo'}> selected<{/if}>><{$smarty.const._AM_MAP_TILESET_TOPO}></option>
+        <option value="esri"<{if $content.ele_value.tileset eq 'esri'}> selected<{/if}>><{$smarty.const._AM_MAP_TILESET_ESRI}></option>
+        <option value="custom"<{if $content.ele_value.tileset eq 'custom'}> selected<{/if}>><{$smarty.const._AM_MAP_TILESET_CUSTOM}></option>
+      </select>
+    </div>
+    <div id="mapshape-custom-tiles"<{if $content.ele_value.tileset neq 'custom'}> style="display:none;"<{/if}>>
+      <br>
+      <div class="form-item">
+        <label for="mapshape-tileset-url"><{$smarty.const._AM_MAP_TILESET_URL_LABEL}></label>
+        <input type="text" id="mapshape-tileset-url" name="elements-ele_value[tileset_url]" style="width:100%" value="<{$content.ele_value.tileset_url}>">
+        <div class="description"><{$smarty.const._AM_MAP_TILESET_URL_DESC}></div>
+      </div>
+      <br>
+      <div class="form-item">
+        <label for="mapshape-tileset-key"><{$smarty.const._AM_MAP_TILESET_KEY_LABEL}></label>
+        <input type="text" id="mapshape-tileset-key" name="elements-ele_value[tileset_key]" value="<{$content.ele_value.tileset_key}>">
+        <div class="description"><{$smarty.const._AM_MAP_TILESET_KEY_DESC}></div>
+      </div>
+      <br>
+      <div class="form-item">
+        <label for="mapshape-tileset-attribution"><{$smarty.const._AM_MAP_TILESET_ATTRIBUTION_LABEL}></label>
+        <input type="text" id="mapshape-tileset-attribution" name="elements-ele_value[tileset_attribution]" style="width:100%" value="<{$content.ele_value.tileset_attribution}>">
+        <div class="description"><{$smarty.const._AM_MAP_TILESET_ATTRIBUTION_DESC}></div>
+      </div>
+    </div>
+    <br>
+    <div class="form-item">
+      <label for="mapshape-height"><{$smarty.const._AM_ELE_MAPSHAPE_HEIGHT}></label>
+      <input type="text" id="mapshape-height" name="elements-ele_value[height]" size="5" value="<{$content.ele_value.height}>">
+    </div>
+    <br>
+    <div class="form-item">
+      <label><{$smarty.const._AM_ELE_MAPSHAPE_START}></label>
+      <label for="mapshape-center-lat"><{$smarty.const._AM_ELE_MAPSHAPE_LAT}></label>
+      <input type="text" id="mapshape-center-lat" name="elements-ele_value[center_lat]" size="12" value="<{$content.ele_value.center_lat}>">
+      <label for="mapshape-center-lng"><{$smarty.const._AM_ELE_MAPSHAPE_LNG}></label>
+      <input type="text" id="mapshape-center-lng" name="elements-ele_value[center_lng]" size="12" value="<{$content.ele_value.center_lng}>">
+      <label for="mapshape-zoom"><{$smarty.const._AM_ELE_MAPSHAPE_ZOOM}></label>
+      <input type="text" id="mapshape-zoom" name="elements-ele_value[zoom]" size="3" value="<{$content.ele_value.zoom}>">
+      <div class="description"><{$smarty.const._AM_ELE_MAPSHAPE_START_DESC}></div>
+    </div>
+  </fieldset>
+</div>
+<script type="text/javascript">
+// the admin runs jQuery 1.4.2
+jQuery("#mapshape-tileset").bind("change", function() {
+  jQuery("#mapshape-custom-tiles").toggle(jQuery(this).val() == "custom");
+});
+</script>
