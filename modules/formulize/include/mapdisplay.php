@@ -104,6 +104,10 @@ function formulize_mapAssetsMarkup($withShapeEditing = false) {
         $leafletGiven = true;
         $markup .= '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" integrity="sha512-xodZBNTC5n17Xt2atTPuE1HxjVMSvLVW9ocqUKLsCC5CXdbqCmblAshOMAS6/keqq/sMZMZ19scR4PsZChSR7A==" crossorigin="">' . "\n";
         $markup .= '<script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js" integrity="sha512-XQoYMqMTK8LvdxXYG3nZ448hOEQiglfqkJs1NOQV44cWnUrBc8PkAOcXy20w0vlaXaVUearIOBhiXZ5V3ynxwA==" crossorigin=""></script>' . "\n";
+        // Leaflet gives a map's panes and controls z-indexes from 400 to 1000, which put them over the drawer and
+        // anything else floating over the page. Each map keeps them to itself. The rule comes with Leaflet, rather
+        // than from formulize.css, because a map can be on a page that doesn't load formulize.css.
+        $markup .= '<style>.leaflet-container { isolation: isolate; }</style>' . "\n";
     }
     if ($withShapeEditing AND !$editingGiven) {
         $editingGiven = true;
