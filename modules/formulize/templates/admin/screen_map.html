@@ -27,8 +27,13 @@
     <div class="form-item map-plot-by-shapes-setting"<{if $content.plot_by neq 'shapes'}> style="display:none;"<{/if}>>
       <label for="screens-shape_element"><{$smarty.const._AM_MAP_SHAPE_ELEMENT_LABEL}></label>
       <select id="screens-shape_element" name="screens-shape_element" size="1">
+        <{if $content.shapeelementoptions}>
         <option value=""><{$smarty.const._AM_MAP_SELECT_DEFAULT}></option>
         <{html_options options=$content.shapeelementoptions selected=$content.shape_element}>
+        <{else}>
+        <{* the form has no Map Shape element, so saving with areas chosen adds one, see screen_map_save.php *}>
+        <option value="new"><{$smarty.const._AM_MAP_SHAPE_ADD_NEW_OPTION}></option>
+        <{/if}>
       </select>
       <div class="description"><{$smarty.const._AM_MAP_SHAPE_ELEMENT_DESC}></div>
       <br>

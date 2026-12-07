@@ -61,6 +61,32 @@ if (isset($_POST['col-value']) AND is_array($_POST['col-value'])) {
 
 list($parsedFundamentalFilters, $_POST['reload_map_screen_page']) = parseSubmittedConditions('fundamentalfilters', 'ffdelete');
 
+$plotBy = (isset($_POST['screens-plot_by']) AND $_POST['screens-plot_by'] == 'shapes') ? 'shapes' : 'points';
+$shapeElement = isset($_POST['screens-shape_element']) ? $_POST['screens-shape_element'] : '';
+
+// A form with no Map Shape element is offered a new one, as the only choice of Map Shape element on the Map Options
+// tab. When areas are chosen, it's made first, so the screen can be saved with it, and the page reloads to show it.
+if ($shapeElement === 'new') {
+    $shapeElement = '';
+    $form_handler = xoops_getmodulehandler('forms', 'formulize');
+    $formObject = $form_handler->get($screen->getVar('fid'));
+    if ($plotBy == 'shapes' AND $formObject AND !$formObject->getVar('lockedform')) {
+        try {
+            $mapShapeElementHandler = xoops_getmodulehandler('mapShapeElement', 'formulize');
+            $newShapeElement = formulizeHandler::upsertElementSchemaAndResources(array(
+                'fid' => $screen->getVar('fid'),
+                'ele_type' => 'mapShape',
+                'ele_caption' => _AM_MAP_SHAPE_ADD_CAPTION_DEFAULT,
+                'ele_value' => $mapShapeElementHandler->getDefaultEleValue(),
+            ));
+            $shapeElement = $newShapeElement->getVar('ele_id');
+            $_POST['reload_map_screen_page'] = 1;
+        } catch (Exception $e) {
+            print sprintf(_AM_MAP_SHAPE_ADD_FAILED, $e->getMessage());
+        }
+    }
+}
+
 // saved the same way the MCP tools save a map screen, see formulizeHandler::upsertMapScreen()
 try {
     formulizeHandler::upsertMapScreen(array(
@@ -77,8 +103,8 @@ try {
         'tileset_attribution' => isset($_POST['screens-tileset_attribution']) ? $_POST['screens-tileset_attribution'] : '',
         'editdestination' => (isset($_POST['screens-editdestination']) AND $_POST['screens-editdestination'] == 'drawer') ? 'drawer' : 'screen',
         'add_button_text' => isset($_POST['screens-add_button_text']) ? $_POST['screens-add_button_text'] : '',
-        'plot_by' => (isset($_POST['screens-plot_by']) AND $_POST['screens-plot_by'] == 'shapes') ? 'shapes' : 'points',
-        'shape_element' => isset($_POST['screens-shape_element']) ? $_POST['screens-shape_element'] : '',
+        'plot_by' => $plotBy,
+        'shape_element' => $shapeElement,
         'columns' => $columns,
         'fundamental_filters' => $parsedFundamentalFilters,
     ), $sid);
