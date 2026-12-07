@@ -61,6 +61,8 @@ const EXPECTED_TOOLS = [
 	'change_form_screen_page_order',
 	'create_list_screen',
 	'update_list_screen',
+	'create_map_screen',
+	'update_map_screen',
 	'create_menu_item',
 	'update_menu_item',
 	'change_menu_item_order',

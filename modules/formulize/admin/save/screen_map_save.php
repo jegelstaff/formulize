@@ -33,10 +33,12 @@ if (!isset($processedValues)) {
     return;
 }
 
-$sid = $_POST['formulize_admin_key'];
+$sid = intval($_POST['formulize_admin_key']);
 
 $screen_handler = xoops_getmodulehandler('mapScreen', 'formulize');
-$screen = $screen_handler->get($sid);
+if (!$screen = $screen_handler->get($sid)) {
+    return;
+}
 
 // check if the user has permission to edit the form
 if (!$gperm_handler->checkRight("edit_form", $screen->getVar('fid'), $groups, $mid)) {
@@ -57,24 +59,27 @@ if (isset($_POST['col-value']) AND is_array($_POST['col-value'])) {
     }
 }
 
-$screen->setVar('lat_element', isset($_POST['screens-lat_element']) ? $_POST['screens-lat_element'] : '');
-$screen->setVar('lng_element', isset($_POST['screens-lng_element']) ? $_POST['screens-lng_element'] : '');
-$screen->setVar('label_element', isset($_POST['screens-label_element']) ? $_POST['screens-label_element'] : '');
-$screen->setVar('description_element', isset($_POST['screens-description_element']) ? $_POST['screens-description_element'] : '');
-$screen->setVar('viewentryscreen', isset($_POST['screens-viewentryscreen']) ? $_POST['screens-viewentryscreen'] : '');
-$screen->setVar('show_view_entry_link', (isset($_POST['screens-show_view_entry_link']) AND intval($_POST['screens-show_view_entry_link']) === 0) ? 0 : 1);
-$screen->setVar('filter_button_text', isset($_POST['screens-filter_button_text']) ? $_POST['screens-filter_button_text'] : '');
-$screen->setVar('tileset', isset($_POST['screens-tileset']) ? $_POST['screens-tileset'] : 'osm');
-$screen->setVar('tileset_url', isset($_POST['screens-tileset_url']) ? $_POST['screens-tileset_url'] : '');
-$screen->setVar('tileset_key', isset($_POST['screens-tileset_key']) ? $_POST['screens-tileset_key'] : '');
-$screen->setVar('tileset_attribution', isset($_POST['screens-tileset_attribution']) ? $_POST['screens-tileset_attribution'] : '');
-$screen->setVar('columns', serialize($columns));
-
 list($parsedFundamentalFilters, $_POST['reload_map_screen_page']) = parseSubmittedConditions('fundamentalfilters', 'ffdelete');
-$screen->setVar('fundamental_filters', serialize($parsedFundamentalFilters));
 
-if (!$screen_handler->insert($screen)) {
-    print "Error: could not save the map screen properly: " . $xoopsDB->error();
+// saved the same way the MCP tools save a map screen, see formulizeHandler::upsertMapScreen()
+try {
+    formulizeHandler::upsertMapScreen(array(
+        'lat_element' => isset($_POST['screens-lat_element']) ? $_POST['screens-lat_element'] : '',
+        'lng_element' => isset($_POST['screens-lng_element']) ? $_POST['screens-lng_element'] : '',
+        'label_element' => isset($_POST['screens-label_element']) ? $_POST['screens-label_element'] : '',
+        'description_element' => isset($_POST['screens-description_element']) ? $_POST['screens-description_element'] : '',
+        'viewentryscreen' => isset($_POST['screens-viewentryscreen']) ? $_POST['screens-viewentryscreen'] : '',
+        'show_view_entry_link' => (isset($_POST['screens-show_view_entry_link']) AND intval($_POST['screens-show_view_entry_link']) === 0) ? 0 : 1,
+        'filter_button_text' => isset($_POST['screens-filter_button_text']) ? $_POST['screens-filter_button_text'] : '',
+        'tileset' => isset($_POST['screens-tileset']) ? $_POST['screens-tileset'] : 'osm',
+        'tileset_url' => isset($_POST['screens-tileset_url']) ? $_POST['screens-tileset_url'] : '',
+        'tileset_key' => isset($_POST['screens-tileset_key']) ? $_POST['screens-tileset_key'] : '',
+        'tileset_attribution' => isset($_POST['screens-tileset_attribution']) ? $_POST['screens-tileset_attribution'] : '',
+        'columns' => $columns,
+        'fundamental_filters' => $parsedFundamentalFilters,
+    ), $sid);
+} catch (Exception $e) {
+    print "Error: could not save the map screen properly: " . $e->getMessage();
 }
 
 if (isset($_POST['reload_map_screen_page']) AND $_POST['reload_map_screen_page']) {
