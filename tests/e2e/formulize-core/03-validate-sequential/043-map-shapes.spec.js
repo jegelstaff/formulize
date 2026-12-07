@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 import { E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD } from '../config';
-import { dbQuery, dbPrefix, sqlEscape, login, deleteMuseumForm, entryArea, saveAndCloseEntry } from '../../utils';
+import { dbQuery, dbPrefix, sqlEscape, login, deleteMuseumForm, entryArea, saveAndCloseEntry, saveAdminForm, waitForAdminPageReady } from '../../utils';
 
 // Areas on maps: the Map Shape element, which holds an area drawn on a small map in the form, and map screens that
 // show a form's entries as areas, by that element. A new area is drawn on the map screen by clicking at its corners,
@@ -8,7 +8,8 @@ import { dbQuery, dbPrefix, sqlEscape, login, deleteMuseumForm, entryArea, saveA
 // entry's form.
 //
 // It builds a small form of areas, and a map of them, through the MCP tools, and deletes the form through the admin
-// interface at the end. It runs after 040, which turns the MCP server on and makes the admin an API key, and reads that
+// interface at the end. A second form, of places with no Map Shape element, checks that choosing areas for its map in
+// the admin adds one. It runs after 040, which turns the MCP server on and makes the admin an API key, and reads that
 // key the way 041, 042 and 045 do.
 
 test.describe.configure({ mode: 'serial' });
@@ -17,6 +18,10 @@ const MCP = '/mcp/index.php/mcp';
 const FORM_TITLE = 'MCP Map Shape Test Areas';
 const NAME = 'mcp_map_shape_test_areas_area_name';
 const AREA = 'mcp_map_shape_test_areas_area';
+const PLACES_FORM_TITLE = 'MCP Map Shape Test Places';
+const PLACES_NAME = 'mcp_map_shape_test_places_place_name';
+const PLACES_LAT = 'mcp_map_shape_test_places_latitude';
+const PLACES_LNG = 'mcp_map_shape_test_places_longitude';
 
 let apiKey = null;
 let requestId = 0;
@@ -41,7 +46,7 @@ async function callToolOk(request, name, args) {
 }
 
 function formsMadeByThisFile() {
-	return dbQuery(`SELECT id_form FROM ${dbPrefix()}_formulize_id WHERE form_title = '${sqlEscape(FORM_TITLE)}'`).map(row => parseInt(row[0], 10));
+	return dbQuery(`SELECT id_form FROM ${dbPrefix()}_formulize_id WHERE form_title IN ('${sqlEscape(FORM_TITLE)}', '${sqlEscape(PLACES_FORM_TITLE)}')`).map(row => parseInt(row[0], 10));
 }
 
 /**
@@ -277,5 +282,29 @@ test.describe('Areas on maps', () => {
 		await expect(page.getByText('Area with 3 corners').first()).toBeVisible();
 		await expect(page.getByText('Area with 4 corners').first()).toBeVisible();
 		await expect(page.locator('#listofentries')).not.toContainText('Polygon');
+	});
+
+	test('choosing areas on a form with no Map Shape element adds one when the screen is saved', async ({ page, request }) => {
+		const form = await callToolOk(request, 'create_form', { title: PLACES_FORM_TITLE, application_id_or_name: 'Museum' });
+		const placesFid = parseInt(form.form_id, 10);
+		await callToolOk(request, 'create_text_box_element', { form_id: placesFid, type: 'text', caption: 'Place name', properties: {}, principal_identifier: true });
+		await callToolOk(request, 'create_text_box_element', { form_id: placesFid, type: 'number', caption: 'Latitude', properties: { decimals: 6, min: -90, max: 90 } });
+		await callToolOk(request, 'create_text_box_element', { form_id: placesFid, type: 'number', caption: 'Longitude', properties: { decimals: 6, min: -180, max: 180 } });
+		const screen = await callToolOk(request, 'create_map_screen', { form_id: placesFid, title: `${PLACES_FORM_TITLE} map`, latitude_element: PLACES_LAT, longitude_element: PLACES_LNG, label_element: PLACES_NAME });
+		await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
+		const aid = dbQuery(`SELECT appid FROM ${dbPrefix()}_formulize_application_form_link WHERE fid = ${placesFid}`)[0][0];
+		await page.goto(`/modules/formulize/admin/ui.php?page=screen&aid=${aid}&fid=${placesFid}&sid=${screen.screen_id}`);
+		await waitForAdminPageReady(page);
+		await page.getByRole('link', { name: 'Map Options' }).click();
+		await page.locator('#map-plot-by-shapes').click();
+		await expect(page.locator('#screens-shape_element option:checked')).toHaveText('Add a new Map Shape element to the form');
+		await saveAdminForm(page);
+		// the page comes back with the new element chosen
+		await expect(page.locator('#screens-shape_element option:checked')).toHaveText(`${PLACES_FORM_TITLE}: Area`, { timeout: 60000 });
+		await expect(page.locator('#map-plot-by-shapes')).toBeChecked();
+		const details = await callToolOk(request, 'get_screen_details', { screen_id: screen.screen_id });
+		expect(details.plot_by).toBe('shapes');
+		expect(details.shape_element).toBe('mcp_map_shape_test_places_area');
+		expect(dbQuery(`SELECT ele_type, ele_caption FROM ${dbPrefix()}_formulize WHERE fid = ${placesFid} AND ele_type = 'mapShape'`)).toEqual([['mapShape', 'Area']]);
 	});
 });

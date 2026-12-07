@@ -27,9 +27,10 @@ Entries with no latitude or longitude are left off the map.
 
 ## Making a map of areas
 
-1. On the form's **Elements** tab, add a **Map Shape** element. Each entry's area is drawn in it.
-2. Make a map screen as above, and on its **Map Options** tab, under **Show entries as**, choose **Areas**.
-3. Choose the Map Shape element, and a label element, and save.
+Each entry's area is drawn in a **Map Shape** element.
+
+1. Make a map screen as above, and on its **Map Options** tab, under **Show entries as**, choose **Areas**.
+2. Choose the Map Shape element, and a label element, and save. If the form has no Map Shape element yet, leave **Add a new Map Shape element to the form** chosen, and one called Area is added to the form when you save. You can rename it on the form's **Elements** tab.
 
 Entries with no area are left off the map.
 
