@@ -202,7 +202,10 @@ define("_AM_MAP_PLOT_BY_LABEL","Show entries as");
 define("_AM_MAP_PLOT_BY_POINTS","Points, placed by a latitude and a longitude element");
 define("_AM_MAP_PLOT_BY_SHAPES","Areas, drawn by a Map Shape element");
 define("_AM_MAP_SHAPE_ELEMENT_LABEL","Map Shape Element");
-define("_AM_MAP_SHAPE_ELEMENT_DESC","The element that holds the area of each entry. Only this form's Map Shape elements are listed. Add one on the form's Elements tab.");
+define("_AM_MAP_SHAPE_ELEMENT_DESC","The element that holds the area of each entry. Only this form's Map Shape elements are listed. If the form has none, you can add one here, and it's added when you save, with the caption Area.");
+define("_AM_MAP_SHAPE_ADD_NEW_OPTION","Add a new Map Shape element to the form");
+define("_AM_MAP_SHAPE_ADD_CAPTION_DEFAULT","Area"); // the caption of the Map Shape element that option adds
+define("_AM_MAP_SHAPE_ADD_FAILED","Error: could not add the Map Shape element: %s");
 define("_AM_ELE_MAPSHAPE_HEIGHT","Height of the map, in pixels");
 define("_AM_ELE_MAPSHAPE_START","Where the map starts, for an entry with no area yet");
 define("_AM_ELE_MAPSHAPE_START_DESC","The latitude and longitude of the middle of the map, in decimal degrees, and how close it starts, from 1 for the whole world to 19 for a single building. Leave them blank to start with the whole world.");
