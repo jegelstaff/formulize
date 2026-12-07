@@ -2576,7 +2576,12 @@ function gatherDerivedValueFieldMetadata($fid, $linkformids)
 	}
 	$linkFormIdsFilter = (is_array($linkformids) and count($linkformids) > 0) ? formulize_db_escape(" OR t1.id_form IN (" . implode(",", $linkformids) . ") ") : "";
 	$orderByClause = (is_array($linkformids) and count($linkformids) > 0) ? "ORDER BY FIND_IN_SET(t1.id_form, '" . implode(",", $linkformids) . ",$fid'), t1.ele_order" : "ORDER BY t1.ele_order";
-	$sql = "SELECT t1.ele_value, t2.form_handle, t1.ele_handle, t2.id_form FROM " . DBPRE . "formulize as t1, " . DBPRE . "formulize_id as t2 WHERE t1.ele_type='derived' AND (t1.id_form='$fid' $linkFormIdsFilter ) AND t1.id_form=t2.id_form $orderByClause";
+	// derived value elements, whose formulas are in files, and elements whose type supplies the formula itself
+	$typesWithFormulas = array("'derived'");
+	foreach (formulize_elementTypesThatSupplyDerivedValueFormulas() as $type) {
+		$typesWithFormulas[] = "'" . formulize_db_escape($type) . "'";
+	}
+	$sql = "SELECT t1.ele_value, t2.form_handle, t1.ele_handle, t2.id_form, t1.ele_type FROM " . DBPRE . "formulize as t1, " . DBPRE . "formulize_id as t2 WHERE t1.ele_type IN (" . implode(",", $typesWithFormulas) . ") AND (t1.id_form='$fid' $linkFormIdsFilter ) AND t1.id_form=t2.id_form $orderByClause";
 
 	$derivedFieldMetadata = array();
 	global $xoopsDB;
@@ -2585,9 +2590,18 @@ function gatherDerivedValueFieldMetadata($fid, $linkformids)
 			$multipleIndexer = array();
 			while ($row = $xoopsDB->fetchRow($res)) {
 				$ele_value = unserialize($row[0]); // derived fields have ele_value as an array with only one element (that was done to future proof the data model, so we could add other things to ele_value if necessary)
-				$filePath = XOOPS_ROOT_PATH . '/modules/formulize/code/derived_' . $row[2] . '.php';
-				if (file_exists($filePath)) {
-					$ele_value[0] = file_get_contents($filePath);
+				if ($row[4] != 'derived') {
+					// the element type writes the formula from the element's settings
+					$typeHandler = xoops_getmodulehandler($row[4] . 'Element', 'formulize');
+					$ele_value = array(0 => $typeHandler::derivedValueFormula($ele_value));
+					if ($ele_value[0] === '') {
+						continue; // nothing to work out, such as a size whose shape element is gone
+					}
+				} else {
+					$filePath = XOOPS_ROOT_PATH . '/modules/formulize/code/derived_' . $row[2] . '.php';
+					if (file_exists($filePath)) {
+						$ele_value[0] = file_get_contents($filePath);
+					}
 				}
 				if (!isset($multipleIndexer[$row[1]])) {
 					$multipleIndexer[$row[1]] = 0;

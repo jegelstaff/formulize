@@ -695,7 +695,7 @@ class FormulizeConfigSync
 					// use upsert if a compatible element type
 					if(formulizeHandler::validateElementType($change['data']['ele_type'], return: true)) {
 						$change['data']['fid'] = $formId;
-						if(formulizeHandler::upsertElementSchemaAndResources($change['data'], dataType: $dataType)) {
+						if(formulizeHandler::upsertElementSchemaAndResources($change['data'], dataType: $dataType, withCompanions: false)) { // the configuration lists every element, including the ones an element comes with
 							return true;
 						}
 					// otherwise, do a direct update and then update the field separately
@@ -724,7 +724,7 @@ class FormulizeConfigSync
 					// use upsert if a compatible element type
 					if(formulizeHandler::validateElementType($change['data']['ele_type'], return: true)) {
 						$change['data']['fid'] = $formId;
-						if(formulizeHandler::upsertElementSchemaAndResources($change['data'], dataType: $dataType)) {
+						if(formulizeHandler::upsertElementSchemaAndResources($change['data'], dataType: $dataType, withCompanions: false)) { // the configuration lists every element, including the ones an element comes with
 							return true;
 						}
 					// otherwise, do a direct update and then update the field separately

@@ -68,6 +68,16 @@ In a form, a Map Shape element is a small map. To draw an area, click **Draw the
 
 On the element's **Options** tab you can choose the map's imagery, its height in the form, and where it starts for an entry with no area yet. In a list, the element shows how many corners each area has.
 
+## The size of an area
+
+A new Map Shape element comes with a **Map Shape Area** element, called "Size of the area", straight after it on the form. It holds the size of each entry's area, in hectares, and it's worked out whenever the entry is saved. Nobody types it.
+
+- **In a list,** it's a column like any other. You can sort by it, search it, and add up the sizes with the list's calculations.
+- **On a map,** choose it as the map screen's description element, to show each area's size in its popup.
+- **To use another unit,** open the element's **Options** tab and choose acres, square kilometres, square miles or square metres, and how many decimal places to keep. Then click **Update the sizes**, so the entries already saved are worked out in the new unit.
+- **To show the size in two units,** add another Map Shape Area element, and choose the Map Shape element it measures.
+- **If you don't need the size,** delete the element.
+
 ## If something isn't working
 
 - **There's no Add button.** Check that the screen has Add button text. The button only appears for people who can add entries to the form, and whose groups can see the latitude and longitude elements, or the Map Shape element. If the screen has a custom top template, it needs to print `$addButton`. The default templates do.
@@ -76,4 +86,4 @@ On the element's **Options** tab you can choose the map's imagery, its height in
 
 ## Using AI
 
-An AI assistant connected through MCP can make and change map screens with the `create_map_screen` and `update_map_screen` tools, and Map Shape elements with `create_map_shape_element` and `update_map_shape_element`. See the [MCP reference](/ai/mcp-reference).
+An AI assistant connected through MCP can make and change map screens with the `create_map_screen` and `update_map_screen` tools, Map Shape elements with `create_map_shape_element` and `update_map_shape_element`, and the size of an area with `create_map_shape_area_element` and `update_map_shape_area_element`. See the [MCP reference](/ai/mcp-reference).
