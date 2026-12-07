@@ -2905,19 +2905,28 @@ class formulizeFormsHandler {
 			}
 		}
 
-		// a grid names its starting element by id, so the cloned grids have to name the cloned elements
+		// some elements name another element of the form by id in their settings, so the cloned ones have to name the
+		// cloned element: a grid its starting element, and the size of an area the Map Shape element it measures
 		include_once XOOPS_ROOT_PATH.'/modules/formulize/class/elements.php';
+		$elementIdSettings = array('grid' => 4, 'mapShapeArea' => 'shape_element');
 		foreach($getelements as $ele) {
-			if(!elementTypeIsOrExtends($ele['ele_type'], 'grid')) {
+			$settingKey = null;
+			foreach($elementIdSettings as $type => $key) {
+				if(elementTypeIsOrExtends($ele['ele_type'], $type)) {
+					$settingKey = $key;
+					break;
+				}
+			}
+			if($settingKey === null) {
 				continue;
 			}
 			$ele_value = unserialize((string) $ele['ele_value']);
-			if(!is_array($ele_value) OR !isset($ele_value[4]) OR !is_numeric($ele_value[4]) OR !isset($newEleIds[intval($ele_value[4])])) {
+			if(!is_array($ele_value) OR !isset($ele_value[$settingKey]) OR !is_numeric($ele_value[$settingKey]) OR !isset($newEleIds[intval($ele_value[$settingKey])])) {
 				continue;
 			}
-			$ele_value[4] = $newEleIds[intval($ele_value[4])];
+			$ele_value[$settingKey] = $newEleIds[intval($ele_value[$settingKey])];
 			if(!$this->db->queryF("UPDATE ".$this->db->prefix("formulize")." SET ele_value = ".$this->db->quoteString(serialize($ele_value))." WHERE ele_id = ".intval($newEleIds[$ele['ele_id']]))) {
-				throw new Exception("Could not set the starting element of a grid in the new form. ".$this->db->error());
+				throw new Exception("Could not set the element a ".$ele['ele_type']." element names, in the new form. ".$this->db->error());
 			}
 		}
 
