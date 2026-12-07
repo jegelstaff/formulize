@@ -198,6 +198,29 @@ test.describe('Areas on maps', () => {
 		await expect(page.locator('.leaflet-popup-content')).toContainText('View Entry');
 	});
 
+	test('zoomed out, an area too small to see is a pin, with the same popup, and an area again zoomed in', async ({ page }) => {
+		await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
+		await openMap(page);
+		const map = page.locator(`#formulize-map-${fid}-${sid}`);
+		const pins = map.locator('img.leaflet-marker-icon');
+		await expect(pins).toHaveCount(0);
+		// each area is a few hundred metres across, so six steps out it's a pixel or two
+		for (let step = 0; step < 6; step++) {
+			await map.locator('.leaflet-control-zoom-out').click();
+			await page.waitForTimeout(500); // the zoom animates, and a click during it is ignored
+		}
+		await expect(pins).toHaveCount(2);
+		await expect(areasOnTheMap(page)).toHaveCount(0);
+		await pins.first().click();
+		await expect(page.locator('.leaflet-popup-content')).toContainText('View Entry');
+		for (let step = 0; step < 6; step++) {
+			await map.locator('.leaflet-control-zoom-in').click();
+			await page.waitForTimeout(500);
+		}
+		await expect(areasOnTheMap(page)).toHaveCount(2);
+		await expect(pins).toHaveCount(0);
+	});
+
 	test('Add, then clicks at the corners of an area, opens a new entry in the drawer with the area', async ({ page }) => {
 		await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
 		await openMap(page);
