@@ -18,6 +18,7 @@ const MCP = '/mcp/index.php/mcp';
 const FORM_TITLE = 'MCP Map Shape Test Areas';
 const NAME = 'mcp_map_shape_test_areas_area_name';
 const AREA = 'mcp_map_shape_test_areas_area';
+const SIZE = 'mcp_map_shape_test_areas_size_of_the_area';
 const PLACES_FORM_TITLE = 'MCP Map Shape Test Places';
 const PLACES_NAME = 'mcp_map_shape_test_places_place_name';
 const PLACES_LAT = 'mcp_map_shape_test_places_latitude';
@@ -55,6 +56,14 @@ function formsMadeByThisFile() {
 function storedArea(name) {
 	const rows = dbQuery(`SELECT ${AREA} FROM ${dbPrefix()}_formulize_mcp_map_shape_test_areas WHERE ${NAME} = '${sqlEscape(name)}'`);
 	return rows.length ? JSON.parse(rows[0][0]) : null;
+}
+
+/**
+ * The size stored for an entry, by its name, as a number
+ */
+function storedSize(name) {
+	const rows = dbQuery(`SELECT ${SIZE} FROM ${dbPrefix()}_formulize_mcp_map_shape_test_areas WHERE ${NAME} = '${sqlEscape(name)}'`);
+	return rows.length && rows[0][0] !== 'NULL' ? parseFloat(rows[0][0]) : null;
 }
 
 function cornersOf(geojson) {
@@ -147,6 +156,8 @@ test.describe('Areas on maps', () => {
 		await callToolOk(request, 'create_text_box_element', { form_id: fid, type: 'text', caption: 'Area name', properties: {}, principal_identifier: true });
 		const element = await callToolOk(request, 'create_map_shape_element', { form_id: fid, caption: 'Area', properties: { centerLatitude: 43.65, centerLongitude: -79.38, zoom: 13 } });
 		expect(element.handle).toBe(AREA);
+		// it comes with the size of its area, in hectares
+		expect(element.size_element).toBe(SIZE);
 		// a custom tile set needs its address
 		const { error } = await callTool(request, 'create_map_shape_element', { form_id: fid, caption: 'Not made', properties: { tileset: 'custom' } });
 		expect(error.message).toContain('customTileUrl');
@@ -156,6 +167,15 @@ test.describe('Areas on maps', () => {
 			{ [NAME]: 'Triangle park', [AREA]: '[[43.655,-79.395],[43.66,-79.39],[43.652,-79.388]]' }
 		] });
 		expect(storedArea('Triangle park')).toEqual({ type: 'Polygon', coordinates: [[[-79.395, 43.655], [-79.39, 43.66], [-79.388, 43.652], [-79.395, 43.655]]] });
+		// the sizes are worked out as the entries are saved: the block is about 573 m by 600 m
+		const hectares = storedSize('Downtown block');
+		expect(hectares).toBeGreaterThan(33);
+		expect(hectares).toBeLessThan(36);
+		// a new unit works out every entry's size again
+		await callToolOk(request, 'update_map_shape_area_element', { element_identifier: SIZE, properties: { unit: 'acres' } });
+		expect(Math.abs(storedSize('Downtown block') - hectares * 2.4710538)).toBeLessThan(0.02);
+		await callToolOk(request, 'update_map_shape_area_element', { element_identifier: SIZE, properties: { unit: 'hectares' } });
+		expect(storedSize('Downtown block')).toBe(hectares);
 		// the map needs a Map Shape element, and only takes one
 		const missing = await callTool(request, 'create_map_screen', { form_id: fid, title: `${FORM_TITLE} incomplete`, plot_by: 'shapes', label_element: NAME });
 		expect(missing.error.message).toContain('shape_element is required');
@@ -167,7 +187,7 @@ test.describe('Areas on maps', () => {
 		expect(screen.shape_element).toBe(AREA);
 		expect(screen.open_entries_in).toBe('drawer');
 		// the list of areas describes each one rather than showing its coordinates
-		await callToolOk(request, 'update_list_screen', { screen_id: listScreenId, columns: [{ element: NAME }, { element: AREA }] });
+		await callToolOk(request, 'update_list_screen', { screen_id: listScreenId, columns: [{ element: NAME }, { element: AREA }, { element: SIZE }] });
 	});
 
 	test('the map shows each entry as an area, with its popup', async ({ page }) => {
@@ -282,6 +302,8 @@ test.describe('Areas on maps', () => {
 		await expect(page.getByText('Area with 3 corners').first()).toBeVisible();
 		await expect(page.getByText('Area with 4 corners').first()).toBeVisible();
 		await expect(page.locator('#listofentries')).not.toContainText('Polygon');
+		// and the size of each area, with its unit
+		await expect(page.locator('#listofentries')).toContainText(`${storedSize('Downtown block').toFixed(2)} ha`);
 	});
 
 	test('choosing areas on a form with no Map Shape element adds one when the screen is saved', async ({ page, request }) => {
@@ -306,5 +328,7 @@ test.describe('Areas on maps', () => {
 		expect(details.plot_by).toBe('shapes');
 		expect(details.shape_element).toBe('mcp_map_shape_test_places_area');
 		expect(dbQuery(`SELECT ele_type, ele_caption FROM ${dbPrefix()}_formulize WHERE id_form = ${placesFid} AND ele_type = 'mapShape'`)).toEqual([['mapShape', 'Area']]);
+		// with the size of its area
+		expect(dbQuery(`SELECT ele_handle FROM ${dbPrefix()}_formulize WHERE id_form = ${placesFid} AND ele_type = 'mapShapeArea'`)).toEqual([['mcp_map_shape_test_places_size_of_the_area']]);
 	});
 });

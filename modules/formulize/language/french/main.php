@@ -821,5 +821,11 @@ define("_formulize_MAP_SHAPE_LIST_SUMMARY", "Zone de %s coins");
 // Le bouton Dessiner affiche CANCEL pendant qu'on dessine.
 define("_formulize_MAP_SHAPE_JS_DRAW_HINT", "Cliquez sur la carte à chaque coin de la zone. Cliquez de nouveau sur le premier coin pour terminer. Appuyez sur Échap pour annuler. Ensuite, faites glisser un coin pour le déplacer, faites glisser le point entre deux coins pour en ajouter un, ou faites un clic droit sur un coin pour l'enlever.");
 define("_formulize_MAP_SHAPE_JS_CANCEL", "Annuler");
+define("_formulize_MAP_SHAPE_AREA_DEFAULT_CAPTION", "Superficie de la zone");
+define("_formulize_MAP_SHAPE_AREA_UNIT_HECTARES", "ha");
+define("_formulize_MAP_SHAPE_AREA_UNIT_ACRES", "acres");
+define("_formulize_MAP_SHAPE_AREA_UNIT_SQUARE_KILOMETRES", "km²");
+define("_formulize_MAP_SHAPE_AREA_UNIT_SQUARE_MILES", "mi²");
+define("_formulize_MAP_SHAPE_AREA_UNIT_SQUARE_METRES", "m²");
 
 include_once XOOPS_ROOT_PATH.'/modules/formulize/language/english/main.php';

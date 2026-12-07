@@ -1,0 +1,76 @@
+<div class="panel-content content">
+  <fieldset>
+    <div class="form-item">
+      <label for="mapshapearea-shape-element"><{$smarty.const._AM_ELE_MAPSHAPEAREA_SHAPE_ELEMENT}></label>
+      <select id="mapshapearea-shape-element" name="elements-ele_value[shape_element]" size="1">
+        <{if $content.shapeelementoptions}>
+        <{html_options options=$content.shapeelementoptions selected=$content.ele_value.shape_element}>
+        <{else}>
+        <option value=""><{$smarty.const._AM_ELE_MAPSHAPEAREA_NO_SHAPE_ELEMENTS}></option>
+        <{/if}>
+      </select>
+      <div class="description"><{$smarty.const._AM_ELE_MAPSHAPEAREA_SHAPE_ELEMENT_DESC}></div>
+    </div>
+    <br>
+    <div class="form-item">
+      <label for="mapshapearea-unit"><{$smarty.const._AM_ELE_MAPSHAPEAREA_UNIT}></label>
+      <select id="mapshapearea-unit" name="elements-ele_value[unit]" size="1">
+        <{html_options options=$content.unitoptions selected=$content.ele_value.unit}>
+      </select>
+    </div>
+    <br>
+    <div class="form-item">
+      <label for="mapshapearea-decimals"><{$smarty.const._AM_ELE_MAPSHAPEAREA_DECIMALS}></label>
+      <select id="mapshapearea-decimals" name="elements-ele_value[decimals]" size="1">
+        <option value="0"<{if $content.ele_value.decimals eq 0}> selected<{/if}>>0</option>
+        <option value="1"<{if $content.ele_value.decimals eq 1}> selected<{/if}>>1</option>
+        <option value="2"<{if $content.ele_value.decimals eq 2}> selected<{/if}>>2</option>
+        <option value="3"<{if $content.ele_value.decimals eq 3}> selected<{/if}>>3</option>
+        <option value="4"<{if $content.ele_value.decimals eq 4}> selected<{/if}>>4</option>
+      </select>
+    </div>
+  </fieldset>
+
+  <{if $content.ele_value.shape_element}>
+  <fieldset>
+    <legend><{$smarty.const._AM_ELE_MAPSHAPEAREA_UPDATE_LEGEND}></legend>
+    <p>
+      <span id="mapshapearea-update-controls"><input type="button" id="mapshapearea-update" value="<{$smarty.const._AM_ELE_MAPSHAPEAREA_UPDATE}>"></span>
+      <span id="mapshapearea-update-working" style="display:none;"><{$smarty.const._AM_ELE_MAPSHAPEAREA_UPDATING}> <img src="../../../images/await.gif" width="20" height="20" alt=""></span>
+      <span id="mapshapearea-update-done" style="display:none;"><{$smarty.const._AM_ELE_MAPSHAPEAREA_UPDATED}></span>
+    </p>
+    <div class="description"><{$smarty.const._AM_ELE_MAPSHAPEAREA_UPDATE_DESC}></div>
+  </fieldset>
+  <{/if}>
+</div>
+
+<script type="text/javascript">
+  // works out the size of every entry's area again, in batches, the way a derived value's Update button does
+  function updateMapShapeAreaSizes(limitStart) {
+    $.ajax({
+      type: 'POST',
+      url: "<{$xoops_url}>/modules/formulize/formulize_xhr_responder.php?uid=<{$content.uid}>&op=update_derived_value&fid=<{$content.fid}>&frid=0&limitstart=" + limitStart,
+      success: function(data) {
+        if (!isNaN(data) && data > 0) {
+          updateMapShapeAreaSizes(limitStart + parseInt(data, 10));
+        } else {
+          $("#mapshapearea-update-working").hide();
+          $("#mapshapearea-update-controls").show();
+          if (isNaN(data)) {
+            alert(data);
+          } else {
+            $("#mapshapearea-update-done").show();
+          }
+        }
+      }
+    });
+  }
+
+  $("#mapshapearea-update").click(function() {
+    $("#mapshapearea-update-controls").hide();
+    $("#mapshapearea-update-done").hide();
+    $("#mapshapearea-update-working").show();
+    updateMapShapeAreaSizes(0);
+    return false;
+  });
+</script>

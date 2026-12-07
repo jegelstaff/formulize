@@ -75,7 +75,9 @@ them *after* the e2e suite, when the setup specs have finished building the muse
   `formulizeMapShapeElementHandler::normalizePolygon()`, which every write of a shape goes through: a GeoJSON
   Polygon, longitude first, rounded to seven decimal places, with the ring closed, whether it came in as GeoJSON,
   a GeoJSON Feature, or a list of [latitude, longitude] corners, and anything that isn't a shape refused. Also
-  `polygonCorners()`, which reads a stored shape back for the map. It boots the application, to load the
+  `polygonCorners()`, which reads a stored shape back for the map, `areaOf()`, which works out a shape's area,
+  checked against shapes whose area is known exactly, and the size a Map Shape Area element keeps in each unit,
+  through `formulizeMapShapeAreaElementHandler::sizeOf()`. It boots the application, to load the
   element class, and writes nothing.
 
 * `element_handle_code_test.php` - what a rename rewrites in a piece of code, through

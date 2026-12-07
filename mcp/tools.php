@@ -4047,6 +4047,21 @@ Do not use foreign key values with linked elements; use the readable value inste
 	}
 	private function create_map_shape_element($arguments) {
 		$arguments['type'] = 'mapShape';
+		$result = $this->upsert_form_element($arguments, isCreate: true);
+		// a new Map Shape element comes with the size of its area, see formulizeMapShapeElementHandler::afterElementCreated()
+		$element_handler = xoops_getmodulehandler('elements', 'formulize');
+		foreach ($element_handler->getObjects(null, $result['form_id']) as $elementObject) {
+			$settings = $elementObject->getVar('ele_value');
+			if ($elementObject->getVar('ele_type') == 'mapShapeArea' AND is_array($settings) AND intval($settings['shape_element'] ?? 0) == intval($result['element_id'])) {
+				$result['size_element'] = $elementObject->getVar('ele_handle');
+				$result['message'] .= '. It came with '.$elementObject->getVar('ele_handle').', the size of its area in hectares, which is worked out whenever an entry is saved. Use update_map_shape_area_element to change the unit, or delete it if the size is not wanted.';
+				break;
+			}
+		}
+		return $result;
+	}
+	private function create_map_shape_area_element($arguments) {
+		$arguments['type'] = 'mapShapeArea';
 		return $this->upsert_form_element($arguments, isCreate: true);
 	}
 	private function create_selector_element($arguments) {
@@ -4099,6 +4114,17 @@ Do not use foreign key values with linked elements; use the readable value inste
 	private function update_map_shape_element($arguments) {
 		$arguments['type'] = 'mapShape';
 		return $this->upsert_form_element($arguments, isCreate: false);
+	}
+	private function update_map_shape_area_element($arguments) {
+		$arguments['type'] = 'mapShapeArea';
+		$result = $this->upsert_form_element($arguments, isCreate: false);
+		// a new unit, decimal places or shape changes every entry's size, so they're all worked out again, as the
+		// Update button on the element's Options tab does
+		if (!empty($arguments['properties'])) {
+			formulize_updateDerivedValues('', $result['form_id']);
+			$result['message'] .= '. The sizes of all the entries were worked out again.';
+		}
+		return $result;
 	}
 	private function update_selector_element($arguments) {
 		return $this->upsert_form_element($arguments, isCreate: false);
