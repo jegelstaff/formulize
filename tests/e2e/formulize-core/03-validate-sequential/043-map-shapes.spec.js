@@ -305,6 +305,6 @@ test.describe('Areas on maps', () => {
 		const details = await callToolOk(request, 'get_screen_details', { screen_id: screen.screen_id });
 		expect(details.plot_by).toBe('shapes');
 		expect(details.shape_element).toBe('mcp_map_shape_test_places_area');
-		expect(dbQuery(`SELECT ele_type, ele_caption FROM ${dbPrefix()}_formulize WHERE fid = ${placesFid} AND ele_type = 'mapShape'`)).toEqual([['mapShape', 'Area']]);
+		expect(dbQuery(`SELECT ele_type, ele_caption FROM ${dbPrefix()}_formulize WHERE id_form = ${placesFid} AND ele_type = 'mapShape'`)).toEqual([['mapShape', 'Area']]);
 	});
 });
