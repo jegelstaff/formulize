@@ -77,6 +77,8 @@ try {
         'tileset_attribution' => isset($_POST['screens-tileset_attribution']) ? $_POST['screens-tileset_attribution'] : '',
         'editdestination' => (isset($_POST['screens-editdestination']) AND $_POST['screens-editdestination'] == 'drawer') ? 'drawer' : 'screen',
         'add_button_text' => isset($_POST['screens-add_button_text']) ? $_POST['screens-add_button_text'] : '',
+        'plot_by' => (isset($_POST['screens-plot_by']) AND $_POST['screens-plot_by'] == 'shapes') ? 'shapes' : 'points',
+        'shape_element' => isset($_POST['screens-shape_element']) ? $_POST['screens-shape_element'] : '',
         'columns' => $columns,
         'fundamental_filters' => $parsedFundamentalFilters,
     ), $sid);

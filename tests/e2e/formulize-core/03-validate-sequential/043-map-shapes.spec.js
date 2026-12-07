@@ -1,0 +1,281 @@
+const { test, expect } = require('@playwright/test');
+import { E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD } from '../config';
+import { dbQuery, dbPrefix, sqlEscape, login, deleteMuseumForm, entryArea, saveAndCloseEntry } from '../../utils';
+
+// Areas on maps: the Map Shape element, which holds an area drawn on a small map in the form, and map screens that
+// show a form's entries as areas, by that element. A new area is drawn on the map screen by clicking at its corners,
+// and the new entry opens with it, in the drawer or full screen. An area is changed by dragging its corners in the
+// entry's form.
+//
+// It builds a small form of areas, and a map of them, through the MCP tools, and deletes the form through the admin
+// interface at the end. It runs after 040, which turns the MCP server on and makes the admin an API key, and reads that
+// key the way 041, 042 and 045 do.
+
+test.describe.configure({ mode: 'serial' });
+
+const MCP = '/mcp/index.php/mcp';
+const FORM_TITLE = 'MCP Map Shape Test Areas';
+const NAME = 'mcp_map_shape_test_areas_area_name';
+const AREA = 'mcp_map_shape_test_areas_area';
+
+let apiKey = null;
+let requestId = 0;
+let fid = null;
+let sid = null;
+let formScreenId = null;
+let listScreenId = null;
+
+async function callTool(request, name, args) {
+	const res = await request.post(MCP, {
+		headers: { 'Authorization': `Bearer ${apiKey}` },
+		data: { jsonrpc: '2.0', id: ++requestId, method: 'tools/call', params: { name, arguments: args } }
+	});
+	const body = await res.json();
+	return body.error ? { result: null, error: body.error } : { result: JSON.parse(body.result.content[0].text), error: null };
+}
+
+async function callToolOk(request, name, args) {
+	const { result, error } = await callTool(request, name, args);
+	expect(error, `${name} should succeed, but returned: ${JSON.stringify(error)}`).toBeNull();
+	return result;
+}
+
+function formsMadeByThisFile() {
+	return dbQuery(`SELECT id_form FROM ${dbPrefix()}_formulize_id WHERE form_title = '${sqlEscape(FORM_TITLE)}'`).map(row => parseInt(row[0], 10));
+}
+
+/**
+ * The area stored for an entry, by its name, as the GeoJSON it's stored as
+ */
+function storedArea(name) {
+	const rows = dbQuery(`SELECT ${AREA} FROM ${dbPrefix()}_formulize_mcp_map_shape_test_areas WHERE ${NAME} = '${sqlEscape(name)}'`);
+	return rows.length ? JSON.parse(rows[0][0]) : null;
+}
+
+function cornersOf(geojson) {
+	return geojson.coordinates[0].length - 1; // the first corner is repeated at the end
+}
+
+function elementId(handle) {
+	return parseInt(dbQuery(`SELECT ele_id FROM ${dbPrefix()}_formulize WHERE ele_handle = '${handle}'`)[0][0], 10);
+}
+
+async function deleteForms(browser) {
+	const fids = formsMadeByThisFile();
+	if (!fids.length) { return; }
+	const page = await browser.newPage();
+	try {
+		await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
+		for (const formId of fids) {
+			await deleteMuseumForm(page, formId);
+		}
+	} finally {
+		await page.close();
+	}
+}
+
+function areasOnTheMap(page) {
+	return page.locator(`#formulize-map-${fid}-${sid} path.leaflet-interactive`);
+}
+
+async function openMap(page) {
+	await page.goto(`/modules/formulize/index.php?sid=${sid}`);
+	await expect(areasOnTheMap(page).first()).toBeVisible();
+	// the map fits itself to the areas once the page is shown, so let it settle before clicking on it
+	await page.waitForTimeout(1500);
+}
+
+/**
+ * The middle of the part of a map that's in the window, after scrolling it into view. A map can be taller than the
+ * window, and a click outside the window lands nowhere.
+ */
+async function visibleMiddleOf(page, map) {
+	await map.scrollIntoViewIfNeeded();
+	const box = await map.boundingBox();
+	const viewport = page.viewportSize();
+	const top = Math.max(box.y, 0);
+	const bottom = Math.min(box.y + box.height, viewport.height);
+	return { x: box.x + box.width / 2, y: (top + bottom) / 2 };
+}
+
+/**
+ * Click at each of these corners, given as offsets from the middle of the map
+ */
+async function clickCorners(page, middle, corners) {
+	for (const [dx, dy] of corners) {
+		await page.mouse.click(middle.x + dx, middle.y + dy);
+		await page.waitForTimeout(250);
+	}
+}
+
+/**
+ * The value of the Map Shape element in the form showing, from its hidden field
+ */
+async function shapeInForm(page) {
+	return await entryArea(page).locator('.formulize-map-shape').evaluate(map => document.getElementById(map.id.replace(/-map$/, '')).value);
+}
+
+test.beforeAll(async ({ browser }) => {
+	await deleteForms(browser);
+	const page = await browser.newPage();
+	await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
+	// The key 040 made, masked on screen, and only available in the data-key attribute of its copy icon
+	await page.goto('/modules/formulize/admin/ui.php?page=users&view=apikeys');
+	await page.locator('.admin-ui').waitFor({ state: 'visible' });
+	apiKey = await page.locator('td[id=key-1] .key-copy').getAttribute('data-key');
+	expect(apiKey, 'the API key 040 made should be listed').toBeTruthy();
+	await page.close();
+});
+
+test.afterAll(async ({ browser }) => {
+	await deleteForms(browser);
+	expect(formsMadeByThisFile(), 'the form these tests made should be gone').toEqual([]);
+});
+
+test.describe('Areas on maps', () => {
+
+	test('a form of areas and a map of them, made through MCP', async ({ request }) => {
+		const form = await callToolOk(request, 'create_form', { title: FORM_TITLE, application_id_or_name: 'Museum' });
+		fid = parseInt(form.form_id, 10);
+		formScreenId = parseInt(form.default_form_screen_id, 10);
+		listScreenId = parseInt(form.default_list_screen_id, 10);
+		await callToolOk(request, 'create_text_box_element', { form_id: fid, type: 'text', caption: 'Area name', properties: {}, principal_identifier: true });
+		const element = await callToolOk(request, 'create_map_shape_element', { form_id: fid, caption: 'Area', properties: { centerLatitude: 43.65, centerLongitude: -79.38, zoom: 13 } });
+		expect(element.handle).toBe(AREA);
+		// a custom tile set needs its address
+		const { error } = await callTool(request, 'create_map_shape_element', { form_id: fid, caption: 'Not made', properties: { tileset: 'custom' } });
+		expect(error.message).toContain('customTileUrl');
+		// an area can be given as GeoJSON, or as a list of [latitude, longitude] corners
+		await callToolOk(request, 'create_entries', { form_id: fid, data: [
+			{ [NAME]: 'Downtown block', [AREA]: '{"type":"Polygon","coordinates":[[[-79.3871,43.6426],[-79.38,43.6426],[-79.38,43.648],[-79.3871,43.648],[-79.3871,43.6426]]]}' },
+			{ [NAME]: 'Triangle park', [AREA]: '[[43.655,-79.395],[43.66,-79.39],[43.652,-79.388]]' }
+		] });
+		expect(storedArea('Triangle park')).toEqual({ type: 'Polygon', coordinates: [[[-79.395, 43.655], [-79.39, 43.66], [-79.388, 43.652], [-79.395, 43.655]]] });
+		// the map needs a Map Shape element, and only takes one
+		const missing = await callTool(request, 'create_map_screen', { form_id: fid, title: `${FORM_TITLE} incomplete`, plot_by: 'shapes', label_element: NAME });
+		expect(missing.error.message).toContain('shape_element is required');
+		const wrong = await callTool(request, 'create_map_screen', { form_id: fid, title: `${FORM_TITLE} incomplete`, plot_by: 'shapes', label_element: NAME, shape_element: NAME });
+		expect(wrong.error.message).toContain('is not a Map Shape element');
+		const screen = await callToolOk(request, 'create_map_screen', { form_id: fid, title: `${FORM_TITLE} map`, plot_by: 'shapes', shape_element: AREA, label_element: NAME });
+		sid = screen.screen_id;
+		expect(screen.plot_by).toBe('shapes');
+		expect(screen.shape_element).toBe(AREA);
+		expect(screen.open_entries_in).toBe('drawer');
+		// the list of areas describes each one rather than showing its coordinates
+		await callToolOk(request, 'update_list_screen', { screen_id: listScreenId, columns: [{ element: NAME }, { element: AREA }] });
+	});
+
+	test('the map shows each entry as an area, with its popup', async ({ page }) => {
+		await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
+		await openMap(page);
+		await expect(areasOnTheMap(page)).toHaveCount(2);
+		await areasOnTheMap(page).first().click({ force: true });
+		await expect(page.locator('.leaflet-popup-content')).toContainText('View Entry');
+	});
+
+	test('Add, then clicks at the corners of an area, opens a new entry in the drawer with the area', async ({ page }) => {
+		await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
+		await openMap(page);
+		await page.locator('.formulize-map-add').click();
+		await expect(page.locator('.formulize-map-hint')).toContainText('Click the map at each corner of the new area');
+		const middle = await visibleMiddleOf(page, page.locator(`#formulize-map-${fid}-${sid}`));
+		const corners = [[-220, -100], [-100, -100], [-100, 20], [-220, 20]];
+		await clickCorners(page, middle, corners);
+		// clicking the first corner again finishes the area
+		await clickCorners(page, middle, [corners[0]]);
+		await expect(page.locator('.formulize-drawer')).toBeVisible();
+		await expect(entryArea(page).locator('.formulize-map-shape path.leaflet-interactive')).toHaveCount(1);
+		const shape = JSON.parse(await shapeInForm(page));
+		expect(cornersOf(shape)).toBe(4);
+		const name = entryArea(page).locator(`input[name="de_${fid}_new_${elementId(NAME)}"]`);
+		await name.click();
+		await name.fill('Drawn in the drawer');
+		await saveAndCloseEntry(page);
+		await expect(areasOnTheMap(page)).toHaveCount(3, { timeout: 30000 });
+		expect(storedArea('Drawn in the drawer')).toEqual(shape);
+	});
+
+	test('dragging a corner in the entry\'s form changes the area', async ({ page }) => {
+		const before = storedArea('Downtown block');
+		await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
+		await page.goto(`/modules/formulize/index.php?sid=${formScreenId}&ve=${parseInt(dbQuery(`SELECT entry_id FROM ${dbPrefix()}_formulize_mcp_map_shape_test_areas WHERE ${NAME} = 'Downtown block'`)[0][0], 10)}`);
+		const map = page.locator('.formulize-map-shape');
+		const corner = map.locator('.marker-icon').first();
+		await expect(corner).toBeVisible();
+		await map.scrollIntoViewIfNeeded();
+		await page.waitForTimeout(500);
+		const box = await corner.boundingBox();
+		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+		await page.mouse.down();
+		for (let step = 1; step <= 10; step++) {
+			await page.mouse.move(box.x + box.width / 2 + step * 4, box.y + box.height / 2 + step * 3);
+		}
+		await page.mouse.up();
+		await expect.poll(() => shapeInForm(page)).not.toBe(JSON.stringify(before));
+		const changed = JSON.parse(await shapeInForm(page));
+		await saveAndCloseEntry(page);
+		expect(storedArea('Downtown block')).toEqual(changed);
+		expect(cornersOf(changed)).toBe(4);
+	});
+
+	test('full screen, an area finished with the Finish button, after taking back a corner', async ({ page, request }) => {
+		await callToolOk(request, 'update_map_screen', { screen_id: sid, open_entries_in: 'full_screen' });
+		await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
+		await openMap(page);
+		await page.locator('.formulize-map-add').click();
+		const middle = await visibleMiddleOf(page, page.locator(`#formulize-map-${fid}-${sid}`));
+		await clickCorners(page, middle, [[120, -100], [220, -100], [170, 0], [140, 20]]);
+		await page.keyboard.press('Backspace');
+		await Promise.all([page.waitForEvent('load'), page.locator('.formulize-map-hint').getByRole('button', { name: 'Finish the area' }).click()]);
+		await expect(page.locator('.leaflet-container.formulize-map-shape, .formulize-map-shape')).toBeVisible();
+		const shape = JSON.parse(await shapeInForm(page));
+		expect(cornersOf(shape)).toBe(3);
+		const name = page.locator(`input[name="de_${fid}_new_${elementId(NAME)}"]`);
+		await name.click();
+		await name.fill('Drawn full screen');
+		await saveAndCloseEntry(page);
+		await expect(areasOnTheMap(page)).toHaveCount(4, { timeout: 30000 });
+		expect(storedArea('Drawn full screen')).toEqual(shape);
+	});
+
+	test('the form\'s own Draw button, Clear, and a required area', async ({ page, request }) => {
+		await callToolOk(request, 'update_map_shape_element', { element_identifier: AREA, required: true });
+		await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
+		await page.goto(`/modules/formulize/index.php?sid=${formScreenId}`);
+		const map = page.locator('.formulize-map-shape');
+		await expect(map).toBeVisible();
+		const name = page.locator(`input[name="de_${fid}_new_${elementId(NAME)}"]`);
+		await name.click();
+		await name.fill('Drawn in the form');
+		await page.waitForTimeout(500); // the form's security token is filled in a moment after the first click
+		// with no area, the save is refused
+		const refusal = page.waitForEvent('dialog');
+		await page.getByRole('button', { name: 'Save', exact: true }).first().click();
+		const dialog = await refusal;
+		expect(dialog.message()).toContain('Area');
+		await dialog.accept();
+		// draw one, clear it, and draw it again
+		const middle = await visibleMiddleOf(page, map);
+		const corners = [[-60, -40], [60, -40], [0, 50]];
+		await page.getByRole('button', { name: 'Draw the area' }).click();
+		await clickCorners(page, middle, [...corners, corners[0]]);
+		await expect.poll(() => shapeInForm(page)).not.toBe('');
+		await page.getByRole('button', { name: 'Clear', exact: true }).click();
+		expect(await shapeInForm(page)).toBe('');
+		await page.getByRole('button', { name: 'Draw the area' }).click();
+		await clickCorners(page, middle, [...corners, corners[0]]);
+		await expect.poll(() => shapeInForm(page)).not.toBe('');
+		const shape = JSON.parse(await shapeInForm(page));
+		await saveAndCloseEntry(page);
+		expect(storedArea('Drawn in the form')).toEqual(shape);
+		await callToolOk(request, 'update_map_shape_element', { element_identifier: AREA, required: false });
+	});
+
+	test('a list describes each area by its corners', async ({ page }) => {
+		await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
+		await page.goto(`/modules/formulize/index.php?sid=${listScreenId}`);
+		await expect(page.getByText('Area with 3 corners').first()).toBeVisible();
+		await expect(page.getByText('Area with 4 corners').first()).toBeVisible();
+		await expect(page.locator('#listofentries')).not.toContainText('Polygon');
+	});
+});
