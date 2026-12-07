@@ -47,6 +47,121 @@ function formulize_screenMapTemplate($screen, $type, $vars) {
 }
 
 /**
+ * The tiles a map is drawn with: the address of each tile, the credit the tile service requires, and how far in the
+ * map can zoom. 'custom' is a tile service of the site's own choosing, with its address, key and credit given.
+ *
+ * @param string $tileset One of formulizeHandler::mapScreenTilesets(). Anything else gets OpenStreetMap.
+ * @param string $url For 'custom', the address of each tile, with {key} where the key goes.
+ * @param string $key For 'custom', the key, if the service needs one.
+ * @param string $attribution For 'custom', the credit, which can be HTML.
+ * @return array array('url' => ..., 'attribution' => ..., 'maxZoom' => ...)
+ */
+function formulize_mapTileLayer($tileset, $url = '', $key = '', $attribution = '') {
+    $presets = array(
+        'osm'  => array(
+            'url'         => 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+            'attribution' => '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+            'maxZoom'     => 19,
+        ),
+        'topo' => array(
+            'url'         => 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+            'attribution' => 'Kartendaten: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende, SRTM | Kartendarstellung: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)',
+            'maxZoom'     => 17,
+        ),
+        'esri' => array(
+            'url'         => 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+            'attribution' => 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
+            'maxZoom'     => 19,
+        ),
+    );
+    if ($tileset === 'custom') {
+        return array(
+            'url'         => $key !== '' ? str_replace('{key}', $key, $url) : $url,
+            'attribution' => $attribution,
+            'maxZoom'     => 19,
+        );
+    }
+    return isset($presets[$tileset]) ? $presets[$tileset] : $presets['osm'];
+}
+
+/**
+ * Print the tags that load Leaflet, the library that draws the maps, once per page however many maps it has.
+ * @return void
+ */
+function formulize_printLeafletAssets() {
+    static $printed = false;
+    if ($printed) {
+        return;
+    }
+    $printed = true;
+    echo '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" integrity="sha512-xodZBNTC5n17Xt2atTPuE1HxjVMSvLVW9ocqUKLsCC5CXdbqCmblAshOMAS6/keqq/sMZMZ19scR4PsZChSR7A==" crossorigin="">' . "\n";
+    echo '<script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js" integrity="sha512-XQoYMqMTK8LvdxXYG3nZ448hOEQiglfqkJs1NOQV44cWnUrBc8PkAOcXy20w0vlaXaVUearIOBhiXZ5V3ynxwA==" crossorigin=""></script>' . "\n";
+}
+
+/**
+ * Can the current user add entries from this map screen? Only when the screen has an Add button, the user can add
+ * entries to the form (webmasters always can), and their groups can see the elements the new entry's position goes
+ * into, since otherwise the form could not show or save it.
+ *
+ * @param formulizeMapScreen $screen The map screen.
+ * @param int $fid The screen's form.
+ * @return bool
+ */
+function formulize_mapScreenCanAdd($screen, $fid) {
+    global $xoopsUser;
+    if (!$screen OR trim(undoAllHTMLChars((string) $screen->getVar('add_button_text', 'n'))) === '') {
+        return false;
+    }
+    $groups = $xoopsUser ? $xoopsUser->getGroups() : array(XOOPS_GROUP_ANONYMOUS);
+    $gperm_handler = xoops_gethandler('groupperm');
+    if (!$gperm_handler->checkRight('add_own_entry', $fid, $groups, getFormulizeModId())) {
+        return false;
+    }
+    foreach (array('lat_element', 'lng_element') as $setting) {
+        $elementObject = _getElementObject($screen->getVar($setting));
+        if (!$elementObject OR $elementObject->getVar('id_form') != $fid OR !formulize_elementShownToGroups($elementObject, $groups)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * The values a new entry added from a map screen starts out with: the latitude and longitude of the point that was
+ * clicked, for the elements the screen is drawn from, ready for formulize_setNewEntryPrefill(). Only numbers in range
+ * are accepted, so nothing else from the request can reach the form. Longitudes beyond the date line, which Leaflet
+ * gives for a map that has been panned round the world, are brought back into -180 to 180.
+ *
+ * @param formulizeMapScreen $screen The map screen.
+ * @param array $source Where the point comes from: $_POST for full screen, $_GET for the drawer. Reads prefill_lat and prefill_lng.
+ * @return array The values, keyed by element handle, or an empty array if there is no valid point.
+ */
+function formulize_mapScreenNewEntryPrefill($screen, $source) {
+    $lat = isset($source['prefill_lat']) ? $source['prefill_lat'] : null;
+    $lng = isset($source['prefill_lng']) ? $source['prefill_lng'] : null;
+    if (!is_numeric($lat) OR !is_numeric($lng)) {
+        return array();
+    }
+    $lat = floatval($lat);
+    $lng = floatval($lng);
+    if (!is_finite($lat) OR !is_finite($lng) OR $lat < -90 OR $lat > 90) {
+        return array();
+    }
+    $lng = fmod($lng + 180, 360);
+    $lng = ($lng < 0 ? $lng + 360 : $lng) - 180;
+    $fid = $screen->getVar('fid');
+    $values = array();
+    foreach (array('lat_element' => $lat, 'lng_element' => $lng) as $setting => $value) {
+        $elementObject = _getElementObject($screen->getVar($setting));
+        if (!$elementObject OR $elementObject->getVar('id_form') != $fid) {
+            return array();
+        }
+        $values[$elementObject->getVar('ele_handle')] = (string) round($value, 7);
+    }
+    return $values;
+}
+
+/**
  * Display form entries as interactive markers on a Leaflet.js map.
  *
  * @param int|string $frid  Form Relationship ID
@@ -55,7 +170,7 @@ function formulize_screenMapTemplate($screen, $type, $vars) {
  */
 function displayMap($frid = 0, $fid = 0, $screen = null) {
 
-		// --- 1. Resolve fid and frid from screen if not passed directly ---
+    // --- 1. Resolve fid and frid from screen if not passed directly ---
     if (!$fid AND $screen) {
         $fid = $screen->getVar('fid');
     }
@@ -68,31 +183,41 @@ function displayMap($frid = 0, $fid = 0, $screen = null) {
     $lng_element         = $screen ? $screen->getVar('lng_element') : '';
     $label_element       = $screen ? $screen->getVar('label_element') : '';
     $description_element = $screen ? $screen->getVar('description_element') : '';
-		if(!$lat_elementObject = _getElementObject($lat_element)) {
-			throw new Exception("Latitude element not found when trying to display map: " . $lat_element);
-		}
-		$lat_element = $lat_elementObject->getVar('ele_handle');
-		if(!$lng_elementObject = _getElementObject($lng_element)) {
-			throw new Exception("Longitude element not found when trying to display map: " . $lng_element);
-		}
-		$lng_element = $lng_elementObject->getVar('ele_handle');
-		if(!$label_elementObject = _getElementObject($label_element)) {
-			throw new Exception("Label element not found when trying to display map: " . $label_element);
-		}
-		$label_element = $label_elementObject->getVar('ele_handle');
-		if($description_element AND $description_elementObject = _getElementObject($description_element)) {
-			$description_element = $description_elementObject->getVar('ele_handle');
-		}
-    $viewentryscreen     = $screen ? $screen->getVar('viewentryscreen') : '';
-		$show_view_entry_link = $screen ? intval($screen->getVar('show_view_entry_link', 'n')) : 1;
-    $columns             = ($screen AND is_array($screen->getVar('columns'))) ? $screen->getVar('columns') : array();
+    if (!$lat_elementObject = _getElementObject($lat_element)) {
+        throw new Exception("Latitude element not found when trying to display map: " . $lat_element);
+    }
+    $lat_element = $lat_elementObject->getVar('ele_handle');
+    if (!$lng_elementObject = _getElementObject($lng_element)) {
+        throw new Exception("Longitude element not found when trying to display map: " . $lng_element);
+    }
+    $lng_element = $lng_elementObject->getVar('ele_handle');
+    if (!$label_elementObject = _getElementObject($label_element)) {
+        throw new Exception("Label element not found when trying to display map: " . $label_element);
+    }
+    $label_element = $label_elementObject->getVar('ele_handle');
+    if ($description_element AND $description_elementObject = _getElementObject($description_element)) {
+        $description_element = $description_elementObject->getVar('ele_handle');
+    }
+    $viewentryscreen      = $screen ? $screen->getVar('viewentryscreen') : '';
+    $show_view_entry_link = $screen ? intval($screen->getVar('show_view_entry_link', 'n')) : 1;
+    $columns              = ($screen AND is_array($screen->getVar('columns'))) ? $screen->getVar('columns') : array();
+    $openInDrawer         = ($screen AND $screen->getVar('editdestination', 'n') == 'drawer');
+    $canAdd               = formulize_mapScreenCanAdd($screen, $fid);
+    $map_id               = 'formulize-map-' . intval($fid) . '-' . ($screen ? intval($screen->getVar('sid')) : '0');
 
     // If no viewentryscreen is explicitly configured, fall back to the form's default form screen
+    $form_handler = xoops_getmodulehandler('forms', 'formulize');
+    $formObject = $form_handler->get($fid);
     if (!$viewentryscreen OR !is_numeric($viewentryscreen) OR intval($viewentryscreen) <= 0) {
-        $form_handler = xoops_getmodulehandler('forms', 'formulize');
-        if ($formObject = $form_handler->get($fid)) {
-            $viewentryscreen = $formObject->getVar('defaultform');
-        }
+        $viewentryscreen = $formObject ? $formObject->getVar('defaultform') : 0;
+    }
+    $viewentryscreen = intval($viewentryscreen);
+    // A new entry is added through the view entry screen when it's a screen of this form, since what was clicked on the
+    // map fills in this form's elements, and otherwise through the form's default form screen
+    $addentryscreen = $viewentryscreen;
+    $screen_handler_base = xoops_getmodulehandler('screen', 'formulize');
+    if ($addentryscreen AND (!$addEntryScreenObject = $screen_handler_base->get($addentryscreen) OR $addEntryScreenObject->getVar('fid') != $fid)) {
+        $addentryscreen = $formObject ? intval($formObject->getVar('defaultform')) : 0;
     }
 
     // --- 3. Read saved map state from POST (filter reload / return from entry) or GET (back-navigation) ---
@@ -111,22 +236,22 @@ function displayMap($frid = 0, $fid = 0, $screen = null) {
 
     // --- 4. Parse user-submitted search values from POST ---
     $searches = array();
-		foreach ($columns as $col) {
-			$handle = isset($col[0]) ? $col[0] : '';
-			if (!$handle OR !is_string($handle)) {
-				continue;
-			}
-			if(empty($_POST)) {
-				if($searchTerm = isset($col[1]) ? $col[1] : '') {
-					$searches[$handle] = $searchTerm;
-				}
-			} else {
-				$postKey = 'search_' . $handle;
-				if (isset($_POST[$postKey]) AND $_POST[$postKey] !== '') {
-					$searches[$handle] = $_POST[$postKey];
-				}
-			}
-		}
+    foreach ($columns as $col) {
+        $handle = isset($col[0]) ? $col[0] : '';
+        if (!$handle OR !is_string($handle)) {
+            continue;
+        }
+        if (empty($_POST)) {
+            if ($searchTerm = isset($col[1]) ? $col[1] : '') {
+                $searches[$handle] = $searchTerm;
+            }
+        } else {
+            $postKey = 'search_' . $handle;
+            if (isset($_POST[$postKey]) AND $_POST[$postKey] !== '') {
+                $searches[$handle] = $_POST[$postKey];
+            }
+        }
+    }
 
     // --- 5. Build settings array to carry map state through the view-entry round trip ---
     // writeHiddenSettings() will embed these as hidden fields in the view entry form so they
@@ -141,24 +266,33 @@ function displayMap($frid = 0, $fid = 0, $screen = null) {
         $settings['search_' . $handle] = $value;
     }
 
-    // --- 6. Jump to view entry screen if user clicked "View Entry" in a popup ---
-    if (isset($_POST['ventry']) AND intval($_POST['ventry']) > 0) {
-        $ventry = intval($_POST['ventry']);
-        if ($viewentryscreen AND is_numeric($viewentryscreen) AND intval($viewentryscreen) > 0) {
-            $screen_handler_base = xoops_getmodulehandler('screen', 'formulize');
-            $viewEntryScreenObject = $screen_handler_base->get(intval($viewentryscreen));
-            if ($viewEntryScreenObject) {
-                $viewEntryScreen_handler = xoops_getmodulehandler($viewEntryScreenObject->getVar('type') . 'Screen', 'formulize');
-                $displayScreen = $viewEntryScreen_handler->get($viewEntryScreenObject->getVar('sid'));
-                $viewEntryScreen_handler->render($displayScreen, $ventry, $settings);
-								global $renderedFormulizeScreen;
-								$renderedFormulizeScreen = $displayScreen;
-                return;
-            }
+    // --- 6. Show an entry full screen: one picked from a popup, or a new one added where the map was clicked ---
+    // A new entry posts 'addnew', and its form posts back 'new' while it stays open (displayFormPages() turns one into
+    // the other), so after a Save it shows the entry just saved, as a list does. The point clicked comes only with the
+    // first request.
+    $ventry = isset($_POST['ventry']) ? $_POST['ventry'] : '';
+    $addingEntry = (in_array($ventry, array('addnew', 'new'), true) AND $canAdd);
+    if ($addingEntry OR (is_numeric($ventry) AND intval($ventry) > 0)) {
+        $entryToShow = '';
+        $entryScreenId = $addentryscreen;
+        if ($addingEntry) {
+            $settings['ventry'] = 'addnew';
+            formulize_setNewEntryPrefill($fid, formulize_mapScreenNewEntryPrefill($screen, $_POST));
+        } else {
+            $entryToShow = intval($ventry);
+            $entryScreenId = $viewentryscreen;
+        }
+        if ($entryScreenId AND $viewEntryScreenObject = $screen_handler_base->get($entryScreenId)) {
+            $viewEntryScreen_handler = xoops_getmodulehandler($viewEntryScreenObject->getVar('type') . 'Screen', 'formulize');
+            $displayScreen = $viewEntryScreen_handler->get($viewEntryScreenObject->getVar('sid'));
+            $viewEntryScreen_handler->render($displayScreen, $entryToShow, $settings);
+            global $renderedFormulizeScreen;
+            $renderedFormulizeScreen = $displayScreen;
+            return;
         }
         // Fallback: no screen configured, display form directly
         include_once XOOPS_ROOT_PATH . '/modules/formulize/include/formdisplay.php';
-        displayForm($fid, $ventry, '', '', '', $settings);
+        displayForm($fid, $entryToShow, '', '', '', $settings);
         return;
     }
 
@@ -196,16 +330,16 @@ function displayMap($frid = 0, $fid = 0, $screen = null) {
         // Build popup HTML: label heading, optional description paragraph, optional View Entry link
         $popup_html = '<h3>' . htmlspecialchars($label, ENT_QUOTES) . '</h3>';
         // The description is user-authored entry content that Leaflet injects into the marker popup as
-        // innerHTML (bindPopup below), so it must be made safe.
+        // innerHTML (bindPopup in mapscreen.js), so it must be made safe.
         if ($description_element) {
-          $descValue = getValue($entry, $description_element);
-          $descValue = formulize_purifyHtmlValueDeep($descValue, $description_element, $entry_id);
-          if ($desc = makePara($descValue)) {
-            $popup_html .= $desc;
-          }
+            $descValue = getValue($entry, $description_element);
+            $descValue = formulize_purifyHtmlValueDeep($descValue, $description_element, $entry_id);
+            if ($desc = makePara($descValue)) {
+                $popup_html .= $desc;
+            }
         }
-        if ($show_view_entry_link AND $viewentryscreen AND is_numeric($viewentryscreen) AND intval($viewentryscreen) > 0) {
-          $popup_html .= '<p><a class="formulize-map-view-entry" href="#" onclick="formulizeMapViewEntry(' . intval($entry_id) . '); return false;">View Entry</a></p>';
+        if ($show_view_entry_link AND $viewentryscreen) {
+            $popup_html .= '<p><a class="formulize-map-view-entry" href="#" onclick="formulizeMapViewEntry(' . intval($entry_id) . ', ' . htmlspecialchars(json_encode($map_id)) . '); return false;">' . htmlspecialchars(_formulize_MAP_VIEW_ENTRY) . '</a></p>';
         }
 
         $map_entries[] = array(
@@ -245,85 +379,45 @@ function displayMap($frid = 0, $fid = 0, $screen = null) {
         }
     }
 
-    // --- 11. Prepare form action URL and saved map state for the template ---
+    // --- 11. The map's markup, its tiles, its title and its buttons ---
     $current_url = htmlspecialchars($_SERVER['REQUEST_URI'], ENT_QUOTES);
+    $form_id = $map_id . '-form';
+    // the hint is shown over the map while someone is choosing where a new entry goes, by mapscreen.js
+    $renderedMap = '<div class="fz-callout fz-callout--info formulize-map-hint" id="' . htmlspecialchars($map_id) . '-hint" role="status" style="display:none;"></div>' . "\n";
+    $renderedMap .= '<div id="' . htmlspecialchars($map_id, ENT_QUOTES) . '" style="height:600px;width:100%;"></div>' . "\n";
 
-    // --- 12. Build page infrastructure and the $renderedMap string
-
-    // Leaflet assets are output directly below, outside $renderedMap, so they are
-    // siblings of the map wrapper div rather than nested inside it.
-
-    $map_id       = 'formulize-map-' . intval($fid) . '-' . ($screen ? intval($screen->getVar('sid')) : '0');
-    $entries_json = json_encode(array_values($map_entries));
-    $js_saved_lat  = ($saved_map_lat  !== null) ? $saved_map_lat  : 'null';
-    $js_saved_lng  = ($saved_map_lng  !== null) ? $saved_map_lng  : 'null';
-    $js_saved_zoom = ($saved_map_zoom !== null) ? $saved_map_zoom : 'null';
-    $js_var_name   = preg_replace('/[^a-zA-Z0-9_]/', '_', $map_id);
-
-    // $renderedMap is just the map markup; JS is output directly as page infrastructure
-    $renderedMap = '<div id="' . htmlspecialchars($map_id, ENT_QUOTES) . '" style="height:600px;width:100%;"></div>' . "\n";
-
-    // --- Resolve tile layer URL, attribution, and maxZoom from screen settings ---
-    $tileset = $screen ? (string)$screen->getVar('tileset') : '';
-    if ($tileset === '') { $tileset = 'osm'; }
-    $tilePresets = array(
-        'osm'  => array(
-            'url'         => 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-            'attribution' => '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-            'maxZoom'     => 19,
-        ),
-        'topo' => array(
-            'url'         => 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
-            'attribution' => 'Kartendaten: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende, SRTM | Kartendarstellung: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)',
-            'maxZoom'     => 17,
-        ),
-        'esri' => array(
-            'url'         => 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-            'attribution' => 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
-            'maxZoom'     => 19,
-        ),
+    $tiles = formulize_mapTileLayer(
+        $screen ? (string) $screen->getVar('tileset', 'n') : 'osm',
+        $screen ? (string) $screen->getVar('tileset_url', 'n') : '',
+        $screen ? (string) $screen->getVar('tileset_key', 'n') : '',
+        $screen ? (string) $screen->getVar('tileset_attribution', 'n') : ''
     );
-    if ($tileset === 'custom' && $screen) {
-        $tileUrl = (string)$screen->getVar('tileset_url', 'n');
-        $tileKey = (string)$screen->getVar('tileset_key', 'n');
-        if ($tileKey !== '') {
-            $tileUrl = str_replace('{key}', $tileKey, $tileUrl);
-        }
-        $tileAttribution = (string)$screen->getVar('tileset_attribution', 'n');
-        $tileMaxZoom = 19;
-    } elseif (isset($tilePresets[$tileset])) {
-        $tileUrl         = $tilePresets[$tileset]['url'];
-        $tileAttribution = $tilePresets[$tileset]['attribution'];
-        $tileMaxZoom     = $tilePresets[$tileset]['maxZoom'];
-    } else {
-        $tileUrl         = $tilePresets['osm']['url'];
-        $tileAttribution = $tilePresets['osm']['attribution'];
-        $tileMaxZoom     = 19;
-    }
 
-    // --- 13. Screen title and filter button text ---
     $title = $screen ? $screen->getVar('title') : '';
     // stored HTML encoded (see formulizeHandler::upsertMapScreen), so decoded and then escaped once for the page
     $filter_button_text = $screen ? htmlspecialchars(undoAllHTMLChars((string) $screen->getVar('filter_button_text', 'n'))) : '';
+    $addButton = '';
+    if ($canAdd) {
+        $addButtonText = trans(undoAllHTMLChars((string) $screen->getVar('add_button_text', 'n')));
+        $addButton = '<button type="button" class="fz-btn fz-btn--primary formulize-map-add" data-map-id="' . htmlspecialchars($map_id) . '">' . htmlspecialchars($addButtonText) . '</button>';
+    }
 
-    // --- 14. Render: Leaflet assets, then form wrapper around toptemplate, then map template ---
+    // --- 12. Render: Leaflet, then the form around the top template, then the map template ---
     // The form is always output (even with no filters) so that hidden map state fields
     // (lat/lng/zoom) are always available for restoring position after navigating to an entry.
-    $lat_val             = $saved_map_lat  !== null ? $saved_map_lat  : '';
-    $lng_val             = $saved_map_lng  !== null ? $saved_map_lng  : '';
-    $zoom_val            = $saved_map_zoom !== null ? $saved_map_zoom : '';
-    $js_map_id           = json_encode($map_id);
-    $js_tile_url         = json_encode($tileUrl);
-    $js_tile_attribution = json_encode($tileAttribution);
-    $js_tile_max_zoom    = intval($tileMaxZoom);
+    formulize_printLeafletAssets();
+    $lat_val  = $saved_map_lat  !== null ? $saved_map_lat  : '';
+    $lng_val  = $saved_map_lng  !== null ? $saved_map_lng  : '';
+    $zoom_val = $saved_map_zoom !== null ? $saved_map_zoom : '';
+    $form_id_attr = htmlspecialchars($form_id);
     echo <<<HTML
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" integrity="sha512-xodZBNTC5n17Xt2atTPuE1HxjVMSvLVW9ocqUKLsCC5CXdbqCmblAshOMAS6/keqq/sMZMZ19scR4PsZChSR7A==" crossorigin="">
-<script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js" integrity="sha512-XQoYMqMTK8LvdxXYG3nZ448hOEQiglfqkJs1NOQV44cWnUrBc8PkAOcXy20w0vlaXaVUearIOBhiXZ5V3ynxwA==" crossorigin=""></script>
-<form method="post" action="$current_url" class="formulize-map-filter-form">
+<form method="post" action="$current_url" class="formulize-map-filter-form" id="$form_id_attr">
 <input type="hidden" name="map_lat"  class="formulize-map-lat"  value="$lat_val">
 <input type="hidden" name="map_lng"  class="formulize-map-lng"  value="$lng_val">
 <input type="hidden" name="map_zoom" class="formulize-map-zoom" value="$zoom_val">
 <input type="hidden" name="ventry"   class="formulize-map-ventry" value="">
+<input type="hidden" name="prefill_lat" class="formulize-map-prefill-lat" value="">
+<input type="hidden" name="prefill_lng" class="formulize-map-prefill-lng" value="">
 HTML;
     formulize_screenMapTemplate($screen, 'top', array(
         'title'              => $title,
@@ -331,6 +425,8 @@ HTML;
         'filter_button_text' => $filter_button_text,
         // the screen's introductory text, from its Appearance tab, which the default top template prints
         'introductoryText'   => $screen ? $screen->introductoryText() : '',
+        // the Add button, when the screen has one and the user can add entries; empty otherwise
+        'addButton'          => $addButton,
     ));
     echo "</form>\n";
     // the Search box and the date ranges in the filters open as popovers, as they do in a list
@@ -340,72 +436,28 @@ HTML;
         'title'              => $title,
         'filters'            => $filters,
         'filter_button_text' => $filter_button_text,
+        'addButton'          => $addButton,
     ));
-    echo <<<JS
-<script>
-(function() {
-  var form = document.querySelector(".formulize-map-filter-form");
-  if (form) {
-    var selects = form.querySelectorAll("select");
-    for (var i = 0; i < selects.length; i++) {
-      selects[i].addEventListener("change", function() { form.submit(); });
-    }
-  }
-})();
-var $js_var_name = $entries_json;
-(function() {
-  var entries = $js_var_name;
-  var savedLat  = $js_saved_lat;
-  var savedLng  = $js_saved_lng;
-  var savedZoom = $js_saved_zoom;
-  window.addEventListener("formulize_pageShown", function() {
-    var map = L.map($js_map_id);
-    // Leaflet focuses the map when it is pressed on, so the arrow keys move it, and then puts back the window's
-    // scroll position - but here the page scrolls inside the theme's content area, which it does not put back.
-    // In Chrome that scroll moves the pin out from under the pointer before the button comes up, and the click
-    // that should open its popup is lost. Focusing the map first, without scrolling, leaves Leaflet nothing to do.
-    var mapContainer = map.getContainer();
-    mapContainer.addEventListener("mousedown", function() {
-      mapContainer.focus({preventScroll: true});
-    }, true);
-    L.tileLayer($js_tile_url, {
-      attribution: $js_tile_attribution,
-      maxZoom: $js_tile_max_zoom
-    }).addTo(map);
-    var bounds = L.latLngBounds();
-    for (var i = 0; i < entries.length; i++) {
-      var e = entries[i];
-      var marker = L.marker([e.lat, e.lng], {title: e.label});
-      marker.bindPopup(e.popup_html);
-      marker.addTo(map);
-      bounds.extend([e.lat, e.lng]);
-    }
-    if (savedLat !== null && savedZoom !== null) {
-      map.setView([savedLat, savedLng], savedZoom);
-    } else if (bounds.isValid()) {
-      map.fitBounds(bounds, {padding: [40, 40], maxZoom: 14});
-    } else {
-      map.setView([0, 0], 2);
-    }
-    map.on("moveend zoomend", function() {
-      var c = map.getCenter();
-      var z = map.getZoom();
-      var form = document.querySelector(".formulize-map-filter-form");
-      if (form) {
-        form.querySelector(".formulize-map-lat").value  = c.lat;
-        form.querySelector(".formulize-map-lng").value  = c.lng;
-        form.querySelector(".formulize-map-zoom").value = z;
-      }
-    });
-  });
-})();
-function formulizeMapViewEntry(entry_id) {
-  var form = document.querySelector(".formulize-map-filter-form");
-  if (form) {
-    form.querySelector(".formulize-map-ventry").value = entry_id;
-    form.submit();
-  }
-}
-</script>
-JS;
+
+    $mapConfig = array(
+        'mapId'           => $map_id,
+        'formId'          => $form_id,
+        'entries'         => array_values($map_entries),
+        'tiles'           => $tiles,
+        'saved'           => $saved_map_lat !== null ? array('lat' => $saved_map_lat, 'lng' => $saved_map_lng, 'zoom' => $saved_map_zoom) : null,
+        'fid'             => intval($fid),
+        'frid'            => intval($frid),
+        'mapScreen'       => $screen ? intval($screen->getVar('sid')) : 0,
+        'viewEntryScreen' => $viewentryscreen,
+        'addEntryScreen'  => $addentryscreen,
+        'openInDrawer'    => $openInDrawer,
+        'canAdd'          => $canAdd,
+        'text'            => formulize_scriptText('_formulize_MAP_JS_'),
+    );
+    $mapConfigJson = json_encode($mapConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+    $textScript = XOOPS_URL . formulize_textScriptPath();
+    $mapScript = XOOPS_URL . '/modules/formulize/include/js/mapscreen.js?v=' . formulize_get_file_version('/modules/formulize/include/js/mapscreen.js');
+    echo "<script src=\"$textScript\"></script>\n";
+    echo "<script src=\"$mapScript\"></script>\n";
+    echo "<script>formulizeMapScreen.init($mapConfigJson);</script>\n";
 }

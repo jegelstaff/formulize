@@ -3213,6 +3213,15 @@ Call with no arguments to get the list of topics, each with a one-line summary. 
 				'type' => 'boolean',
 				'description' => $omitted.' Whether each pin\'s popup has a link that opens the entry. Default is true. Turn it off for a map that only shows where things are.'
 			],
+			'open_entries_in' => [
+				'type' => 'string',
+				'enum' => ['drawer', 'full_screen'],
+				'description' => $omitted." Where entries open, from the link in a pin's popup and from the Add button: 'drawer' slides the form in from the side, with the map still showing beside it; 'full_screen' replaces the map with the form, and comes back to the map afterwards. New screens use 'drawer'."
+			],
+			'add_button_text' => [
+				'type' => 'string',
+				'description' => $omitted.' The text on the button that adds an entry from the map. A person clicks the button, then clicks the map where the new entry goes, and the form opens with the latitude and longitude already filled in. Set an empty string for no button. The button only appears for people with permission to add entries to the form. New screens have the button, with the text "Add to the map".'
+			],
 			'tileset' => [
 				'type' => 'string',
 				'enum' => formulizeHandler::mapScreenTilesets(),
@@ -3258,6 +3267,7 @@ Call with no arguments to get the list of topics, each with a one-line summary. 
 		}
 		$textMap = [
 			'filter_button_text' => 'filter_button_text',
+			'add_button_text' => 'add_button_text',
 			'custom_tile_url' => 'tileset_url',
 			'custom_tile_key' => 'tileset_key',
 			'custom_tile_attribution' => 'tileset_attribution'
@@ -3269,6 +3279,16 @@ Call with no arguments to get the list of topics, each with a one-line summary. 
 		}
 		if(array_key_exists('show_view_entry_link', $arguments)) {
 			$properties['show_view_entry_link'] = $arguments['show_view_entry_link'] ? 1 : 0;
+		}
+		if(array_key_exists('open_entries_in', $arguments)) {
+			$destinations = ['drawer' => 'drawer', 'full_screen' => 'screen'];
+			if(!is_string($arguments['open_entries_in']) OR !isset($destinations[$arguments['open_entries_in']])) {
+				throw new FormulizeMCPException(
+					"'".(is_scalar($arguments['open_entries_in']) ? $arguments['open_entries_in'] : gettype($arguments['open_entries_in']))."' is not a valid value for open_entries_in. Use drawer or full_screen.",
+					'invalid_data'
+				);
+			}
+			$properties['editdestination'] = $destinations[$arguments['open_entries_in']];
 		}
 		if(array_key_exists('tileset', $arguments)) {
 			if(!is_string($arguments['tileset']) OR !in_array($arguments['tileset'], formulizeHandler::mapScreenTilesets(), true)) {

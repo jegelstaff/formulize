@@ -1965,6 +1965,8 @@ That makes the template groups the right place to set and change permissions tha
 			'filter_button_text' => (string) $value('filter_button_text'),
 			'view_entry_screen' => (is_numeric($viewEntryScreen) AND intval($viewEntryScreen) > 0) ? intval($viewEntryScreen) : 'default',
 			'show_view_entry_link' => (bool) $value('show_view_entry_link'),
+			'open_entries_in' => $value('editdestination') == 'drawer' ? 'drawer' : 'full_screen',
+			'add_button_text' => (string) $value('add_button_text'),
 			'tileset' => $tileset !== '' ? $tileset : 'osm'
 		];
 		if($screen['tileset'] == 'custom') {

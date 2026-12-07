@@ -1015,3 +1015,11 @@ define("_formulize_SEARCHBOX_CLEAR", "Clear the values picked");
 define("_formulize_SEARCHBOX_ERROR", "The values could not be found. You can still search for what you typed.");
 // a value offered in a list's filters that has the same text as another, followed by the number of the entry it comes from, so they can be told apart
 define("_formulize_QSF_DUPLICATE_LABEL", "%1\$s (%2\$s)");
+
+// ---- Map screens (include/mapdisplay.php and include/js/mapscreen.js) ----
+// the link in a pin's popup that opens the entry
+define("_formulize_MAP_VIEW_ENTRY", "View Entry");
+// Every constant starting _formulize_MAP_JS_ goes to the map's script, which knows it by the rest of its name.
+// The Add button reads CANCEL while someone is choosing where the new entry goes on the map.
+define("_formulize_MAP_JS_CANCEL", "Cancel");
+define("_formulize_MAP_JS_PLACE_HINT", "Click the map where the new entry goes. Press Esc to cancel.");

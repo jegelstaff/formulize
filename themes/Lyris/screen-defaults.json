@@ -79,6 +79,8 @@
   "map": {
     "tileset": "osm",
     "show_view_entry_link": 1,
-    "filter_button_text": "_AM_MAP_FILTER_BUTTON_DEFAULT"
+    "filter_button_text": "_AM_MAP_FILTER_BUTTON_DEFAULT",
+    "editdestination": "drawer",
+    "add_button_text": "_AM_MAP_ADD_BUTTON_DEFAULT"
   }
 }
