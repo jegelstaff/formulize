@@ -2129,7 +2129,7 @@ function drawGoBackForm($go_back, $currentURL, $settings, $entry, $screen) {
 		print "<input type=hidden name=lastentry value=$entry>";
 		print "</form>";
 	} elseif($go_back['url']) {
-		print "<form name=go_parent action=\"" . $go_back['url'] . "\" method=post>"; //onsubmit=\"javascript:verifyDone();\" method=post>";
+		print "<form name=go_parent action=\"" . htmlspecialchars($go_back['url']) . "\" method=post>"; //onsubmit=\"javascript:verifyDone();\" method=post>";
 		if(is_array($settings)) { writeHiddenSettings($settings, null, array(), array(), $screen, 'forceWrite'); }
 		print "<input type=hidden name=lastentry value=$entry>";
 		print "</form>";
