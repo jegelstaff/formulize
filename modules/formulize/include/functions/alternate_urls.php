@@ -563,18 +563,90 @@ function determineDoneDestinationFromURL($screen = false) {
 }
 
 /**
+ * The page a link asked to come back to when the person is done. dd in the address names a screen, and dd_ve, when
+ * there is one, the entry to show in it: ?sid=12&ve=34&dd=56&dd_ve=78 opens entry 34 in screen 12, and goes back to
+ * entry 78 in screen 56 afterwards. Form screens go there on Save and Close, and on Close. A template screen can use
+ * it to offer a way back to the page that opened it.
+ *
+ * @return array|false The page's url, sid, entry (0 for none) and title (escaped for HTML), or false when the address
+ * names none, or names a screen that doesn't exist
+ */
+function formulize_requestedDoneDestination() {
+	if(!isset($_GET['dd']) OR !is_numeric($_GET['dd']) OR intval($_GET['dd']) <= 0) {
+		return false;
+	}
+	$sid = intval($_GET['dd']);
+	$screen_handler = xoops_getmodulehandler('screen', 'formulize');
+	if(!$screenObject = $screen_handler->get($sid)) {
+		return false;
+	}
+	$entryId = (isset($_GET['dd_ve']) AND is_numeric($_GET['dd_ve'])) ? max(0, intval($_GET['dd_ve'])) : 0;
+	return array(
+		'url' => XOOPS_URL.'/modules/formulize/index.php?sid='.$sid.($entryId ? '&ve='.$entryId : ''),
+		'sid' => $sid,
+		'entry' => $entryId,
+		'title' => $screenObject->getVar('title')
+	);
+}
+
+/**
+ * Whether a done destination that names an entry shows a different page from the one the person is leaving, so the
+ * entry should be kept: an entry of another form, another entry of this form, or this entry on another screen that
+ * isn't a list. A list given this entry would only open it again, as would this screen, or the form's own address.
+ *
+ * @param string $done_dest The address the person is meant to return to
+ * @param int $fid The form the person is leaving
+ * @param int|string $entry_id The entry the person is leaving ('new' or blank for a new entry)
+ * @param int $sid The screen the person is leaving
+ * @return bool True if the destination is another page and its entry should be kept
+ */
+function formulize_doneDestinationIsAnotherPage($done_dest, $fid, $entry_id, $sid) {
+	if(!$fid OR !preg_match('/[?&]ve=(\d+)(&|#|$)/', $done_dest, $matches)) {
+		return false;
+	}
+	$destinationEntry = intval($matches[1]);
+	$destinationFid = 0;
+	$destinationScreen = null;
+	if(preg_match('/[?&]sid=(\d+)(&|#|$)/', $done_dest, $matches)) {
+		$screen_handler = xoops_getmodulehandler('screen', 'formulize');
+		if(!$destinationScreen = $screen_handler->get(intval($matches[1]))) {
+			return false;
+		}
+		$destinationFid = intval($destinationScreen->getVar('fid'));
+	} elseif(preg_match('/[?&]fid=(\d+)(&|#|$)/', $done_dest, $matches)) {
+		$destinationFid = intval($matches[1]);
+	}
+	if(!$destinationFid) {
+		return false;
+	}
+	if($destinationFid != intval($fid) OR $destinationEntry != intval($entry_id)) {
+		return true;
+	}
+	return ($destinationScreen
+		AND intval($destinationScreen->getVar('sid')) != intval($sid)
+		AND $destinationScreen->getVar('type') != 'listOfEntries');
+}
+
+/**
  * Clean up a done destination for a screen, so it does not contain an entry reference.
  * Avoids the user ending up in a loop where the done action takes them back to the same page.
  * Works for standard and clean URLs
  *
+ * When the form, entry and screen being left are given, an entry is only taken off a destination that would show
+ * the same page again, so a done destination can return the person to another page about an entry, such as the
+ * one that opened this form. See formulize_doneDestinationIsAnotherPage().
+ *
  * @param string $done_dest The address the user is meant to return to
+ * @param int $fid Optional. The form the person is leaving
+ * @param int|string $entry_id Optional. The entry the person is leaving
+ * @param int $sid Optional. The screen the person is leaving
  * @return string The cleaned done destination with entry reference stripped
  */
-function stripEntryFromDoneDestination($done_dest) {
+function stripEntryFromDoneDestination($done_dest, $fid = 0, $entry_id = 0, $sid = 0) {
 	// strip out any ve portion of a done destination, so we don't end up forcing the user back to this entry after they're done
 	$veTarget = strstr($done_dest, '&ve=') ? '&ve=' : '?ve=';
 	if($done_dest AND $vepos = strpos($done_dest, $veTarget)) {
-			if(is_numeric(substr($done_dest, $vepos+4))) {
+			if(is_numeric(substr($done_dest, $vepos+4)) AND !formulize_doneDestinationIsAnotherPage($done_dest, $fid, $entry_id, $sid)) {
 					$done_dest = substr($done_dest, 0, $vepos);
 			}
 	}
