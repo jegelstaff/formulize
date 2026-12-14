@@ -799,5 +799,7 @@ define("_formulize_GMM_ERROR_SEARCHING", "Erreur lors de la recherche.");
 define("_formulize_GMM_PENDING_ADDITIONS", "Ajouts en attente (enregistrés avec le formulaire) :");
 define("_formulize_GMM_REGISTERED_USERS_FIXED", "Tous les comptes font toujours partie de ce groupe, donc personne ne peut y être ajouté ni en être retiré."); // remplace Retirer et Ajouter des membres pour le groupe Registered Users
 
+// the link in a map pin's popup that opens the entry
+define("_formulize_MAP_VIEW_ENTRY", "Voir l'entrée");
 
 include_once XOOPS_ROOT_PATH.'/modules/formulize/language/english/main.php';
