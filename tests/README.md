@@ -71,6 +71,13 @@ them *after* the e2e suite, when the setup specs have finished building the muse
   it) but nothing the museum system contains, and it reads and writes no data of its own - every element
   is in memory, and the only files it touches are named for a handle no real element uses.
 
+* `map_shape_normalize_test.php` - how a Map Shape element's value is stored, through
+  `formulizeMapShapeElementHandler::normalizePolygon()`, which every write of a shape goes through: a GeoJSON
+  Polygon, longitude first, rounded to seven decimal places, with the ring closed, whether it came in as GeoJSON,
+  a GeoJSON Feature, or a list of [latitude, longitude] corners, and anything that isn't a shape refused. Also
+  `polygonCorners()`, which reads a stored shape back for the map. It boots the application, to load the
+  element class, and writes nothing.
+
 * `element_handle_code_test.php` - what a rename rewrites in a piece of code, through
   `formulizeElementHandleCode`: the handle given to a parameter declared to take elements, in each shape, filter
   terms, `{handle}` tokens, the variables Formulize names after handles (moving one of the author's own out of the

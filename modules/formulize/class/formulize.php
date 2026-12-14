@@ -157,6 +157,10 @@ class formulizeHandler {
 				'singular' => 'static content element',
 				'plural' => 'static content elements'
 			),
+			'maps' => array(
+				'singular' => 'map shape element',
+				'plural' => 'map shape elements'
+			),
 
 		);
 	}
@@ -1181,6 +1185,15 @@ class formulizeHandler {
 				}
 			}
 			$properties['columns'] = $columns;
+		}
+		if(isset($properties['shape_element']) AND $properties['shape_element'] !== '') {
+			$shapeElementObject = _getElementObject($properties['shape_element']);
+			if(!elementTypeIsOrExtends($shapeElementObject, 'mapShape')) {
+				throw new Exception(sprintf(_AM_MAP_SCREEN_ERROR_NOT_SHAPE_ELEMENT, $shapeElementObject->getVar('ele_handle')));
+			}
+		}
+		if(isset($properties['plot_by']) AND !in_array($properties['plot_by'], array('points', 'shapes'), true)) {
+			throw new Exception(sprintf(_AM_MAP_SCREEN_ERROR_PLOT_BY, (is_scalar($properties['plot_by']) ? $properties['plot_by'] : gettype($properties['plot_by']))));
 		}
 		if(isset($properties['editdestination']) AND !in_array($properties['editdestination'], array('drawer', 'screen'), true)) {
 			throw new Exception(sprintf(_AM_MAP_SCREEN_ERROR_EDITDESTINATION, (is_scalar($properties['editdestination']) ? $properties['editdestination'] : gettype($properties['editdestination']))));

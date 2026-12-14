@@ -1023,3 +1023,18 @@ define("_formulize_MAP_VIEW_ENTRY", "View Entry");
 // The Add button reads CANCEL while someone is choosing where the new entry goes on the map.
 define("_formulize_MAP_JS_CANCEL", "Cancel");
 define("_formulize_MAP_JS_PLACE_HINT", "Click the map where the new entry goes. Press Esc to cancel.");
+// on a map that shows areas, while someone draws the area of a new entry
+define("_formulize_MAP_JS_DRAW_HINT", "Click the map at each corner of the new area. Click the first corner again, or press Enter, to finish. Backspace removes the last corner, and Esc cancels.");
+define("_formulize_MAP_JS_FINISH", "Finish the area");
+define("_formulize_MAP_JS_UNDO", "Remove the last corner");
+
+// ---- Map Shape elements (class/mapShapeElement.php and include/js/mapshape.js) ----
+define("_formulize_MAP_SHAPE_DRAW", "Draw the area");
+define("_formulize_MAP_SHAPE_CLEAR", "Clear");
+// read only, for an entry with no area
+define("_formulize_MAP_SHAPE_NONE", "No area drawn");
+// in a list of entries, in place of the coordinates. %s is the number of corners
+define("_formulize_MAP_SHAPE_LIST_SUMMARY", "Area with %s corners");
+// Every constant starting _formulize_MAP_SHAPE_JS_ goes to the element's script. The Draw button reads CANCEL while someone draws.
+define("_formulize_MAP_SHAPE_JS_DRAW_HINT", "Click the map at each corner of the area. Click the first corner again to finish. Press Esc to cancel. Afterwards, drag a corner to move it, drag the point between two corners to add one, or right-click a corner to remove it.");
+define("_formulize_MAP_SHAPE_JS_CANCEL", "Cancel");
