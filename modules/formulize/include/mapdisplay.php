@@ -205,7 +205,7 @@ function displayMap($frid = 0, $fid = 0, $screen = null) {
           }
         }
         if ($show_view_entry_link AND $viewentryscreen AND is_numeric($viewentryscreen) AND intval($viewentryscreen) > 0) {
-          $popup_html .= '<p><a class="formulize-map-view-entry" href="#" onclick="formulizeMapViewEntry(' . intval($entry_id) . '); return false;">View Entry</a></p>';
+          $popup_html .= '<p><a class="formulize-map-view-entry" href="#" onclick="formulizeMapViewEntry(' . intval($entry_id) . '); return false;">' . htmlspecialchars(_formulize_MAP_VIEW_ENTRY) . '</a></p>';
         }
 
         $map_entries[] = array(

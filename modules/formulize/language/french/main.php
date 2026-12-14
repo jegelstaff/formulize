@@ -805,5 +805,7 @@ define("_formulize_SHOW_PARTIAL_MATCHES", "afficher les résultats partiels");
 define("_formulize_NEW_VALUE", "Nouvelle valeur : ");
 define("_formulize_NEW_VALUE_FORM", "Nouvelle valeur : %1\$s - %2\$s"); // %1$s est ce que la personne a tapé, et %2$s est _formulize_NEW_VALUE_FORM_LINK, sous forme de lien
 define("_formulize_NEW_VALUE_FORM_LINK", "remplir les détails");
+// the link in a map pin's popup that opens the entry
+define("_formulize_MAP_VIEW_ENTRY", "Voir l'entrée");
 
 include_once XOOPS_ROOT_PATH.'/modules/formulize/language/english/main.php';
