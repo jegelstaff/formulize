@@ -1113,6 +1113,8 @@ define("_AM_MAP_SCREEN_ERROR_FILTER_ELEMENT_OTHER_FORM", "L'élément « %s », 
 define("_AM_MAP_SCREEN_ERROR_TILESET", "« %1\$s » n'est pas un jeu de tuiles valide. Utilisez l'un des suivants : %2\$s.");
 define("_AM_MAP_SCREEN_ERROR_TILE_URL", "« %s » n'est pas une adresse de tuiles utilisable par une carte. Elle doit commencer par https:// ou http://, et contenir {z}, {x} et {y} (ou {-y}) à l'endroit du niveau de zoom et de la position de la tuile, par exemple https://tiles.example.com/{z}/{x}/{y}.png");
 define("_AM_MAP_SCREEN_ERROR_EDITDESTINATION", "« %s » n'est pas un endroit valide où ouvrir les entrées. Utilisez drawer ou screen.");
+define("_AM_MAP_SCREEN_ERROR_PLOT_BY", "« %s » n'est pas une façon valide d'afficher les entrées sur une carte. Utilisez points ou shapes.");
+define("_AM_MAP_SCREEN_ERROR_NOT_SHAPE_ELEMENT", "L'élément « %s » n'est pas un élément de forme sur une carte, il ne peut donc pas contenir les zones d'une carte. Utilisez un élément de forme sur une carte du formulaire de cet écran.");
 define("_AM_MAP_TILESET_CUSTOM", "Personnalisé...");
 define("_AM_MAP_TILESET_URL_LABEL", "Modèle d'adresse des tuiles");
 define("_AM_MAP_TILESET_URL_DESC", "Modèle d'adresse Leaflet, par exemple https://tiles.example.com/{z}/{x}/{y}.png?key={key}. Mettez {key} là où votre clé d'API doit apparaître.");
@@ -1145,5 +1147,6 @@ define("_AM_ELE_MAPSHAPE_START_DESC", "La latitude et la longitude du centre de 
 define("_AM_ELE_MAPSHAPE_LAT", "Latitude");
 define("_AM_ELE_MAPSHAPE_LNG", "Longitude");
 define("_AM_ELE_MAPSHAPE_ZOOM", "Zoom");
+define("_AM_ELE_MAPSHAPE_ERROR_NO_TILE_URL", "Un jeu de tuiles « custom » a besoin de customTileUrl, l'adresse du service de tuiles.");
 
 include_once XOOPS_ROOT_PATH.'/modules/formulize/language/english/admin.php'; // just to catch whatever constants might be missing
