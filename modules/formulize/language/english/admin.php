@@ -218,6 +218,8 @@ define("_AM_MAP_SCREEN_ERROR_FILTER_ELEMENT_OTHER_FORM","Element '%s', given for
 define("_AM_MAP_SCREEN_ERROR_TILESET","'%1\$s' is not a valid tile set. Use one of: %2\$s.");
 define("_AM_MAP_SCREEN_ERROR_TILE_URL","'%s' is not a tile address a map can use. It must start with https:// or http://, and contain {z}, {x} and {y} (or {-y}) where the zoom level and tile position go, for example https://tiles.example.com/{z}/{x}/{y}.png"); // keep {z}, {x}, {y} and {-y} as they are
 define("_AM_MAP_SCREEN_ERROR_EDITDESTINATION","'%s' is not a valid place for entries to open. Use drawer or screen."); // keep drawer and screen as they are
+define("_AM_MAP_SCREEN_ERROR_PLOT_BY","'%s' is not a valid way to show entries on a map. Use points or shapes."); // keep points and shapes as they are
+define("_AM_MAP_SCREEN_ERROR_NOT_SHAPE_ELEMENT","Element '%s' is not a Map Shape element, so it cannot hold the areas on a map. Use a Map Shape element of this screen's form.");
 define("_AM_MAP_OPTIONS_TAB","Map Options");
 define("_AM_MAP_EDITDESTINATION_LABEL","Where should entries open?");
 define("_AM_MAP_EDITDESTINATION_DESC","This is where the View Entry link in each popup opens the entry, and where the Add button opens a new one.");
@@ -239,6 +241,7 @@ define("_AM_ELE_MAPSHAPE_START_DESC","The latitude and longitude of the middle o
 define("_AM_ELE_MAPSHAPE_LAT","Latitude");
 define("_AM_ELE_MAPSHAPE_LNG","Longitude");
 define("_AM_ELE_MAPSHAPE_ZOOM","Zoom");
+define("_AM_ELE_MAPSHAPE_ERROR_NO_TILE_URL","A 'custom' tileset needs customTileUrl, the address of the tile service."); // keep custom and customTileUrl as they are
 define("_AM_SETTINGS_FORM_TITLE_QUESTION","What is the name of the form?");
 define("_AM_SETTINGS_FORM_TITLE","Form title: ");
 define("_AM_SETTINGS_FORM_SINGULAR","Singular: ");

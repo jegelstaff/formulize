@@ -104,7 +104,7 @@ class formulizeMapShapeElement extends formulizeElement {
 			'properties' => array(
 				'tileset' => array(
 					'type' => 'string',
-					'enum' => formulizeHandler::mapScreenTilesets(),
+					'enum' => formulize_mapTilesets(),
 					'description' => "The map imagery: 'osm' = OpenStreetMap street map, the default; 'topo' = OpenTopoMap, with terrain; 'esri' = Esri satellite imagery; 'custom' = another tile service, which needs customTileUrl.",
 				),
 				'customTileUrl' => array(
@@ -259,7 +259,14 @@ class formulizeMapShapeElementHandler extends formulizeElementsHandler {
 	}
 
 	function adminSave($element, $ele_value = array(), $advancedTab = false) {
-		$element->setVar('ele_value', self::cleanSettings($ele_value));
+		$ele_value = self::cleanSettings($ele_value);
+		// a custom tile address that Leaflet cannot fill in draws a blank map with no error, so the settings are not
+		// saved, and what is printed is shown to the person saving
+		if ($ele_value['tileset'] == 'custom' AND $ele_value['tileset_url'] !== '' AND !formulize_isUsableTileUrl($ele_value['tileset_url'])) {
+			print sprintf(_AM_MAP_SCREEN_ERROR_TILE_URL, $ele_value['tileset_url']);
+			return false;
+		}
+		$element->setVar('ele_value', $ele_value);
 		return false;
 	}
 
@@ -273,7 +280,7 @@ class formulizeMapShapeElementHandler extends formulizeElementsHandler {
 		$handler = new formulizeMapShapeElementHandler($GLOBALS['xoopsDB']);
 		$clean = $handler->getDefaultEleValue();
 		$settings = is_array($settings) ? $settings : array();
-		if (isset($settings['tileset']) AND in_array($settings['tileset'], formulizeHandler::mapScreenTilesets(), true)) {
+		if (isset($settings['tileset']) AND in_array($settings['tileset'], formulize_mapTilesets(), true)) {
 			$clean['tileset'] = $settings['tileset'];
 		}
 		foreach (array('tileset_url', 'tileset_key', 'tileset_attribution') as $key) {
@@ -314,12 +321,18 @@ class formulizeMapShapeElementHandler extends formulizeElementsHandler {
 				$ele_value[$key] = $properties[$property];
 			}
 		}
-		if (isset($properties['tileset']) AND !in_array($properties['tileset'], formulizeHandler::mapScreenTilesets(), true)) {
-			throw new Exception("'".$properties['tileset']."' is not a valid tileset. Use one of: ".implode(', ', formulizeHandler::mapScreenTilesets()).".");
+		if (isset($properties['tileset']) AND !in_array($properties['tileset'], formulize_mapTilesets(), true)) {
+			throw new Exception(sprintf(_AM_MAP_SCREEN_ERROR_TILESET, (is_scalar($properties['tileset']) ? $properties['tileset'] : gettype($properties['tileset'])), implode(', ', formulize_mapTilesets())));
 		}
 		$ele_value = self::cleanSettings($ele_value);
 		if ($ele_value['tileset'] == 'custom' AND $ele_value['tileset_url'] === '') {
-			throw new Exception("A 'custom' tileset needs customTileUrl, the address of the tile service.");
+			throw new Exception(_AM_ELE_MAPSHAPE_ERROR_NO_TILE_URL);
+		}
+		// a custom tile address that Leaflet cannot fill in draws a blank map with no error, so it is refused when it
+		// is being set or switched to, the same as on a map screen
+		if ((array_key_exists('tileset', $properties) OR array_key_exists('customTileUrl', $properties))
+			AND $ele_value['tileset'] == 'custom' AND !formulize_isUsableTileUrl($ele_value['tileset_url'])) {
+			throw new Exception(sprintf(_AM_MAP_SCREEN_ERROR_TILE_URL, $ele_value['tileset_url']));
 		}
 		return array('ele_value' => $ele_value);
 	}
