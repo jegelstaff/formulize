@@ -959,6 +959,11 @@ class formulizeElementsHandler {
 	 */
 	function get($idOrHandle, $bypassCache = false){
 		global $formulizeCachedElementObjects, $formulizeCachedElementIdsByHandle;
+		// an array or object can name no element, and would throw a TypeError as a cache key below, which the
+		// callers that report a missing element as an Exception would not catch
+		if(is_array($idOrHandle) OR is_object($idOrHandle)) {
+			return false;
+		}
 		// resolve whatever was passed to the id the cache is keyed by. A handle can only be
 		// resolved once it has been seen; before that there is nothing to check and we query.
 		$isId = (is_numeric($idOrHandle) AND $idOrHandle > 0);

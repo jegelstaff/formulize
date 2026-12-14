@@ -1049,5 +1049,76 @@ define("_AM_FORMULIZE_JS_LYRIS_SUMMARY_TEMPLATES_NONE", "Aucun écran ne reçoit
 define("_AM_FORMULIZE_JS_LYRIS_SUMMARY_TEMPLATE_SCREENS", "%s écrans de type template reçoivent une copie de leur code et de leur template pour Lyris, car ils n'ont rien d'autre à utiliser dans ce thème.");
 define("_AM_FORMULIZE_JS_LYRIS_SUMMARY_TEMPLATE_SCREENS_ONE", "1 écran de type template reçoit une copie de son code et de son template pour Lyris, car il n'a rien d'autre à utiliser dans ce thème.");
 define("_AM_MAP_FILTER_BUTTON_DEFAULT", "Filtrer");
+// Map Options, on a map screen's admin page
+define("_AM_MAP_ELEMENTS_LEGEND", "Éléments de la carte");
+define("_AM_MAP_LAT_ELEMENT_LABEL", "Élément de latitude");
+define("_AM_MAP_LAT_ELEMENT_DESC", "L'élément du formulaire dont la valeur contient la latitude de chaque entrée.");
+define("_AM_MAP_LNG_ELEMENT_LABEL", "Élément de longitude");
+define("_AM_MAP_LNG_ELEMENT_DESC", "L'élément du formulaire dont la valeur contient la longitude de chaque entrée.");
+define("_AM_MAP_LABEL_ELEMENT_LABEL", "Élément de libellé");
+define("_AM_MAP_LABEL_ELEMENT_DESC", "L'élément du formulaire dont la valeur sert de titre dans la fenêtre contextuelle de chaque entrée sur la carte.");
+define("_AM_MAP_DESC_ELEMENT_LABEL", "Élément de description (facultatif)");
+define("_AM_MAP_DESC_ELEMENT_DESC", "Un élément facultatif dont la valeur s'affiche en paragraphe sous le libellé, dans la fenêtre contextuelle.");
+define("_AM_MAP_SELECT_DEFAULT", "-- choisir --");
+define("_AM_MAP_NONE_DEFAULT", "-- aucun --");
+define("_AM_MAP_FILTERS_LEGEND", "Filtres");
+define("_AM_MAP_FILTERS_INTRO", "Indiquez les éléments selon lesquels les utilisateurs peuvent filtrer, au-dessus de la carte. La colonne du terme de recherche remplit d'avance le filtre avec une valeur par défaut.");
+define("_AM_MAP_ADD_FILTER_COLUMN", "Ajouter une colonne de filtre");
+define("_AM_MAP_COLUMN_HEADING", "Colonne");
+define("_AM_MAP_DEFAULT_SEARCH_TERM_HEADING", "Terme de recherche par défaut");
+define("_AM_MAP_FILTER_TYPE_HEADING", "Type de filtre");
+define("_AM_MAP_FUNDAMENTAL_FILTERS_HEADING", "Filtres fondamentaux");
+define("_AM_MAP_FUNDAMENTAL_FILTERS_DESC", "Ces filtres s'appliquent toujours et ne sont jamais montrés aux utilisateurs. Les nouvelles entrées créées par cet écran reçoivent les valeurs des filtres de « Rencontre toutes ces conditions » qui utilisent l'opérateur égal.");
+define("_AM_MAP_ENTRY_SCREEN_LEGEND", "Écran des entrées");
+define("_AM_MAP_VIEW_ENTRY_SCREEN_LABEL", "Écran pour voir l'entrée");
+define("_AM_MAP_VIEW_ENTRY_SCREEN_DESC", "Quand un utilisateur clique sur « Voir l'entrée » dans une fenêtre contextuelle, cet écran sert à afficher l'entrée. Laissez vide pour masquer le lien « Voir l'entrée ».");
+define("_AM_MAP_SHOW_VIEW_ENTRY_LINK_LABEL", "Afficher le lien « Voir l'entrée » dans les fenêtres contextuelles");
+define("_AM_MAP_SHOW_VIEW_ENTRY_LINK_DESC", "Si la case est cochée, un lien « Voir l'entrée » s'affiche dans la fenêtre contextuelle de chaque entrée sur la carte. Il faut avoir choisi un écran pour voir l'entrée, ci-dessus.");
+define("_AM_MAP_FILTER_BUTTON_LEGEND", "Bouton de filtre");
+define("_AM_MAP_FILTER_BUTTON_TEXT", "Texte du bouton de filtre");
+define("_AM_MAP_FILTER_BUTTON_TEXT_DESC", "Le libellé du bouton qui applique les filtres. Laissez vide pour masquer le bouton.");
+define("_AM_MAP_TILES_LEGEND", "Tuiles de la carte");
+define("_AM_MAP_TILESET_LABEL", "Couche de tuiles");
+define("_AM_MAP_TILESET_OSM", "OpenStreetMap (routes)");
+define("_AM_MAP_TILESET_TOPO", "OpenTopoMap (relief)");
+define("_AM_MAP_TILESET_ESRI", "Esri World Imagery (satellite)");
+define("_AM_MAP_TILESET_CUSTOM", "Personnalisée...");
+define("_AM_MAP_TILESET_URL_LABEL", "Modèle d'adresse des tuiles");
+define("_AM_MAP_TILESET_URL_DESC", "Modèle d'adresse Leaflet, par exemple https://tiles.example.com/{z}/{x}/{y}.png?key={key}. Mettez {key} là où votre clé d'API doit apparaître.");
+define("_AM_MAP_TILESET_KEY_LABEL", "Clé d'API / jeton d'accès");
+define("_AM_MAP_TILESET_KEY_DESC", "Laissez vide si aucune clé n'est nécessaire. Elle remplace {key} dans l'adresse ci-dessus.");
+define("_AM_MAP_TILESET_ATTRIBUTION_LABEL", "Attribution");
+define("_AM_MAP_TILESET_ATTRIBUTION_DESC", "Le HTML d'attribution affiché sur la carte (exigé par la plupart des fournisseurs).");
+define("_AM_MAP_TEMPLATES_THEME_LABEL", "Gabarits affichés pour ce thème :");
+define("_AM_MAP_TEMPLATES_TOP_LEGEND", "Gabarit du haut");
+define("_AM_MAP_TEMPLATES_MAP_LEGEND", "Gabarit de la carte");
+define("_AM_MAP_TEMPLATES_BOTTOM_LEGEND", "Gabarit du bas");
+define("_AM_ELE_USAGE_SECTION_MAP_SCREENS", "Sur ces écrans de carte");
+// Why a screen could not be saved, for any kind of screen. Returned by the MCP tools, and shown in the admin
+define("_AM_SCREEN_ERROR_FORM_NOT_LOADED", "Impossible de charger le formulaire %s, auquel appartient cet écran.");
+define("_AM_SCREEN_ERROR_FORM_LOCKED", "Le formulaire est verrouillé, ses écrans ne peuvent donc pas être modifiés.");
+define("_AM_SCREEN_ERROR_PERMISSION", "Accès refusé : vous n'avez pas la permission de modifier les écrans de ce formulaire.");
+define("_AM_SCREEN_ERROR_DATABASE", "La base de données a refusé la modification : %s");
+define("_AM_SCREEN_ERROR_COLUMN_NO_ELEMENT", "Chaque colonne doit indiquer un élément.");
+define("_AM_SCREEN_ERROR_SEARCH_TYPE", "« %1\$s » n'est pas un search_type valide. Utilisez l'un des suivants : %2\$s.");
+define("_AM_SCREEN_ERROR_SEARCH_VALUE", "La valeur default_search_value d'une colonne doit être du texte, mais %s a été fourni.");
+define("_AM_SCREEN_ERROR_NOT_SAVED", "L'écran n'a pas pu être enregistré : %s");
+// Why a form screen could not be saved. Returned by the MCP tools, and shown in the admin
+define("_AM_FORM_SCREEN_ERROR_NOT_FORM", "L'écran %s n'est pas un écran de formulaire, il ne peut donc pas être enregistré comme tel.");
+define("_AM_FORM_SCREEN_ERROR_NO_FORM", "Un écran de formulaire ne peut être créé que pour un formulaire qui existe.");
+// Why a list screen could not be saved. Returned by the MCP tools
+define("_AM_LIST_SCREEN_ERROR_NOT_LIST", "L'écran %s n'est pas un écran de liste, il ne peut donc pas être enregistré comme tel.");
+define("_AM_LIST_SCREEN_ERROR_SORT", "« %s » n'est pas un sort_direction valide. Utilisez ASC, DESC ou off.");
+define("_AM_LIST_SCREEN_ERROR_NO_FORM", "Un écran de liste ne peut être créé que pour un formulaire qui existe.");
+// Why a map screen could not be saved. Shown in the admin when Map Options are saved, and returned by the MCP tools
+define("_AM_MAP_SCREEN_ERROR_NOT_MAP", "L'écran %s n'est pas un écran de carte, il ne peut donc pas être enregistré comme tel.");
+define("_AM_MAP_SCREEN_ERROR_NO_FORM", "Un écran de carte ne peut être créé que pour un formulaire qui existe.");
+define("_AM_MAP_SCREEN_ERROR_FILTER_NO_ELEMENT", "Chaque filtre de recherche doit indiquer un élément.");
+define("_AM_MAP_SCREEN_ERROR_ELEMENT_NOT_FOUND", "L'élément « %1\$s », indiqué pour « %2\$s », est introuvable.");
+define("_AM_MAP_SCREEN_ERROR_ELEMENT_OTHER_FORM", "L'élément « %1\$s », indiqué pour « %2\$s », n'est pas dans le formulaire de cet écran. Un écran de carte ne peut utiliser que les éléments de son propre formulaire.");
+define("_AM_MAP_SCREEN_ERROR_FILTER_ELEMENT_NOT_FOUND", "L'élément « %s », indiqué pour un filtre de recherche, est introuvable.");
+define("_AM_MAP_SCREEN_ERROR_FILTER_ELEMENT_OTHER_FORM", "L'élément « %s », indiqué pour un filtre de recherche, n'est pas dans le formulaire de cet écran. Un écran de carte ne peut utiliser que les éléments de son propre formulaire.");
+define("_AM_MAP_SCREEN_ERROR_TILESET", "« %1\$s » n'est pas un jeu de tuiles valide. Utilisez l'un des suivants : %2\$s.");
+define("_AM_MAP_SCREEN_ERROR_TILE_URL", "« %s » n'est pas une adresse de tuiles utilisable par une carte. Elle doit commencer par https:// ou http://, et contenir {z}, {x} et {y} (ou {-y}) à l'endroit du niveau de zoom et de la position de la tuile, par exemple https://tiles.example.com/{z}/{x}/{y}.png");
 
 include_once XOOPS_ROOT_PATH.'/modules/formulize/language/english/admin.php'; // just to catch whatever constants might be missing

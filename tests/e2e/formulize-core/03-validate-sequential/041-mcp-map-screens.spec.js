@@ -240,4 +240,48 @@ test.describe('MCP map screen tools', () => {
 		expect(message).toContain('longitude_element');
 		expect((await screenDetails(request)).label_element).toBe('artifacts_short_name');
 	});
+
+	test('values of the wrong kind, and tile addresses a map cannot use, are refused with a reason', async ({ request }) => {
+		let message = await callToolRefused(request, 'update_map_screen', { screen_id: sid, label_element: ['artifacts_short_name'] });
+		expect(message).toContain('could not be found');
+		message = await callToolRefused(request, 'update_map_screen', { screen_id: sid, search_filters: [{ element: ['artifacts_short_name'] }] });
+		expect(message).toContain('could not be found');
+		message = await callToolRefused(request, 'update_map_screen', { screen_id: sid, search_filters: [{ element: 'artifacts_short_name', search_type: ['dropdown'] }] });
+		expect(message).toContain('not a valid search_type');
+		message = await callToolRefused(request, 'update_map_screen', { screen_id: sid, search_filters: [{ element: 'artifacts_short_name', default_search_value: ['Vase'] }] });
+		expect(message).toContain('must be text');
+		message = await callToolRefused(request, 'update_map_screen', { screen_id: sid, filter_button_text: ['Search'] });
+		expect(message).toContain('must be text');
+		for (const address of ['tiles.example.com/{z}/{x}/{y}.png', 'https://tiles.example.com/tile.png']) {
+			message = await callToolRefused(request, 'update_map_screen', { screen_id: sid, tileset: 'custom', custom_tile_url: address });
+			expect(message).toContain('not a tile address a map can use');
+		}
+		const screen = await callToolOk(request, 'update_map_screen', {
+			screen_id: sid,
+			tileset: 'custom',
+			custom_tile_url: 'https://tiles.example.com/{z}/{x}/{-y}.png'
+		});
+		expect(screen.custom_tile_url).toBe('https://tiles.example.com/{z}/{x}/{-y}.png');
+		await callToolOk(request, 'update_map_screen', { screen_id: sid, tileset: 'osm' });
+		const after = await screenDetails(request);
+		expect(after.label_element).toBe('artifacts_short_name');
+		expect(after.tileset).toBe('osm');
+	});
+
+	test('a list screen\'s columns are checked the same way as a map\'s search filters', async ({ request }) => {
+		// a refused update saves nothing, so the Catalogue from the setup tests is left as it was
+		const catalogue = dbQuery(`SELECT sid FROM ${dbPrefix()}_formulize_screen WHERE screen_handle = 'artifact_catalogue'`);
+		expect(catalogue.length, 'the Catalogue list from the setup tests should exist').toBe(1);
+		const catalogueSid = parseInt(catalogue[0][0], 10);
+		const before = await callToolOk(request, 'get_screen_details', { screen_id: catalogueSid });
+		let message = await callToolRefused(request, 'update_list_screen', { screen_id: catalogueSid, columns: [{ element: ['artifacts_short_name'] }] });
+		expect(message).toContain('could not be found');
+		message = await callToolRefused(request, 'update_list_screen', { screen_id: catalogueSid, columns: [{ element: 'artifacts_short_name', search_type: ['dropdown'] }] });
+		expect(message).toContain('not a valid search_type');
+		message = await callToolRefused(request, 'update_list_screen', { screen_id: catalogueSid, columns: [{ element: 'artifacts_short_name', default_search_value: ['Vase'] }] });
+		expect(message).toContain('must be text');
+		message = await callToolRefused(request, 'update_list_screen', { screen_id: catalogueSid, columns: [{ element: 'artifacts_short_name', sort_direction: ['ASC'] }] });
+		expect(message).toContain('not a valid sort_direction');
+		expect(await callToolOk(request, 'get_screen_details', { screen_id: catalogueSid })).toEqual(before);
+	});
 });

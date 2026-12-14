@@ -121,6 +121,6 @@ if(is_array($formorder)) {
 try {
   formulizeHandler::upsertMultiPageScreen($properties, $sid);
 } catch (Exception $e) {
-  print "Error: could not save the screen properly: ".$e->getMessage();
+  print sprintf(_AM_SCREEN_ERROR_NOT_SAVED, $e->getMessage());
 }
 

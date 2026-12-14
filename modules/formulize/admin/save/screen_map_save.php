@@ -79,7 +79,7 @@ try {
         'fundamental_filters' => $parsedFundamentalFilters,
     ), $sid);
 } catch (Exception $e) {
-    print "Error: could not save the map screen properly: " . $e->getMessage();
+    print sprintf(_AM_SCREEN_ERROR_NOT_SAVED, $e->getMessage());
 }
 
 if (isset($_POST['reload_map_screen_page']) AND $_POST['reload_map_screen_page']) {

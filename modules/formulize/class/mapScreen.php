@@ -62,13 +62,37 @@ class formulizeMapScreen extends formulizeScreen {
     }
 
     /**
+     * The settings that name a single element: the ones the pins are placed and labelled by. They must be
+     * elements of the screen's own form, because the map gathers its entries from that form alone (displayMap()
+     * uses no relationship).
+     * @return array The setting names.
+     */
+    public static function singleElementSettings() {
+        return array('lat_element', 'lng_element', 'label_element', 'description_element');
+    }
+
+    /**
+     * What Map Options calls each setting that names a single element, for messages about them.
+     * @param string $setting One of singleElementSettings().
+     * @return string The setting's label.
+     */
+    public static function singleElementSettingLabel($setting) {
+        $labels = array(
+            'lat_element' => _AM_MAP_LAT_ELEMENT_LABEL,
+            'lng_element' => _AM_MAP_LNG_ELEMENT_LABEL,
+            'label_element' => _AM_MAP_LABEL_ELEMENT_LABEL,
+            'description_element' => _AM_MAP_DESC_ELEMENT_LABEL
+        );
+        return $labels[$setting];
+    }
+
+    /**
      * The elements the pins are placed and labelled by, and the columns people can search the map by - see
      * formulizeScreen::elementColumnSettings(). The columns are rows like a list screen's advanceview, with
      * the element in position 0.
      */
     protected function elementColumnSettings() {
-        return array('lat_element' => 'value', 'lng_element' => 'value', 'label_element' => 'value',
-            'description_element' => 'value', 'columns' => 'rows');
+        return array_fill_keys(self::singleElementSettings(), 'value') + array('columns' => 'rows');
     }
 }
 

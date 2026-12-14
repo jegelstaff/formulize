@@ -191,6 +191,32 @@ define("_AM_MAP_TEMPLATES_THEME_LABEL","Showing templates for use with this them
 define("_AM_MAP_TEMPLATES_TOP_LEGEND","Top Template");
 define("_AM_MAP_TEMPLATES_MAP_LEGEND","Map Template");
 define("_AM_MAP_TEMPLATES_BOTTOM_LEGEND","Bottom Template");
+// Why a screen could not be saved, for any kind of screen. Returned by the MCP tools, and shown in the admin
+define("_AM_SCREEN_ERROR_FORM_NOT_LOADED","Could not load form %s, which this screen belongs to.");
+define("_AM_SCREEN_ERROR_FORM_LOCKED","The form is locked, so its screens cannot be changed.");
+define("_AM_SCREEN_ERROR_PERMISSION","Permission denied: you don't have permission to change this form's screens.");
+define("_AM_SCREEN_ERROR_DATABASE","The database refused the change: %s"); // %s is the database's own message
+define("_AM_SCREEN_ERROR_COLUMN_NO_ELEMENT","Every column must name an element."); // a list screen's column, or a map screen's search filter
+define("_AM_SCREEN_ERROR_SEARCH_TYPE","'%1\$s' is not a valid search_type. Use one of: %2\$s."); // keep search_type as it is, it is the setting's name in the MCP tools
+define("_AM_SCREEN_ERROR_SEARCH_VALUE","A column's default_search_value must be text, but %s was given."); // keep default_search_value as it is. %s is a kind of value, such as array
+define("_AM_SCREEN_ERROR_NOT_SAVED","The screen could not be saved: %s"); // %s is one of these messages, in the admin's alert
+// Why a form screen could not be saved. Returned by the MCP tools, and shown in the admin
+define("_AM_FORM_SCREEN_ERROR_NOT_FORM","Screen %s is not a form screen, so it cannot be saved as one.");
+define("_AM_FORM_SCREEN_ERROR_NO_FORM","A form screen can only be made for a form that exists.");
+// Why a list screen could not be saved. Returned by the MCP tools
+define("_AM_LIST_SCREEN_ERROR_NOT_LIST","Screen %s is not a list screen, so it cannot be saved as one.");
+define("_AM_LIST_SCREEN_ERROR_SORT","'%s' is not a valid sort_direction. Use ASC, DESC or off."); // keep sort_direction, ASC, DESC and off as they are
+define("_AM_LIST_SCREEN_ERROR_NO_FORM","A list screen can only be made for a form that exists.");
+// Why a map screen could not be saved. Shown in the admin when Map Options are saved, and returned by the MCP tools
+define("_AM_MAP_SCREEN_ERROR_NOT_MAP","Screen %s is not a map screen, so it cannot be saved as one.");
+define("_AM_MAP_SCREEN_ERROR_NO_FORM","A map screen can only be made for a form that exists.");
+define("_AM_MAP_SCREEN_ERROR_FILTER_NO_ELEMENT","Every search filter must name an element.");
+define("_AM_MAP_SCREEN_ERROR_ELEMENT_NOT_FOUND","Element '%1\$s', given for '%2\$s', could not be found."); // %2$s is the setting, such as Latitude Element
+define("_AM_MAP_SCREEN_ERROR_ELEMENT_OTHER_FORM","Element '%1\$s', given for '%2\$s', is not in this screen's form. A map screen can only use the elements of its own form.");
+define("_AM_MAP_SCREEN_ERROR_FILTER_ELEMENT_NOT_FOUND","Element '%s', given for a search filter, could not be found.");
+define("_AM_MAP_SCREEN_ERROR_FILTER_ELEMENT_OTHER_FORM","Element '%s', given for a search filter, is not in this screen's form. A map screen can only use the elements of its own form.");
+define("_AM_MAP_SCREEN_ERROR_TILESET","'%1\$s' is not a valid tile set. Use one of: %2\$s.");
+define("_AM_MAP_SCREEN_ERROR_TILE_URL","'%s' is not a tile address a map can use. It must start with https:// or http://, and contain {z}, {x} and {y} (or {-y}) where the zoom level and tile position go, for example https://tiles.example.com/{z}/{x}/{y}.png"); // keep {z}, {x}, {y} and {-y} as they are
 define("_AM_SETTINGS_FORM_TITLE_QUESTION","What is the name of the form?");
 define("_AM_SETTINGS_FORM_TITLE","Form title: ");
 define("_AM_SETTINGS_FORM_SINGULAR","Singular: ");

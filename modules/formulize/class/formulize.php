@@ -460,7 +460,7 @@ class formulizeHandler {
 		$screen = false;
 		if($sid AND $screen = $screen_handler->get($sid)) {
 			if($screen->getVar('type') != 'multiPage') {
-				throw new Exception("Screen $sid is not a form (multi-page) screen and cannot be updated by this method.");
+				throw new Exception(sprintf(_AM_FORM_SCREEN_ERROR_NOT_FORM, $sid));
 			}
 			$screenIsNew = false;
 			$fid = intval($screen->getVar('fid'));
@@ -468,7 +468,7 @@ class formulizeHandler {
 			$sid = 0;
 			$fid = isset($properties['fid']) ? intval($properties['fid']) : 0;
 			if(!$fid OR !$newFormObject = $form_handler->get($fid)) {
-				throw new Exception("A valid form_id is required to create a new form screen.");
+				throw new Exception(_AM_FORM_SCREEN_ERROR_NO_FORM);
 			}
 			$screen = $screen_handler->create();
 			$screen_handler->setDefaultFormScreenVars($screen, $newFormObject);
@@ -477,13 +477,13 @@ class formulizeHandler {
 
 		// permission and lock checks against the form the screen belongs to
 		if(!$formObject = $form_handler->get($fid)) {
-			throw new Exception("Could not load the form ($fid) for this screen.");
+			throw new Exception(sprintf(_AM_SCREEN_ERROR_FORM_NOT_LOADED, $fid));
 		}
 		if($formObject->getVar('lockedform')) {
-			throw new Exception("The form is locked and its screens cannot be modified.");
+			throw new Exception(_AM_SCREEN_ERROR_FORM_LOCKED);
 		}
 		if(!$xoopsUser OR $gperm_handler->checkRight("edit_form", $fid, $xoopsUser->getGroups(), $mid) == false) {
-			throw new Exception("Permission denied: You don't have permission to edit this form's screens.");
+			throw new Exception(_AM_SCREEN_ERROR_PERMISSION);
 		}
 
 		// keys that this method sets explicitly below, so they are skipped by the generic scalar loop
@@ -551,7 +551,7 @@ class formulizeHandler {
 		$screen_handler->settleHandle($screen, array_key_exists('screen_handle', $properties) ? $properties['screen_handle'] : '');
 
 		if(!$newSid = $screen_handler->insert($screen)) {
-			throw new Exception("Could not save the form screen properly: ".$xoopsDB->error());
+			throw new Exception(sprintf(_AM_SCREEN_ERROR_DATABASE, $xoopsDB->error()));
 		}
 		$screen->assignVar('sid', $newSid);
 
@@ -1027,7 +1027,7 @@ class formulizeHandler {
 		$screen = false;
 		if($sid AND $screen = $screen_handler->get($sid)) {
 			if($screen->getVar('type') != 'listOfEntries') {
-				throw new Exception("Screen $sid is not a list screen and cannot be updated by this method.");
+				throw new Exception(sprintf(_AM_LIST_SCREEN_ERROR_NOT_LIST, $sid));
 			}
 			$screenIsNew = false;
 			$fid = intval($screen->getVar('fid'));
@@ -1035,7 +1035,7 @@ class formulizeHandler {
 			$sid = 0;
 			$fid = isset($properties['fid']) ? intval($properties['fid']) : 0;
 			if(!$fid OR !$newFormObject = $form_handler->get($fid)) {
-				throw new Exception("A valid form_id is required to create a new list screen.");
+				throw new Exception(_AM_LIST_SCREEN_ERROR_NO_FORM);
 			}
 			$screen = $screen_handler->create();
 			// 'none' means no specific screen is used to display an individual entry, which is the right
@@ -1048,13 +1048,13 @@ class formulizeHandler {
 
 		// permission and lock checks against the form the screen belongs to
 		if(!$formObject = $form_handler->get($fid)) {
-			throw new Exception("Could not load the form ($fid) for this screen.");
+			throw new Exception(sprintf(_AM_SCREEN_ERROR_FORM_NOT_LOADED, $fid));
 		}
 		if($formObject->getVar('lockedform')) {
-			throw new Exception("The form is locked and its screens cannot be modified.");
+			throw new Exception(_AM_SCREEN_ERROR_FORM_LOCKED);
 		}
 		if(!$xoopsUser OR $gperm_handler->checkRight("edit_form", $fid, $xoopsUser->getGroups(), $mid) == false) {
-			throw new Exception("Permission denied: You don't have permission to edit this form's screens.");
+			throw new Exception(_AM_SCREEN_ERROR_PERMISSION);
 		}
 
 		// keys that this method sets explicitly below, so they are skipped by the generic scalar loop
@@ -1097,20 +1097,11 @@ class formulizeHandler {
 		$screen_handler->settleHandle($screen, array_key_exists('screen_handle', $properties) ? $properties['screen_handle'] : '');
 
 		if(!$newSid = $screen_handler->insert($screen)) {
-			throw new Exception("Could not save the list screen properly: ".$xoopsDB->error());
+			throw new Exception(sprintf(_AM_SCREEN_ERROR_DATABASE, $xoopsDB->error()));
 		}
 		$screen->assignVar('sid', $newSid);
 
 		return $screen;
-	}
-
-	/**
-	 * The map screen settings that name a single element, which must be elements of the screen's own form,
-	 * because the map gathers its entries from that form alone (displayMap() uses no relationship).
-	 * @return array The property names.
-	 */
-	public static function mapScreenSingleElementProperties() {
-		return array('lat_element', 'lng_element', 'label_element', 'description_element');
 	}
 
 	/**
@@ -1149,7 +1140,7 @@ class formulizeHandler {
 		$screen = false;
 		if($sid AND $screen = $screen_handler->get($sid)) {
 			if($screen->getVar('type') != 'map') {
-				throw new Exception("Screen $sid is not a map screen and cannot be updated by this method.");
+				throw new Exception(sprintf(_AM_MAP_SCREEN_ERROR_NOT_MAP, $sid));
 			}
 			$screenIsNew = false;
 			$fid = intval($screen->getVar('fid'));
@@ -1157,7 +1148,7 @@ class formulizeHandler {
 			$sid = 0;
 			$fid = isset($properties['fid']) ? intval($properties['fid']) : 0;
 			if(!$fid OR !$newFormObject = $form_handler->get($fid)) {
-				throw new Exception("A valid form_id is required to create a new map screen.");
+				throw new Exception(_AM_MAP_SCREEN_ERROR_NO_FORM);
 			}
 			$screen = $screen_handler->create();
 			$screen_handler->setDefaultScreenVars($screen, $newFormObject);
@@ -1166,25 +1157,25 @@ class formulizeHandler {
 
 		// permission and lock checks against the form the screen belongs to
 		if(!$formObject = $form_handler->get($fid)) {
-			throw new Exception("Could not load the form ($fid) for this screen.");
+			throw new Exception(sprintf(_AM_SCREEN_ERROR_FORM_NOT_LOADED, $fid));
 		}
 		if($formObject->getVar('lockedform')) {
-			throw new Exception("The form is locked and its screens cannot be modified.");
+			throw new Exception(_AM_SCREEN_ERROR_FORM_LOCKED);
 		}
 		if(!$xoopsUser OR $gperm_handler->checkRight("edit_form", $fid, $xoopsUser->getGroups(), $mid) == false) {
-			throw new Exception("Permission denied: You don't have permission to edit this form's screens.");
+			throw new Exception(_AM_SCREEN_ERROR_PERMISSION);
 		}
 
 		// the elements a map is drawn from must be on the screen's own form, and the filter columns too, apart
 		// from the metadata fields every entry has
-		foreach(self::mapScreenSingleElementProperties() as $property) {
+		foreach(formulizeMapScreen::singleElementSettings() as $property) {
 			if(!isset($properties[$property])) {
 				continue;
 			}
 			if(in_array($properties[$property], array('', 0, '0'), true)) {
 				$properties[$property] = ''; // no element
 			} else {
-				$properties[$property] = self::mapScreenElementOfForm($properties[$property], $fid, $property);
+				$properties[$property] = self::mapScreenElementOfForm($properties[$property], $fid, formulizeMapScreen::singleElementSettingLabel($property));
 			}
 		}
 		if(array_key_exists('columns', $properties)) {
@@ -1192,16 +1183,26 @@ class formulizeHandler {
 			$columns = is_array($columns) ? $columns : array();
 			foreach($columns as $index => $column) {
 				if(!is_array($column) OR !isset($column[0]) OR $column[0] === '') {
-					throw new Exception("Every search filter must name an element.");
+					throw new Exception(_AM_MAP_SCREEN_ERROR_FILTER_NO_ELEMENT);
 				}
 				if(!isMetaDataField($column[0])) {
-					$columns[$index][0] = self::mapScreenElementOfForm($column[0], $fid, 'a search filter');
+					$columns[$index][0] = self::mapScreenElementOfForm($column[0], $fid);
 				}
 			}
 			$properties['columns'] = $columns;
 		}
 		if(isset($properties['tileset']) AND !in_array($properties['tileset'], self::mapScreenTilesets(), true)) {
-			throw new Exception("'".$properties['tileset']."' is not a valid tile set. Use one of: ".implode(', ', self::mapScreenTilesets()).".");
+			throw new Exception(sprintf(_AM_MAP_SCREEN_ERROR_TILESET, (is_scalar($properties['tileset']) ? $properties['tileset'] : gettype($properties['tileset'])), implode(', ', self::mapScreenTilesets())));
+		}
+		// a custom tile address that Leaflet cannot fill in draws a blank map with no error, so it is refused when
+		// it is being set or switched to. Only a custom tile set uses the address, and the admin save sends it
+		// every time, so an unused address is left alone.
+		if(array_key_exists('tileset', $properties) OR array_key_exists('tileset_url', $properties)) {
+			$tileset = array_key_exists('tileset', $properties) ? $properties['tileset'] : (string) $screen->getVar('tileset', 'n');
+			$tileUrl = array_key_exists('tileset_url', $properties) ? trim((string) $properties['tileset_url']) : (string) $screen->getVar('tileset_url', 'n');
+			if($tileset === 'custom' AND $tileUrl !== '' AND !self::isUsableTileUrl($tileUrl)) {
+				throw new Exception(sprintf(_AM_MAP_SCREEN_ERROR_TILE_URL, $tileUrl));
+			}
 		}
 
 		// keys that this method sets explicitly below, so they are skipped by the generic loop
@@ -1240,7 +1241,7 @@ class formulizeHandler {
 		$screen_handler->settleHandle($screen, array_key_exists('screen_handle', $properties) ? $properties['screen_handle'] : '');
 
 		if(!$newSid = $screen_handler->insert($screen)) {
-			throw new Exception("Could not save the map screen properly: ".$xoopsDB->error());
+			throw new Exception(sprintf(_AM_SCREEN_ERROR_DATABASE, $xoopsDB->error()));
 		}
 		$screen->assignVar('sid', $newSid);
 
@@ -1248,20 +1249,41 @@ class formulizeHandler {
 	}
 
 	/**
+	 * Is this an address Leaflet can load map tiles from? It must be a web address, with the placeholders for the
+	 * zoom level and the tile's position, which Leaflet fills in for each tile. {y} may be {-y}, which Leaflet
+	 * uses for tile services that count rows from the bottom.
+	 * @param string $tileUrl The address.
+	 * @return bool
+	 */
+	public static function isUsableTileUrl($tileUrl) {
+		return (bool) preg_match('#^https?://#i', $tileUrl)
+			AND strpos($tileUrl, '{z}') !== false
+			AND strpos($tileUrl, '{x}') !== false
+			AND (strpos($tileUrl, '{y}') !== false OR strpos($tileUrl, '{-y}') !== false);
+	}
+
+	/**
 	 * Resolve an element reference for a map screen setting, and check it is an element of the screen's form.
 	 * @param mixed $elementReference An element id or handle.
 	 * @param int $fid The screen's form.
-	 * @param string $what What the element is for, for the error message.
+	 * @param string $settingLabel The label of the setting the element was given for, for the error message, or
+	 *        an empty string for a search filter, which has its own messages.
 	 * @throws Exception if the element does not exist or is on another form.
 	 * @return int The element id.
 	 * @formulizeElement $elementReference one
 	 */
-	private static function mapScreenElementOfForm($elementReference, $fid, $what) {
+	private static function mapScreenElementOfForm($elementReference, $fid, $settingLabel = '') {
 		if(!$elementObject = _getElementObject($elementReference)) {
-			throw new Exception("Element '".(is_scalar($elementReference) ? $elementReference : gettype($elementReference))."', given for $what, could not be found.");
+			$given = is_scalar($elementReference) ? $elementReference : gettype($elementReference);
+			throw new Exception($settingLabel === ''
+				? sprintf(_AM_MAP_SCREEN_ERROR_FILTER_ELEMENT_NOT_FOUND, $given)
+				: sprintf(_AM_MAP_SCREEN_ERROR_ELEMENT_NOT_FOUND, $given, $settingLabel));
 		}
 		if(intval($elementObject->getVar('id_form')) != intval($fid)) {
-			throw new Exception("Element '".$elementObject->getVar('ele_handle')."', given for $what, is not in this screen's form. A map screen can only use the elements of its own form.");
+			$handle = $elementObject->getVar('ele_handle');
+			throw new Exception($settingLabel === ''
+				? sprintf(_AM_MAP_SCREEN_ERROR_FILTER_ELEMENT_OTHER_FORM, $handle)
+				: sprintf(_AM_MAP_SCREEN_ERROR_ELEMENT_OTHER_FORM, $handle, $settingLabel));
 		}
 		return intval($elementObject->getVar('ele_id'));
 	}
@@ -1282,32 +1304,13 @@ class formulizeHandler {
 	 * @return array The columns rows.
 	 */
 	public static function buildMapScreenSearchFilters($filterDefinitions) {
-		$searchTypes = self::listScreenSearchTypes();
 		$columns = array();
 		if(!is_array($filterDefinitions)) {
 			return $columns;
 		}
 		foreach($filterDefinitions as $filterDef) {
-			if(!is_array($filterDef)) {
-				$filterDef = array('element' => $filterDef); // tolerate a bare element reference
-			}
-			if(!isset($filterDef['element']) OR $filterDef['element'] === '') {
-				throw new Exception("Every search filter must specify an element.");
-			}
-			$handle = self::resolveElementHandle($filterDef['element']);
-			if(isset($filterDef['search_type']) AND $filterDef['search_type'] !== '') {
-				if(!isset($searchTypes[$filterDef['search_type']])) {
-					throw new Exception("'".$filterDef['search_type']."' is not a valid search_type. Use one of: ".implode(', ', array_keys($searchTypes)).".");
-				}
-				$searchType = $searchTypes[$filterDef['search_type']];
-			} else {
-				$searchType = formulize_defaultSearchTypeForColumn($handle);
-			}
-			$columns[] = array(
-				$handle,
-				isset($filterDef['default_search_value']) ? (string) $filterDef['default_search_value'] : '',
-				$searchType
-			);
+			list($handle, $defaultSearchValue, $searchType) = self::buildSearchColumn($filterDef);
+			$columns[] = array($handle, $defaultSearchValue, $searchType);
 		}
 		return $columns;
 	}
@@ -1334,7 +1337,6 @@ class formulizeHandler {
 	 * @return array The advanceview storage array.
 	 */
 	public static function buildListScreenColumns($columnDefinitions) {
-		$searchTypes = self::listScreenSearchTypes();
 		// 'off' is the third state and the default: this column is one the list is not sorted by. It is a
 		// value rather than an omission so that the setting reads the same way whether it is being set or
 		// reported, and so that turning a sort off is something a caller can say rather than imply.
@@ -1344,34 +1346,60 @@ class formulizeHandler {
 			return $advanceview;
 		}
 		foreach($columnDefinitions as $columnDef) {
-			if(!is_array($columnDef)) {
-				$columnDef = array('element' => $columnDef); // tolerate a bare element reference
-			}
-			if(!isset($columnDef['element']) OR $columnDef['element'] === '') {
-				throw new Exception("Every column must specify an element.");
-			}
-			$handle = self::resolveElementHandle($columnDef['element']);
-			if(isset($columnDef['search_type']) AND $columnDef['search_type'] !== '') {
-				$searchTypeKey = $columnDef['search_type'];
-				if(!isset($searchTypes[$searchTypeKey])) {
-					throw new Exception("'$searchTypeKey' is not a valid search_type. Use one of: ".implode(', ', array_keys($searchTypes)).".");
-				}
-				$searchType = $searchTypes[$searchTypeKey];
-			} else {
-				$searchType = formulize_defaultSearchTypeForColumn($handle);
-			}
-			$sortKey = isset($columnDef['sort_direction']) ? $columnDef['sort_direction'] : 'off';
-			if(!array_key_exists($sortKey, $sorts)) {
-				throw new Exception("'$sortKey' is not a valid sort_direction. Use ASC, DESC or off.");
+			list($handle, $defaultSearchValue, $searchType) = self::buildSearchColumn($columnDef);
+			$sortKey = (is_array($columnDef) AND isset($columnDef['sort_direction'])) ? $columnDef['sort_direction'] : 'off';
+			if(!is_string($sortKey) OR !array_key_exists($sortKey, $sorts)) {
+				throw new Exception(sprintf(_AM_LIST_SCREEN_ERROR_SORT, (is_scalar($sortKey) ? $sortKey : gettype($sortKey))));
 			}
 			$advanceview[] = array(
 				$handle,
-				isset($columnDef['default_search_value']) ? $columnDef['default_search_value'] : '',
+				$defaultSearchValue,
 				$sorts[$sortKey],
 				$searchType
 			);
 		}
 		return $advanceview;
+	}
+
+	/**
+	 * Check one column of a list screen, or one search filter of a map screen, and turn it into the values both
+	 * kinds of screen store for it. Both carry a Quicksearch control on an element, described the same way, so
+	 * this is the one place that checks that description. Each caller arranges the values into its own kind of
+	 * row, since a list's rows also hold a sort, in a different position.
+	 *
+	 * The column definition is an associative array, or a bare element reference:
+	 *   - element (required): an ele_id, an element handle, or a metadata field name
+	 *   - search_type: one of the keys of listScreenSearchTypes(). Left out, the column gets the search type its
+	 *     element is set to use (see formulize_defaultSearchTypeForColumn())
+	 *   - default_search_value: text the Quicksearch control starts out with
+	 *
+	 * @param mixed $columnDef The column definition.
+	 * @throws Exception if the element cannot be found, or the search type or default value is not valid.
+	 * @return array array(element handle, default search value, stored search type)
+	 */
+	private static function buildSearchColumn($columnDef) {
+		if(!is_array($columnDef)) {
+			$columnDef = array('element' => $columnDef); // tolerate a bare element reference
+		}
+		if(!isset($columnDef['element']) OR $columnDef['element'] === '') {
+			throw new Exception(_AM_SCREEN_ERROR_COLUMN_NO_ELEMENT);
+		}
+		$handle = self::resolveElementHandle($columnDef['element']);
+		$searchTypes = self::listScreenSearchTypes();
+		if(isset($columnDef['search_type']) AND $columnDef['search_type'] !== '') {
+			if(!is_string($columnDef['search_type']) OR !isset($searchTypes[$columnDef['search_type']])) {
+				throw new Exception(sprintf(_AM_SCREEN_ERROR_SEARCH_TYPE, (is_scalar($columnDef['search_type']) ? $columnDef['search_type'] : gettype($columnDef['search_type'])), implode(', ', array_keys($searchTypes))));
+			}
+			$searchType = $searchTypes[$columnDef['search_type']];
+		} else {
+			$searchType = formulize_defaultSearchTypeForColumn($handle);
+		}
+		$defaultSearchValue = isset($columnDef['default_search_value']) ? $columnDef['default_search_value'] : '';
+		// cast as it is, anything but text or a number would be saved as a word like "Array"
+		if(!is_string($defaultSearchValue) AND !is_int($defaultSearchValue) AND !is_float($defaultSearchValue)) {
+			throw new Exception(sprintf(_AM_SCREEN_ERROR_SEARCH_VALUE, gettype($defaultSearchValue)));
+		}
+		return array($handle, (string) $defaultSearchValue, $searchType);
 	}
 
 	/**

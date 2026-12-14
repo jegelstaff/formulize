@@ -797,7 +797,7 @@ Note that the list-like properties (columns, editable_columns, available_views, 
 				'name' => 'create_map_screen',
 				'description' => 'Create a new map screen for an existing form. A map screen shows the entries in a form as pins on a map. Each pin is placed by the values of two elements in the entry, a latitude and a longitude, in decimal degrees (eg: 43.6532 and -79.3832). Entries with no valid coordinates are left off the map. Clicking a pin opens a popup with the entry\'s label, an optional description, and a link to the entry.
 
-The form needs a number or text element for each of latitude and longitude, and an element to label the pins with. Use get_form_details to find the element handles, and create_text_box_element, with the number type, to add any that are missing. A map screen can only use the elements of its own form.
+The form needs a number or text element for each of latitude and longitude, and an element to label the pins with. Use get_form_details to find the element handles. Use create_text_box_element to add any that are missing. A map screen can only use the elements of its own form.
 
 Like a list screen, a map screen can have search filters above the map, and fundamental filters that permanently restrict which entries it shows. Users only ever see the entries their permissions allow.
 
@@ -3184,7 +3184,7 @@ Call with no arguments to get the list of topics, each with a one-line summary. 
 						'search_type' => [
 							'type' => 'string',
 							'enum' => array_keys(formulizeHandler::listScreenSearchTypes()),
-							'description' => "Optional. The kind of search control. Leave it out to use the one the element is set to use (its list_search_interface, see get_element_details). 'search_box_with_checklist' = a box to type in, with a checklist of matching values; 'search_box' = a plain box to type in; 'dropdown' = pick one of the values present in the entries; 'dropdown_exclude' = pick a value to leave out; 'date_range' = a from/to pair of dates; 'time_range' = a from/to pair of times; 'month_current_year' = pick a month of the current year; 'month_last_12_months' = pick one of the last twelve months. The date and month ones only work on an element that holds dates, and 'time_range' only on one that holds times."
+							'description' => "Optional. The kind of search control. Leave it out to use the one the element is set to use (its list_search_interface, see get_element_details), which is what you want unless the user asks for something else. ".$this->searchTypeOptionsDescription()
 						],
 						'default_search_value' => [
 							'type' => 'string',
@@ -3264,6 +3264,10 @@ Call with no arguments to get the list of topics, each with a one-line summary. 
 		];
 		foreach($textMap as $arg => $col) {
 			if(array_key_exists($arg, $arguments)) {
+				// cast as it is, anything but text or a number would be saved as a word like "Array"
+				if(!is_null($arguments[$arg]) AND !is_string($arguments[$arg]) AND !is_int($arguments[$arg]) AND !is_float($arguments[$arg])) {
+					throw new FormulizeMCPException("$arg must be text, but ".gettype($arguments[$arg])." was given.", 'invalid_data');
+				}
 				$properties[$col] = trim((string) $arguments[$arg]);
 			}
 		}
@@ -3459,7 +3463,7 @@ Call with no arguments to get the list of topics, each with a one-line summary. 
 						'search_type' => [
 							'type' => 'string',
 							'enum' => array_keys(formulizeHandler::listScreenSearchTypes()),
-							'description' => "Optional. The kind of Quicksearch control at the top of this column. Only has an effect when show_search_boxes is on. Leave it out to use the one the element is set to use (its list_search_interface, see get_element_details), which is what you want unless the user asks for something else. Valid options: 'search_box_with_checklist' = a box to type a search term into, with a checklist of the values that match what is typed, so any number of them can be picked; 'search_box' = a plain box to type a search term into; 'dropdown' = pick one of the values present in the entries; 'dropdown_exclude' = pick a value to leave out; 'date_range' = a from/to pair of dates; 'time_range' = a from/to pair of times of day; 'month_current_year' = pick a whole month from January to December of the current year; 'month_last_12_months' = pick a whole month from the last twelve, starting with the current one. 'date_range' and the two month ones only work on a column that holds dates, and 'time_range' only on one that holds times."
+							'description' => "Optional. The kind of Quicksearch control at the top of this column. Only has an effect when show_search_boxes is on. Leave it out to use the one the element is set to use (its list_search_interface, see get_element_details), which is what you want unless the user asks for something else. ".$this->searchTypeOptionsDescription()
 						],
 						'sort_direction' => [
 							'type' => 'string',
@@ -7975,6 +7979,29 @@ Do not use foreign key values with linked elements; use the readable value inste
 	}
 
 	/**
+	 * Describe each search type a column's Quicksearch control or a map's search filter can use, for the schemas
+	 * of the list screen, map screen and element tools. Each schema says what the setting is for, then adds this.
+	 * @return string The descriptions of the options, in the order of listScreenSearchTypes()
+	 */
+	private function searchTypeOptionsDescription() {
+		$optionDescriptions = [
+			'search_box_with_checklist' => 'a box to type a search term into, with a checklist of the values that match what is typed, so any number of them can be picked',
+			'search_box' => 'a plain box to type a search term into',
+			'dropdown' => 'pick one of the values present in the entries',
+			'dropdown_exclude' => 'pick a value to leave out',
+			'date_range' => 'a from/to pair of dates',
+			'time_range' => 'a from/to pair of times of day',
+			'month_current_year' => 'pick a whole month from January to December of the current year',
+			'month_last_12_months' => 'pick a whole month from the last twelve, starting with the current one'
+		];
+		$options = [];
+		foreach(array_keys(formulizeHandler::listScreenSearchTypes()) as $searchType) {
+			$options[] = "'$searchType' = ".$optionDescriptions[$searchType];
+		}
+		return 'Valid options: '.implode('; ', $options).". 'date_range' and the two month ones only work on elements that hold dates, and 'time_range' only on elements that hold times.";
+	}
+
+	/**
 	 * Build the create_form_element and update_form_element tool schema with dynamic element discovery
 	 * @return array Tool schema for creating form elements
 	 */
@@ -8005,7 +8032,7 @@ Do not use foreign key values with linked elements; use the readable value inste
 			'list_search_interface' => [
 				'type' => 'string',
 				'enum' => array_keys(formulizeHandler::listScreenSearchTypes()),
-				'description' => "Optional. The Quicksearch control at the top of this REPLACEWITHSINGLUARCATEGORYNAME's column whenever it appears in a list, unless the list screen chooses a different one for that column. Leave it out to keep the default, which is 'date_range' for elements that hold dates, 'time_range' for elements that hold times, 'search_box' for numbers that people type in (number boxes, sliders and the like), and 'search_box_with_checklist' for everything else, including elements with options to choose from, even if they store numbers. Options: 'search_box_with_checklist' = a box to type a search term into, with a checklist of the values that match what is typed, so any number of them can be picked; 'search_box' = a plain box to type a search term into; 'dropdown' = pick one of the values present in the entries; 'dropdown_exclude' = pick a value to leave out; 'date_range', 'month_current_year' and 'month_last_12_months' = for elements that hold dates only; 'time_range' = a from/to pair of times of day, for elements that hold times only."
+				'description' => "Optional. The Quicksearch control at the top of this REPLACEWITHSINGLUARCATEGORYNAME's column whenever it appears in a list, unless the list screen chooses a different one for that column. Leave it out to keep the default, which is 'date_range' for elements that hold dates, 'time_range' for elements that hold times, 'search_box' for numbers that people type in (number boxes, sliders and the like), and 'search_box_with_checklist' for everything else, including elements with options to choose from, even if they store numbers. ".$this->searchTypeOptionsDescription()
 			]
 		];
 
