@@ -3224,7 +3224,7 @@ Call with no arguments to get the list of topics, each with a one-line summary. 
 			],
 			'tileset' => [
 				'type' => 'string',
-				'enum' => formulizeHandler::mapScreenTilesets(),
+				'enum' => formulize_mapTilesets(),
 				'description' => $omitted." The map imagery: 'osm' = OpenStreetMap street map (the default); 'topo' = OpenTopoMap, with terrain and contour lines; 'esri' = Esri satellite imagery; 'custom' = another tile service, which needs custom_tile_url."
 			],
 			'custom_tile_url' => [
@@ -3295,9 +3295,9 @@ Call with no arguments to get the list of topics, each with a one-line summary. 
 			$properties['editdestination'] = $destinations[$arguments['open_entries_in']];
 		}
 		if(array_key_exists('tileset', $arguments)) {
-			if(!is_string($arguments['tileset']) OR !in_array($arguments['tileset'], formulizeHandler::mapScreenTilesets(), true)) {
+			if(!is_string($arguments['tileset']) OR !in_array($arguments['tileset'], formulize_mapTilesets(), true)) {
 				throw new FormulizeMCPException(
-					"'".(is_scalar($arguments['tileset']) ? $arguments['tileset'] : gettype($arguments['tileset']))."' is not a valid tileset. Use one of: ".implode(', ', formulizeHandler::mapScreenTilesets()).".",
+					"'".(is_scalar($arguments['tileset']) ? $arguments['tileset'] : gettype($arguments['tileset']))."' is not a valid tileset. Use one of: ".implode(', ', formulize_mapTilesets()).".",
 					'invalid_data'
 				);
 			}

@@ -1112,6 +1112,7 @@ define("_AM_MAP_SCREEN_ERROR_FILTER_ELEMENT_NOT_FOUND", "L'élément « %s », i
 define("_AM_MAP_SCREEN_ERROR_FILTER_ELEMENT_OTHER_FORM", "L'élément « %s », indiqué pour un filtre de recherche, n'est pas dans le formulaire de cet écran. Un écran de carte ne peut utiliser que les éléments de son propre formulaire.");
 define("_AM_MAP_SCREEN_ERROR_TILESET", "« %1\$s » n'est pas un jeu de tuiles valide. Utilisez l'un des suivants : %2\$s.");
 define("_AM_MAP_SCREEN_ERROR_TILE_URL", "« %s » n'est pas une adresse de tuiles utilisable par une carte. Elle doit commencer par https:// ou http://, et contenir {z}, {x} et {y} (ou {-y}) à l'endroit du niveau de zoom et de la position de la tuile, par exemple https://tiles.example.com/{z}/{x}/{y}.png");
+define("_AM_MAP_SCREEN_ERROR_EDITDESTINATION", "« %s » n'est pas un endroit valide où ouvrir les entrées. Utilisez drawer ou screen.");
 define("_AM_MAP_TILESET_CUSTOM", "Personnalisé...");
 define("_AM_MAP_TILESET_URL_LABEL", "Modèle d'adresse des tuiles");
 define("_AM_MAP_TILESET_URL_DESC", "Modèle d'adresse Leaflet, par exemple https://tiles.example.com/{z}/{x}/{y}.png?key={key}. Mettez {key} là où votre clé d'API doit apparaître.");
