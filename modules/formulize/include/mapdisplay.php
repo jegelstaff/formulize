@@ -47,17 +47,12 @@ function formulize_screenMapTemplate($screen, $type, $vars) {
 }
 
 /**
- * The tiles a map is drawn with: the address of each tile, the credit the tile service requires, and how far in the
- * map can zoom. 'custom' is a tile service of the site's own choosing, with its address, key and credit given.
- *
- * @param string $tileset One of formulizeHandler::mapScreenTilesets(). Anything else gets OpenStreetMap.
- * @param string $url For 'custom', the address of each tile, with {key} where the key goes.
- * @param string $key For 'custom', the key, if the service needs one.
- * @param string $attribution For 'custom', the credit, which can be HTML.
- * @return array array('url' => ..., 'attribution' => ..., 'maxZoom' => ...)
+ * The tile services Formulize knows, for drawing maps: the address of each tile, the credit the service requires,
+ * and how far in the map can zoom.
+ * @return array Each tile set's name => array('url' => ..., 'attribution' => ..., 'maxZoom' => ...)
  */
-function formulize_mapTileLayer($tileset, $url = '', $key = '', $attribution = '') {
-    $presets = array(
+function formulize_mapTilePresets() {
+    return array(
         'osm'  => array(
             'url'         => 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
             'attribution' => '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -74,6 +69,43 @@ function formulize_mapTileLayer($tileset, $url = '', $key = '', $attribution = '
             'maxZoom'     => 19,
         ),
     );
+}
+
+/**
+ * The tile sets a map can be drawn with: the presets, and 'custom', a tile service of the site's own choosing, with
+ * its address, key and credit given.
+ * @return array The tile set names.
+ */
+function formulize_mapTilesets() {
+    return array_merge(array_keys(formulize_mapTilePresets()), array('custom'));
+}
+
+/**
+ * Is this an address Leaflet can load map tiles from? It must be a web address, with the placeholders for the zoom
+ * level and the tile's position, which Leaflet fills in for each tile. {y} may be {-y}, which Leaflet uses for tile
+ * services that count rows from the bottom. An address Leaflet cannot fill in draws a blank map with no error.
+ * @param string $tileUrl The address.
+ * @return bool
+ */
+function formulize_isUsableTileUrl($tileUrl) {
+    return (bool) preg_match('#^https?://#i', $tileUrl)
+        AND strpos($tileUrl, '{z}') !== false
+        AND strpos($tileUrl, '{x}') !== false
+        AND (strpos($tileUrl, '{y}') !== false OR strpos($tileUrl, '{-y}') !== false);
+}
+
+/**
+ * The tiles a map is drawn with: the address of each tile, the credit the tile service requires, and how far in the
+ * map can zoom.
+ *
+ * @param string $tileset One of formulize_mapTilesets(). Anything else gets OpenStreetMap.
+ * @param string $url For 'custom', the address of each tile, with {key} where the key goes.
+ * @param string $key For 'custom', the key, if the service needs one.
+ * @param string $attribution For 'custom', the credit, which can be HTML.
+ * @return array array('url' => ..., 'attribution' => ..., 'maxZoom' => ...)
+ */
+function formulize_mapTileLayer($tileset, $url = '', $key = '', $attribution = '') {
+    $presets = formulize_mapTilePresets();
     if ($tileset === 'custom') {
         return array(
             'url'         => $key !== '' ? str_replace('{key}', $key, $url) : $url,

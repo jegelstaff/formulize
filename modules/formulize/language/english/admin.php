@@ -217,6 +217,7 @@ define("_AM_MAP_SCREEN_ERROR_FILTER_ELEMENT_NOT_FOUND","Element '%s', given for 
 define("_AM_MAP_SCREEN_ERROR_FILTER_ELEMENT_OTHER_FORM","Element '%s', given for a search filter, is not in this screen's form. A map screen can only use the elements of its own form.");
 define("_AM_MAP_SCREEN_ERROR_TILESET","'%1\$s' is not a valid tile set. Use one of: %2\$s.");
 define("_AM_MAP_SCREEN_ERROR_TILE_URL","'%s' is not a tile address a map can use. It must start with https:// or http://, and contain {z}, {x} and {y} (or {-y}) where the zoom level and tile position go, for example https://tiles.example.com/{z}/{x}/{y}.png"); // keep {z}, {x}, {y} and {-y} as they are
+define("_AM_MAP_SCREEN_ERROR_EDITDESTINATION","'%s' is not a valid place for entries to open. Use drawer or screen."); // keep drawer and screen as they are
 define("_AM_MAP_OPTIONS_TAB","Map Options");
 define("_AM_MAP_EDITDESTINATION_LABEL","Where should entries open?");
 define("_AM_MAP_EDITDESTINATION_DESC","This is where the View Entry link in each popup opens the entry, and where the Add button opens a new one.");
