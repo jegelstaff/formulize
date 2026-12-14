@@ -30,6 +30,8 @@ A template screen's code is different. It's in `templates/screens/<theme>/<sid>/
 
 ## How a derived value is stored
 
+**Some element types supply their own formula,** built from the element's settings rather than read from a file. The size of an area (`mapShapeArea`) is one. They're worked out with the derived values, so code that asks whether a form has derived values must ask `formulize_formHasDerivedValues()`, not look for the `derived` type. `formulize_elementTypesThatSupplyDerivedValueFormulas()` lists them.
+
 A derived value is written to the entry's column in the data table, like any other value. Lists read that stored value, and nothing calculates it when a list is drawn. So **a changed formula changes nothing on screen until the values are recomputed.** The exception is the `debugDerivedValues` module preference, which recomputes on every query.
 
 Values are only calculated while `$GLOBALS['formulize_forceDerivedValueUpdate']` is set. If the new value matches the stored one, nothing is written. Writes skip the entry's modification date and user.

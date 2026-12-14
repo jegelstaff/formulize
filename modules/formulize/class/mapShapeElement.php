@@ -78,7 +78,7 @@ class formulizeMapShapeElement extends formulizeElement {
 	public static function mcpElementPropertiesDescriptionAndExamples($update = false) {
 		return
 "**Element:** Map Shape (mapShape)
-**Description:** An area on a map. People draw it on a small map in the form, clicking at each corner, and change it by dragging the corners. Use it for things that cover an area, such as a parcel of land, a neighbourhood, or a delivery zone. A map screen can show a form's entries as areas, by this element (see create_map_screen, with plot_by 'shapes'). For a single point, use a pair of number boxes for latitude and longitude instead.
+**Description:** An area on a map. People draw it on a small map in the form, clicking at each corner, and change it by dragging the corners. Use it for things that cover an area, such as a parcel of land, a neighbourhood, or a delivery zone. A map screen can show a form's entries as areas, by this element (see create_map_screen, with plot_by 'shapes'). For a single point, use a pair of number boxes for latitude and longitude instead. A new Map Shape element comes with a Map Shape Area element, straight after it, that keeps the size of its area in hectares (see update_map_shape_area_element to change the unit).
 **Values:** an entry's value is a GeoJSON Polygon geometry, as a string, with longitude before latitude and the first corner repeated at the end, for example: {\"type\":\"Polygon\",\"coordinates\":[[[-79.38,43.65],[-79.37,43.65],[-79.37,43.64],[-79.38,43.65]]]}. When writing entries you can also give a list of [latitude, longitude] corners, as a string, for example: [[43.65,-79.38],[43.65,-79.37],[43.64,-79.37]]. A shape needs at least three corners.
 **Properties:**
 - tileset (string, the map imagery: 'osm' = OpenStreetMap street map, the default; 'topo' = OpenTopoMap, with terrain; 'esri' = Esri satellite imagery; 'custom' = another tile service, which needs customTileUrl)
@@ -250,6 +250,54 @@ class formulizeMapShapeElementHandler extends formulizeElementsHandler {
 		}
 		array_pop($corners);
 		return $corners;
+	}
+
+	/**
+	 * The area of a stored shape, in square metres, on a sphere the size of the earth (radius 6,378,137 m), as Leaflet
+	 * and Turf measure it. The sum is each side's share of the area between it and a pole. A shape drawn by hand is
+	 * measured to well within 1%.
+	 * This is the only place an area is worked out: the size of an area elements measure with it, see
+	 * formulizeMapShapeAreaElementHandler::sizeOf().
+	 * @param string $value A stored shape.
+	 * @return float|false The area, or false when there is no shape.
+	 */
+	public static function areaOf($value) {
+		$corners = self::polygonCorners($value);
+		if (!$corners) {
+			return false;
+		}
+		$radius = 6378137;
+		$sum = 0;
+		$count = count($corners);
+		for ($i = 0; $i < $count; $i++) {
+			list($lat1, $lng1) = $corners[$i];
+			list($lat2, $lng2) = $corners[($i + 1) % $count];
+			$sum += deg2rad($lng2 - $lng1) * (2 + sin(deg2rad($lat1)) + sin(deg2rad($lat2)));
+		}
+		return abs($sum * $radius * $radius / 2);
+	}
+
+	/**
+	 * A new Map Shape element comes with the size of its area, in hectares, straight after it on the form, so the size
+	 * can be a list column and go in a map's popup without anyone setting it up. Called by
+	 * formulizeHandler::upsertElementSchemaAndResources() once the new element and its field exist. The size element can
+	 * be deleted, or its unit changed, like any other.
+	 * @param object $elementObject The new Map Shape element.
+	 */
+	public function afterElementCreated($elementObject) {
+		$fid = $elementObject->getVar('fid');
+		formulizeHandler::upsertElementSchemaAndResources(array(
+			'fid' => $fid,
+			'ele_type' => 'mapShapeArea',
+			'ele_caption' => _formulize_MAP_SHAPE_AREA_DEFAULT_CAPTION,
+			'ele_order' => figureOutOrder($elementObject->getVar('ele_id'), 0, $fid),
+			'ele_display' => $elementObject->getVar('ele_display'),
+			'ele_value' => array(
+				'shape_element' => intval($elementObject->getVar('ele_id')),
+				'unit' => 'hectares',
+				'decimals' => 2,
+			),
+		));
 	}
 
 	function adminPrepare($element) {

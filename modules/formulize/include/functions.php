@@ -7924,6 +7924,10 @@ function formulize_numberFormat($value, $elementIdOrHandle, $decimalOverride=0) 
         $ele_value = unserialize($elementMetaData['ele_value']);
         // value, decimaloverride, decimals, decsep exists, decsep, sep exists, sep, prefix exists, prefix, suffix exists, suffix
         return _formulize_numberFormat($value, $decimalOverride, $ele_value[1], isset($ele_value[3]), $ele_value[3], isset($ele_value[4]), $ele_value[4], isset($ele_value[2]), $ele_value[2], isset($ele_value[5]), $ele_value[5]);
+    } elseif ($elementMetaData['ele_type'] == "mapShapeArea") {
+        // the size of an area, with its unit, such as a total in a list's calculations
+        xoops_getmodulehandler('mapShapeAreaElement', 'formulize');
+        return formulizeMapShapeAreaElementHandler::formatSize($value, unserialize($elementMetaData['ele_value']), $decimalOverride);
     }   else {
         return $value;
     }
@@ -11453,6 +11457,29 @@ function formulize_columnListScript() {
 ";
 }
 
+
+/**
+ * The element types, besides derived value elements, whose values are worked out by a formula that the type writes from
+ * each element's settings, with a static derivedValueFormula($ele_value) method on its handler. They are worked out with
+ * the derived values, so they're kept up to date by every save, and recomputed by the same Update button.
+ * @return array The element types.
+ */
+function formulize_elementTypesThatSupplyDerivedValueFormulas()
+{
+	return array('mapShapeArea');
+}
+
+/**
+ * Whether a form has elements whose values are worked out when its entries are saved: derived value elements, or
+ * elements of a type that supplies its own formula, such as the size of an area.
+ * @param object $formObject The form, gathered with all its elements.
+ * @return bool
+ */
+function formulize_formHasDerivedValues($formObject)
+{
+	$types = array_merge(array('derived'), formulize_elementTypesThatSupplyDerivedValueFormulas());
+	return count(array_intersect($types, (array) $formObject->getVar('elementTypes'))) > 0;
+}
 
 /**
  * Updates derived values in an entry or entries.

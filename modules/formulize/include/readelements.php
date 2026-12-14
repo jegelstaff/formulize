@@ -466,7 +466,7 @@ $form_handler = xoops_getmodulehandler('forms', 'formulize');
 $mainFormHasDerived = false;
 if($fid) {
 	$mainFormObject = $form_handler->get($fid, true); // true causes all elements to be gathered, including ones that are not displayed to the users
-	$mainFormHasDerived = array_search("derived", $mainFormObject->getVar('elementTypes'));
+	$mainFormHasDerived = formulize_formHasDerivedValues($mainFormObject);
 }
 	$derivedValueFound = false;
 if(!$mainFormHasDerived AND $frid) {
@@ -476,7 +476,7 @@ if(!$mainFormHasDerived AND $frid) {
             foreach($relationshipObject->getVar('fids') as $relationshipFid) {
                 if($relationshipFid == $fid) { continue; } // we know the main form has no derived values already
                 $formObject = $form_handler->get($relationshipFid, true); // true causes all elements to be gathered, including ones that are not displayed to the users
-                if(array_search("derived", $formObject->getVar('elementTypes'))) {
+                if(formulize_formHasDerivedValues($formObject)) {
                     $derivedValueFound = true;
                     break;
                 }
@@ -495,7 +495,7 @@ $formsUpdatedInFramework = array();
 foreach($formulize_allWrittenEntryIds as $allWrittenFid=>$entries) {
     if(!$frid) {
         $formObject = $form_handler->get($allWrittenFid, true); // true causes all elements to be gathered, including ones that are not displayed to the users
-        if(array_search("derived", $formObject->getVar('elementTypes'))) { // only bother if there is a derived value in the form
+        if(formulize_formHasDerivedValues($formObject)) { // only bother if there is a derived value in the form
             $updateFrid = $allWrittenFid == $overrideFid ? $overrideFrid : $frid;
 			foreach($entries as $thisEntry) {
 				formulize_updateDerivedValues($thisEntry, $allWrittenFid, $updateFrid);

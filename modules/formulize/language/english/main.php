@@ -1038,3 +1038,9 @@ define("_formulize_MAP_SHAPE_LIST_SUMMARY", "Area with %s corners");
 // Every constant starting _formulize_MAP_SHAPE_JS_ goes to the element's script. The Draw button reads CANCEL while someone draws.
 define("_formulize_MAP_SHAPE_JS_DRAW_HINT", "Click the map at each corner of the area. Click the first corner again to finish. Press Esc to cancel. Afterwards, drag a corner to move it, drag the point between two corners to add one, or right-click a corner to remove it.");
 define("_formulize_MAP_SHAPE_JS_CANCEL", "Cancel");
+define("_formulize_MAP_SHAPE_AREA_DEFAULT_CAPTION", "Size of the area"); // the caption of the size element a new Map Shape element comes with
+define("_formulize_MAP_SHAPE_AREA_UNIT_HECTARES", "ha");
+define("_formulize_MAP_SHAPE_AREA_UNIT_ACRES", "ac");
+define("_formulize_MAP_SHAPE_AREA_UNIT_SQUARE_KILOMETRES", "km²");
+define("_formulize_MAP_SHAPE_AREA_UNIT_SQUARE_MILES", "sq mi");
+define("_formulize_MAP_SHAPE_AREA_UNIT_SQUARE_METRES", "m²");
