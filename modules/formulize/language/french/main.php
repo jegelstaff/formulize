@@ -799,7 +799,11 @@ define("_formulize_GMM_ERROR_SEARCHING", "Erreur lors de la recherche.");
 define("_formulize_GMM_PENDING_ADDITIONS", "Ajouts en attente (enregistrés avec le formulaire) :");
 define("_formulize_GMM_REGISTERED_USERS_FIXED", "Tous les comptes font toujours partie de ce groupe, donc personne ne peut y être ajouté ni en être retiré."); // remplace Retirer et Ajouter des membres pour le groupe Registered Users
 
-// the link in a map pin's popup that opens the entry
+// ---- Écrans de type carte (include/mapdisplay.php et include/js/mapscreen.js) ----
+// le lien de la fenêtre d'un repère qui ouvre l'entrée
 define("_formulize_MAP_VIEW_ENTRY", "Voir l'entrée");
+// Le bouton d'ajout affiche CANCEL pendant qu'on choisit sur la carte où va la nouvelle entrée.
+define("_formulize_MAP_JS_CANCEL", "Annuler");
+define("_formulize_MAP_JS_PLACE_HINT", "Cliquez sur la carte là où va la nouvelle entrée. Appuyez sur Échap pour annuler.");
 
 include_once XOOPS_ROOT_PATH.'/modules/formulize/language/english/main.php';

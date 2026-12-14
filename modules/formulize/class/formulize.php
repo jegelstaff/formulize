@@ -1105,15 +1105,6 @@ class formulizeHandler {
 	}
 
 	/**
-	 * The tile sets a map screen can use. 'custom' takes its address, key and attribution from the screen's
-	 * tileset_url, tileset_key and tileset_attribution settings. The rest are presets in displayMap().
-	 * @return array The tileset values.
-	 */
-	public static function mapScreenTilesets() {
-		return array('osm', 'topo', 'esri', 'custom');
-	}
-
-	/**
 	 * Create or update a map screen. The counterpart of upsertListScreen, and works the same way: a new screen
 	 * starts from the defaults, the form must not be locked and the user must be able to edit it, only the
 	 * properties given are changed, and the handle is settled the same way.
@@ -1191,8 +1182,11 @@ class formulizeHandler {
 			}
 			$properties['columns'] = $columns;
 		}
-		if(isset($properties['tileset']) AND !in_array($properties['tileset'], self::mapScreenTilesets(), true)) {
-			throw new Exception(sprintf(_AM_MAP_SCREEN_ERROR_TILESET, (is_scalar($properties['tileset']) ? $properties['tileset'] : gettype($properties['tileset'])), implode(', ', self::mapScreenTilesets())));
+		if(isset($properties['editdestination']) AND !in_array($properties['editdestination'], array('drawer', 'screen'), true)) {
+			throw new Exception(sprintf(_AM_MAP_SCREEN_ERROR_EDITDESTINATION, (is_scalar($properties['editdestination']) ? $properties['editdestination'] : gettype($properties['editdestination']))));
+		}
+		if(isset($properties['tileset']) AND !in_array($properties['tileset'], formulize_mapTilesets(), true)) {
+			throw new Exception(sprintf(_AM_MAP_SCREEN_ERROR_TILESET, (is_scalar($properties['tileset']) ? $properties['tileset'] : gettype($properties['tileset'])), implode(', ', formulize_mapTilesets())));
 		}
 		// a custom tile address that Leaflet cannot fill in draws a blank map with no error, so it is refused when
 		// it is being set or switched to. Only a custom tile set uses the address, and the admin save sends it
@@ -1200,7 +1194,7 @@ class formulizeHandler {
 		if(array_key_exists('tileset', $properties) OR array_key_exists('tileset_url', $properties)) {
 			$tileset = array_key_exists('tileset', $properties) ? $properties['tileset'] : (string) $screen->getVar('tileset', 'n');
 			$tileUrl = array_key_exists('tileset_url', $properties) ? trim((string) $properties['tileset_url']) : (string) $screen->getVar('tileset_url', 'n');
-			if($tileset === 'custom' AND $tileUrl !== '' AND !self::isUsableTileUrl($tileUrl)) {
+			if($tileset === 'custom' AND $tileUrl !== '' AND !formulize_isUsableTileUrl($tileUrl)) {
 				throw new Exception(sprintf(_AM_MAP_SCREEN_ERROR_TILE_URL, $tileUrl));
 			}
 		}
@@ -1209,7 +1203,7 @@ class formulizeHandler {
 		$arrayFields = array('columns', 'fundamental_filters');
 		// the text settings insert() writes with getVar()'s default format, which HTML encodes on the way to the
 		// database, so a value read back off a saved screen is encoded once already. See the decoding below.
-		$textFields = array('filter_button_text');
+		$textFields = array('filter_button_text', 'add_button_text');
 		$handledSpecially = array_merge($arrayFields, $textFields, array('fid', 'sid', 'screen_handle'));
 
 		foreach($properties as $key => $value) {
@@ -1246,20 +1240,6 @@ class formulizeHandler {
 		$screen->assignVar('sid', $newSid);
 
 		return $screen;
-	}
-
-	/**
-	 * Is this an address Leaflet can load map tiles from? It must be a web address, with the placeholders for the
-	 * zoom level and the tile's position, which Leaflet fills in for each tile. {y} may be {-y}, which Leaflet
-	 * uses for tile services that count rows from the bottom.
-	 * @param string $tileUrl The address.
-	 * @return bool
-	 */
-	public static function isUsableTileUrl($tileUrl) {
-		return (bool) preg_match('#^https?://#i', $tileUrl)
-			AND strpos($tileUrl, '{z}') !== false
-			AND strpos($tileUrl, '{x}') !== false
-			AND (strpos($tileUrl, '{y}') !== false OR strpos($tileUrl, '{-y}') !== false);
 	}
 
 	/**

@@ -509,6 +509,8 @@ CREATE TABLE `formulize_screen_map` (
   `tileset_key` varchar(255) DEFAULT NULL,
   `tileset_attribution` text DEFAULT NULL,
   `show_view_entry_link` tinyint(1) NOT NULL DEFAULT 1,
+  `editdestination` varchar(10) NOT NULL DEFAULT 'screen',
+  `add_button_text` varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`sid`)
 ) ENGINE=InnoDB;
 
