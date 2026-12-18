@@ -1027,3 +1027,20 @@ define("_formulize_PHOTOGALLERY_PHOTO_N", "Photo %s");
 define("_formulize_PHOTOGALLERY_CREDIT", "Photo: %s");
 define("_formulize_PHOTOGALLERY_CREDIT_LINE", "Photos by %s.");
 define("_formulize_PHOTOGALLERY_CREDIT_LAST", "%1\$s and %2\$s"); // the names in a credit line, then the last one
+
+// Profile pages for Activities, Publications, People and Partners (the left column and the date line)
+define("_formulize_PROFILE_ON_THIS_PAGE", "On this page");
+define("_formulize_PROFILE_PARTNERS", "In partnership with");
+define("_formulize_PROFILE_WHEN_WHERE", "When and where");
+// Publication page: heading of the Recommendations section
+define("_formulize_PUB_RECOMMENDATIONS", "Recommendations");
+// Publication page: the line under the byline for each role in the Publication Contributors form
+define("_formulize_PUB_ROLE_AUTHOR", "Written by");
+define("_formulize_PUB_ROLE_EDITOR", "Edited by");
+define("_formulize_PUB_ROLE_COCHAIR", "Co-chaired by");
+define("_formulize_PUB_ROLE_FOREWORD", "Foreword by");
+define("_formulize_PUB_ROLE_PREFACE", "Preface by");
+define("_formulize_PUB_ROLE_INTRODUCTION", "Introduction by");
+define("_formulize_PUB_ROLE_TRANSLATOR", "Translated by");
+define("_formulize_PUB_ROLE_SPEAKER", "Presented by");
+define("_formulize_PUB_ROLE_CONTRIBUTOR", "With contributions from");
