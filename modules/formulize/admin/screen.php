@@ -95,6 +95,8 @@ if ($screen_id == "new") {
         // the address the screen is reached at: the one saved for it, or otherwise its id
         $settings['rewriteruleAddress'] = htmlspecialchars(formulize_alternateURLAddressForScreen($screen));
         $settings['rewriteruleElement'] = $screen->getVar('rewriteruleElement');
+        $settings['rewriteruleSimple'] = $screen->getVar('rewriteruleSimple');
+        $settings['rewriteruleShortElement'] = $screen->getVar('rewriteruleShortElement');
         $formObject = $form_handler->get($form_id);
         $elementColheads = $formObject->getVar('elementColheads');
         $settings['rewriteruleElements'][0] = 'Entry ID';
@@ -102,6 +104,7 @@ if ($screen_id == "new") {
             $elementLabel = $elementColheads[$elementId] ? $elementColheads[$elementId] : $elementLabel;
             $settings['rewriteruleElements'][$elementId] = $elementLabel;
         }
+        $settings['rewriteruleShortElements'] = array(0 => _AM_SCREEN_SETTINGS_URL_SHORT_ELEMENT_NONE) + array_diff_key($settings['rewriteruleElements'], array(0 => ''));
     }
 
     if ($settings['type'] == 'listOfEntries') {

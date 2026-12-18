@@ -39,7 +39,7 @@ $modversion = array(
 	'license' => "GPL-2.0",
 	'image' => "images/formulize.gif",
 	'dirname' => "formulize",
-	'dbversion' => 41,
+	'dbversion' => 42,
 	'onUpdate' => "include/on_update.php"
 );
 
@@ -74,6 +74,7 @@ $modversion['tables'] = array(
   "formulize_screen_calendar",
   "formulize_screen_map",
 	"formulize_screen_photogallery",
+	"formulize_url_addresses",
 	"formulize_entry_owner_groups",
 	"formulize_application_form_link",
 	"formulize_applications",
@@ -281,6 +282,8 @@ $modversion['formulize_element_references'] = array(
 		'columns' => array(
 			'rewriteruleElement' => array('shape' => 'value', 'holds' => 'id', 'on_delete' => 'set', 'set_to' => 0,
 				'describe' => 'the address will go back to using the entry id'),
+			'rewriteruleShortElement' => array('shape' => 'value', 'holds' => 'id', 'on_delete' => 'set', 'set_to' => 0,
+				'describe' => 'short addresses will no longer be taken from it'),
 		),
 	),
 

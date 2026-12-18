@@ -1312,6 +1312,10 @@ define("_AM_SCREEN_APPEARANCE_INTRO_TORICH_CONFIRM", "The rich text editor may c
 define("_AM_SCREEN_SETTINGS_URLS_LEGEND", "URL for this screen");
 define("_AM_SCREEN_SETTINGS_URL_ALT", "Page address:");
 define("_AM_SCREEN_SETTINGS_URL_ALTERNATE_ELEMENT", "Identify entries based on their value in this element:");
+define("_AM_SCREEN_SETTINGS_URL_SHORT", "Use short, simple addresses for entries, such as jane-doe");
+define("_AM_SCREEN_SETTINGS_URL_SHORT_ELEMENT", "Take the short address from this element, when it has a value:");
+define("_AM_SCREEN_SETTINGS_URL_SHORT_ELEMENT_NONE", "No element");
+define("_AM_SCREEN_SETTINGS_URL_SHORT_DESC", "Short addresses use lower case letters, numbers and hyphens. They apply when an element is chosen for identifying entries. Older addresses redirect to the new ones. Give a list and the screen it shows entries in the same settings.");
 // %s is the number that was typed
 define("_AM_SCREEN_SETTINGS_URL_ALTERNATE_NUMERIC", "The alternate URL was not changed to \"%s\". It can't be only a number, because screens can already be reached at their id number.");
 

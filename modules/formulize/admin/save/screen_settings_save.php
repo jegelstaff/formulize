@@ -121,6 +121,10 @@ if($rewriteruleAddress !== '' AND $rewriteruleAddress === (string) $screen->getV
 	$screen->setVar('rewriteruleAddress', $rewriteruleAddress);
 }
 $screen->setVar('rewriteruleElement', intval($screens['rewriteruleElement']));
+if(isset($screens['rewriteruleShortElement'])) { // left alone when the screen was saved from a page without these fields
+	$screen->setVar('rewriteruleSimple', empty($screens['rewriteruleSimple']) ? 0 : 1);
+	$screen->setVar('rewriteruleShortElement', intval($screens['rewriteruleShortElement']));
+}
 
 if(!$sid = $screen_handler->insert($screen)) {
   print "Error: could not save the screen properly: ".$xoopsDB->error();

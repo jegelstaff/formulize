@@ -788,6 +788,10 @@ define("_AM_SCREEN_APPEARANCE_INTRO_TORICH_CONFIRM", "L'éditeur de texte enrich
 define("_AM_SCREEN_SETTINGS_URLS_LEGEND", "URL de cet écran");
 define("_AM_SCREEN_SETTINGS_URL_ALT", "URL de cet écran :");
 define("_AM_SCREEN_SETTINGS_URL_ALTERNATE_ELEMENT", "Avec une autre URL, identifier les enregistrements selon leur valeur dans cet élément :");
+define("_AM_SCREEN_SETTINGS_URL_SHORT", "Utiliser des adresses courtes et simples pour les enregistrements, comme jeanne-tremblay");
+define("_AM_SCREEN_SETTINGS_URL_SHORT_ELEMENT", "Tirer l’adresse courte de cet élément, lorsqu’il a une valeur :");
+define("_AM_SCREEN_SETTINGS_URL_SHORT_ELEMENT_NONE", "Aucun élément");
+define("_AM_SCREEN_SETTINGS_URL_SHORT_DESC", "Les adresses courtes contiennent des lettres minuscules, des chiffres et des traits d’union. Elles s’appliquent lorsqu’un élément est choisi pour identifier les enregistrements. Les anciennes adresses redirigent vers les nouvelles. Donnez les mêmes réglages à une liste et à l’écran qui affiche ses enregistrements.");
 
 define("_AM_SCREEN_SETTINGS_PHP_LEGEND", "Code PHP pour inclure cet écran n'importe où");
 define("_AM_SCREEN_SETTINGS_PHP_DESC", "Vous pouvez intégrer cet écran dans n'importe quelle application PHP ou page web hébergée sur le même serveur web.");

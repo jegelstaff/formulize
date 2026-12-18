@@ -290,12 +290,27 @@ CREATE TABLE `formulize_screen` (
   `pagewidth` varchar(10) NOT NULL default 'look',
   `toptext` text NULL,
   `toptextcode` tinyint(1) NOT NULL default 0,
+  `rewriteruleSimple` tinyint(1) NOT NULL default 0,
+  `rewriteruleShortElement` smallint(5) unsigned NOT NULL default 0,
 	FULLTEXT i_rewrite (`rewriteruleAddress`),
 	INDEX i_fid (`fid`),
 	INDEX i_frid (`frid`),
   FULLTEXT i_screen_handle (`screen_handle`),
   PRIMARY KEY  (`sid`)
 
+) ENGINE=InnoDB;
+
+CREATE TABLE `formulize_url_addresses` (
+  `address_id` int(11) unsigned NOT NULL auto_increment,
+  `element_id` smallint(5) unsigned NOT NULL,
+  `short_element_id` smallint(5) unsigned NOT NULL default 0,
+  `entry_id` int(11) unsigned NOT NULL,
+  `address` varchar(100) NOT NULL,
+  `source` varchar(255) NOT NULL default '',
+  `is_current` tinyint(1) NOT NULL default 1,
+  PRIMARY KEY (`address_id`),
+  UNIQUE KEY i_address (`element_id`, `short_element_id`, `address`),
+  INDEX i_entry (`element_id`, `short_element_id`, `entry_id`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE formulize_notification_conditions (
