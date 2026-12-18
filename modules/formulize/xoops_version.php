@@ -39,7 +39,7 @@ $modversion = array(
 	'license' => "GPL-2.0",
 	'image' => "images/formulize.gif",
 	'dirname' => "formulize",
-	'dbversion' => 40,
+	'dbversion' => 42,
 	'onUpdate' => "include/on_update.php"
 );
 
@@ -73,6 +73,8 @@ $modversion['tables'] = array(
 	"formulize_screen_template",
   "formulize_screen_calendar",
   "formulize_screen_map",
+	"formulize_screen_photogallery",
+	"formulize_url_addresses",
 	"formulize_entry_owner_groups",
 	"formulize_application_form_link",
 	"formulize_applications",
@@ -111,6 +113,7 @@ $modversion['formulize_exportable_tables'] = array(
 	"formulize_screen_template",
     "formulize_screen_calendar",
     "formulize_screen_map",
+	"formulize_screen_photogallery",
     "formulize_entry_owner_groups",
 	"formulize_application_form_link",
 	"formulize_applications",
@@ -224,6 +227,31 @@ $modversion['formulize_element_references'] = array(
 		),
 	),
 
+	'formulize_screen_photogallery' => array(
+		'key' => 'sid',
+		'section' => '_AM_ELE_USAGE_SECTION_PHOTOGALLERY_SCREENS',
+		'label' => '{title} (screen {sid})',
+		'joins' => array(array('table' => 'formulize_screen', 'on' => array('sid' => 'sid'), 'columns' => array('title' => 'title'))),
+		'columns' => array(
+			'photo_element' => array('shape' => 'value', 'holds' => 'either', 'on_delete' => 'set', 'set_to' => '',
+				'describe' => 'the photo, which the gallery cannot be drawn without'),
+			'caption_element' => array('shape' => 'value', 'holds' => 'either', 'on_delete' => 'set', 'set_to' => '',
+				'describe' => 'the caption of each photo'),
+			'credit_element' => array('shape' => 'value', 'holds' => 'either', 'on_delete' => 'set', 'set_to' => '',
+				'describe' => 'the credit of each photo'),
+			'sort_element' => array('shape' => 'value', 'holds' => 'either', 'on_delete' => 'set', 'set_to' => '',
+				'describe' => 'the order of the photos'),
+			'date_element' => array('shape' => 'value', 'holds' => 'either', 'on_delete' => 'set', 'set_to' => '',
+				'describe' => 'the date shown above the photos'),
+			'description_element' => array('shape' => 'value', 'holds' => 'either', 'on_delete' => 'set', 'set_to' => '',
+				'describe' => 'the description shown above the photos'),
+			'link_element' => array('shape' => 'value', 'holds' => 'either', 'on_delete' => 'set', 'set_to' => '',
+				'describe' => 'the related link shown above and below the photos'),
+			'fundamental_filters' => array('shape' => 'conditions', 'holds' => 'either', 'on_delete' => 'remove',
+				'describe' => 'a rule for which photos are shown'),
+		),
+	),
+
 	'formulize_screen_multipage' => array(
 		'key' => 'sid',
 		'section' => '_AM_ELE_USAGE_SECTION_FORM_SCREENS',
@@ -254,6 +282,8 @@ $modversion['formulize_element_references'] = array(
 		'columns' => array(
 			'rewriteruleElement' => array('shape' => 'value', 'holds' => 'id', 'on_delete' => 'set', 'set_to' => 0,
 				'describe' => 'the address will go back to using the entry id'),
+			'rewriteruleShortElement' => array('shape' => 'value', 'holds' => 'id', 'on_delete' => 'set', 'set_to' => 0,
+				'describe' => 'short addresses will no longer be taken from it'),
 		),
 	),
 
@@ -566,6 +596,16 @@ $modversion['table_metadata'] = array(
         )
     ),
     "formulize_screen_template" => array(
+        "fields" => array(),
+        "joins" => array(
+            array(
+                "join_table" => "formulize_screen",
+                "join_field" => array("sid", "sid"),
+                "field" => "title"
+            )
+        )
+    ),
+		"formulize_screen_photogallery" => array(
         "fields" => array(),
         "joins" => array(
             array(
@@ -1049,6 +1089,9 @@ $modversion['templates'][] = array(
 	'description' => '');
 $modversion['templates'][] = array(
 	'file' => 'admin/element_options_delimiter_choice.html',
+    'description' => '');
+$modversion['templates'][] = array(
+	'file' => 'admin/screen_photogallery.html',
     'description' => '');
 $modversion['templates'][] = array(
 	'file' => 'admin/screen_map.html',

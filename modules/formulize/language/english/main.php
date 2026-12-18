@@ -1015,3 +1015,32 @@ define("_formulize_SEARCHBOX_CLEAR", "Clear the values picked");
 define("_formulize_SEARCHBOX_ERROR", "The values could not be found. You can still search for what you typed.");
 // a value offered in a list's filters that has the same text as another, followed by the number of the entry it comes from, so they can be told apart
 define("_formulize_QSF_DUPLICATE_LABEL", "%1\$s (%2\$s)");
+
+// Photo Gallery screens
+define("_formulize_PHOTOGALLERY_NO_PHOTO_ELEMENT", "This gallery has no photo element chosen yet.");
+define("_formulize_PHOTOGALLERY_NONE_TITLE", "No photos yet");
+define("_formulize_PHOTOGALLERY_NONE", "There are no photos to show in this gallery yet.");
+define("_formulize_PHOTOGALLERY_SIZE_LABEL", "Thumbnail size");
+define("_formulize_PHOTOGALLERY_SIZE_STANDARD", "Standard");
+define("_formulize_PHOTOGALLERY_SIZE_LARGE", "Large");
+define("_formulize_PHOTOGALLERY_PHOTO_N", "Photo %s");
+define("_formulize_PHOTOGALLERY_CREDIT", "Photo: %s");
+define("_formulize_PHOTOGALLERY_CREDIT_LINE", "Photos by %s.");
+define("_formulize_PHOTOGALLERY_CREDIT_LAST", "%1\$s and %2\$s"); // the names in a credit line, then the last one
+
+// Profile pages for Activities, Publications, People and Partners (the left column and the date line)
+define("_formulize_PROFILE_ON_THIS_PAGE", "On this page");
+define("_formulize_PROFILE_PARTNERS", "In partnership with");
+define("_formulize_PROFILE_WHEN_WHERE", "When and where");
+// Publication page: heading of the Recommendations section
+define("_formulize_PUB_RECOMMENDATIONS", "Recommendations");
+// Publication page: the line under the byline for each role in the Publication Contributors form
+define("_formulize_PUB_ROLE_AUTHOR", "Written by");
+define("_formulize_PUB_ROLE_EDITOR", "Edited by");
+define("_formulize_PUB_ROLE_COCHAIR", "Co-chaired by");
+define("_formulize_PUB_ROLE_FOREWORD", "Foreword by");
+define("_formulize_PUB_ROLE_PREFACE", "Preface by");
+define("_formulize_PUB_ROLE_INTRODUCTION", "Introduction by");
+define("_formulize_PUB_ROLE_TRANSLATOR", "Translated by");
+define("_formulize_PUB_ROLE_SPEAKER", "Presented by");
+define("_formulize_PUB_ROLE_CONTRIBUTOR", "With contributions from");

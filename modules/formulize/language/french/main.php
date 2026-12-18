@@ -800,4 +800,34 @@ define("_formulize_GMM_PENDING_ADDITIONS", "Ajouts en attente (enregistrés avec
 define("_formulize_GMM_REGISTERED_USERS_FIXED", "Tous les comptes font toujours partie de ce groupe, donc personne ne peut y être ajouté ni en être retiré."); // remplace Retirer et Ajouter des membres pour le groupe Registered Users
 
 
+// Écrans Galerie de photos
+define("_formulize_PHOTOGALLERY_NO_PHOTO_ELEMENT", "Aucun élément photo n'est encore choisi pour cette galerie.");
+define("_formulize_PHOTOGALLERY_NONE_TITLE", "Pas encore de photos");
+define("_formulize_PHOTOGALLERY_NONE", "Il n'y a pas encore de photos à montrer dans cette galerie.");
+define("_formulize_PHOTOGALLERY_SIZE_LABEL", "Taille des vignettes");
+define("_formulize_PHOTOGALLERY_SIZE_STANDARD", "Standard");
+define("_formulize_PHOTOGALLERY_SIZE_LARGE", "Grande");
+define("_formulize_PHOTOGALLERY_PHOTO_N", "Photo %s");
+define("_formulize_PHOTOGALLERY_CREDIT", "Photo : %s");
+define("_formulize_PHOTOGALLERY_CREDIT_LINE", "Photos : %s.");
+define("_formulize_PHOTOGALLERY_CREDIT_LAST", "%1\$s et %2\$s");
+
+// Profile pages for Activities, Publications, People and Partners (the left column and the date line)
+define("_formulize_PROFILE_ON_THIS_PAGE", "Sur cette page");
+define("_formulize_PROFILE_PARTNERS", "En partenariat avec");
+define("_formulize_PROFILE_WHEN_WHERE", "Quand et où");
+
+// Publication page: heading of the Recommendations section
+define("_formulize_PUB_RECOMMENDATIONS", "Recommandations");
+// Publication page: the line under the byline for each role in the Publication Contributors form
+define("_formulize_PUB_ROLE_AUTHOR", "Rédigé par");
+define("_formulize_PUB_ROLE_EDITOR", "Sous la direction de");
+define("_formulize_PUB_ROLE_COCHAIR", "Coprésidé par");
+define("_formulize_PUB_ROLE_FOREWORD", "Avant-propos de");
+define("_formulize_PUB_ROLE_PREFACE", "Préface de");
+define("_formulize_PUB_ROLE_INTRODUCTION", "Introduction de");
+define("_formulize_PUB_ROLE_TRANSLATOR", "Traduit par");
+define("_formulize_PUB_ROLE_SPEAKER", "Présenté par");
+define("_formulize_PUB_ROLE_CONTRIBUTOR", "Avec la collaboration de");
+
 include_once XOOPS_ROOT_PATH.'/modules/formulize/language/english/main.php';

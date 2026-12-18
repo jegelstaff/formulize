@@ -51,6 +51,10 @@ class formulizeScreen extends FormulizeObject {
 		$this->initVar('rewriteruleAddress', XOBJ_DTYPE_TXTBOX, '', false, 255);
         $this->initVar('embedOrigins', XOBJ_DTYPE_TXTBOX, '', false, 1000);
         $this->initVar('rewriteruleElement', XOBJ_DTYPE_INT, '', true);
+        // short addresses: whether entries are named in addresses by a readable form of their value, and an
+        // optional element where someone can type the text to use instead. See class/urlAddresses.php
+        $this->initVar('rewriteruleSimple', XOBJ_DTYPE_INT, 0, false);
+        $this->initVar('rewriteruleShortElement', XOBJ_DTYPE_INT, 0, false);
         // the screen's Appearance tab: the look the screen's page is shown with ('' is the site's look),
         // how wide the page can be ('look', as the look sets it, or 'full'), and the introductory text
         // the default templates print above the screen's content, which is markup the administrator
@@ -793,9 +797,9 @@ class formulizeScreenHandler {
         }
         $toptextcode = $toptextcode ? 1 : 0;
         if (!$sid) {
-            $sql = sprintf("INSERT INTO %s (screen_handle, title, fid, frid, type, useToken, anonNeedsPasscode, theme, rewriteruleAddress, rewriteruleElement, embedOrigins, look, pagewidth, toptext, toptextcode) VALUES (%s, %s, %u, %d, %s, %u, %u, %s, %s, %u, %s, %s, %s, %s, %u)", $this->db->prefix('formulize_screen'), $this->db->quoteString($screen_handle), $this->db->quoteString($title), $fid, $frid, $this->db->quoteString($type), $useToken, $anonNeedsPasscode, $this->db->quoteString($theme), $this->db->quoteString($rewriteruleAddress), $rewriteruleElement, $this->db->quoteString($embedOrigins), $this->db->quoteString($look), $this->db->quoteString($pagewidth), $this->db->quoteString($toptext), $toptextcode);
+            $sql = sprintf("INSERT INTO %s (screen_handle, title, fid, frid, type, useToken, anonNeedsPasscode, theme, rewriteruleAddress, rewriteruleElement, embedOrigins, look, pagewidth, toptext, toptextcode, rewriteruleSimple, rewriteruleShortElement) VALUES (%s, %s, %u, %d, %s, %u, %u, %s, %s, %u, %s, %s, %s, %s, %u, %u, %u)", $this->db->prefix('formulize_screen'), $this->db->quoteString($screen_handle), $this->db->quoteString($title), $fid, $frid, $this->db->quoteString($type), $useToken, $anonNeedsPasscode, $this->db->quoteString($theme), $this->db->quoteString($rewriteruleAddress), $rewriteruleElement, $this->db->quoteString($embedOrigins), $this->db->quoteString($look), $this->db->quoteString($pagewidth), $this->db->quoteString($toptext), $toptextcode, $rewriteruleSimple, $rewriteruleShortElement);
         } else {
-            $sql = sprintf("UPDATE %s SET screen_handle = %s, title = %s, fid = %u, frid = %d, type = %s, useToken = %u, anonNeedsPasscode = %u, theme = %s, rewriteruleAddress = %s, rewriteruleElement = %u, embedOrigins = %s, look = %s, pagewidth = %s, toptext = %s, toptextcode = %u WHERE sid = %u", $this->db->prefix('formulize_screen'), $this->db->quoteString($screen_handle), $this->db->quoteString($title), $fid, $frid, $this->db->quoteString($type), $useToken, $anonNeedsPasscode, $this->db->quoteString($theme), $this->db->quoteString($rewriteruleAddress), $rewriteruleElement, $this->db->quoteString($embedOrigins), $this->db->quoteString($look), $this->db->quoteString($pagewidth), $this->db->quoteString($toptext), $toptextcode, $sid);
+            $sql = sprintf("UPDATE %s SET screen_handle = %s, title = %s, fid = %u, frid = %d, type = %s, useToken = %u, anonNeedsPasscode = %u, theme = %s, rewriteruleAddress = %s, rewriteruleElement = %u, embedOrigins = %s, look = %s, pagewidth = %s, toptext = %s, toptextcode = %u, rewriteruleSimple = %u, rewriteruleShortElement = %u WHERE sid = %u", $this->db->prefix('formulize_screen'), $this->db->quoteString($screen_handle), $this->db->quoteString($title), $fid, $frid, $this->db->quoteString($type), $useToken, $anonNeedsPasscode, $this->db->quoteString($theme), $this->db->quoteString($rewriteruleAddress), $rewriteruleElement, $this->db->quoteString($embedOrigins), $this->db->quoteString($look), $this->db->quoteString($pagewidth), $this->db->quoteString($toptext), $toptextcode, $rewriteruleSimple, $rewriteruleShortElement, $sid);
         }
 				if($force){
 					$result = $this->db->queryF($sql);
