@@ -94,6 +94,9 @@ class FormulizeObject extends XoopsObject {
 				'columns',
 				'fundamental_filters'
 			],
+			'formulize_screen_photogallery' => [
+				'fundamental_filters'
+			],
 			'formulize_screen_calendar' => [
 				'datasets'
 			],

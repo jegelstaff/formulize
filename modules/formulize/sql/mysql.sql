@@ -512,6 +512,28 @@ CREATE TABLE `formulize_screen_map` (
   PRIMARY KEY (`sid`)
 ) ENGINE=InnoDB;
 
+CREATE TABLE `formulize_screen_photogallery` (
+  `sid` int(11) NOT NULL,
+  `photo_element` varchar(255) DEFAULT NULL,
+  `caption_element` varchar(255) DEFAULT NULL,
+  `credit_element` varchar(255) DEFAULT NULL,
+  `sort_element` varchar(255) DEFAULT NULL,
+  `gallery_title` varchar(255) DEFAULT NULL,
+  `thumbnail_size` varchar(20) NOT NULL DEFAULT 'standard',
+  `picked_entries` text DEFAULT NULL,
+  `fundamental_filters` text DEFAULT NULL,
+  `viewer_source` varchar(20) NOT NULL DEFAULT 'cdn',
+  `details_form` int(11) NOT NULL DEFAULT 0,
+  `details_entry` int(11) NOT NULL DEFAULT 0,
+  `date_element` varchar(255) DEFAULT NULL,
+  `description_element` varchar(255) DEFAULT NULL,
+  `link_element` varchar(255) DEFAULT NULL,
+  `link_screen` int(11) NOT NULL DEFAULT 0,
+  `link_label` varchar(255) DEFAULT NULL,
+  `show_credit_line` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`sid`)
+) ENGINE=InnoDB;
+
 CREATE TABLE formulize_screen_template (
   templateid int(11) NOT NULL auto_increment,
   sid int(11) NOT NULL default 0,

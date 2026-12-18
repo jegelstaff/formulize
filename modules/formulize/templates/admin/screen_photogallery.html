@@ -1,0 +1,185 @@
+<{* form elements must be named with their object name hyphen field name *}>
+<{* securitytoken should be part of the form *}>
+<{* formulize_admin_handler and formulize_admin_key tell the save system which file saves this form, and what key to update *}>
+
+<form id="form-<{$number}>" class="formulize-admin-form">
+<{$securitytoken}>
+<input type="hidden" name="formulize_admin_handler" value="screen_photogallery">
+<input type="hidden" name="formulize_admin_key" value="<{$content.sid}>">
+<input type="hidden" class="ffdelete" name="ffdelete" value="">
+<input type="hidden" name="reload_photogallery_screen_page" value="">
+
+<div class="panel-content content">
+
+  <fieldset>
+    <legend><{$smarty.const._AM_PHOTOGALLERY_ELEMENTS_LEGEND}></legend>
+    <div class="form-item">
+      <label for="screens-photo_element"><{$smarty.const._AM_PHOTOGALLERY_PHOTO_ELEMENT_LABEL}></label>
+      <select id="screens-photo_element" name="screens-photo_element" size="1">
+        <option value=""><{$smarty.const._AM_PHOTOGALLERY_SELECT_DEFAULT}></option>
+        <{html_options options=$content.elementoptions selected=$content.photo_element}>
+      </select>
+      <div class="description"><{$smarty.const._AM_PHOTOGALLERY_PHOTO_ELEMENT_DESC}></div>
+    </div>
+    <br>
+    <div class="form-item">
+      <label for="screens-caption_element"><{$smarty.const._AM_PHOTOGALLERY_CAPTION_ELEMENT_LABEL}></label>
+      <select id="screens-caption_element" name="screens-caption_element" size="1">
+        <option value=""><{$smarty.const._AM_PHOTOGALLERY_NONE_DEFAULT}></option>
+        <{html_options options=$content.elementoptions selected=$content.caption_element}>
+      </select>
+      <div class="description"><{$smarty.const._AM_PHOTOGALLERY_CAPTION_ELEMENT_DESC}></div>
+    </div>
+    <br>
+    <div class="form-item">
+      <label for="screens-credit_element"><{$smarty.const._AM_PHOTOGALLERY_CREDIT_ELEMENT_LABEL}></label>
+      <select id="screens-credit_element" name="screens-credit_element" size="1">
+        <option value=""><{$smarty.const._AM_PHOTOGALLERY_NONE_DEFAULT}></option>
+        <{html_options options=$content.elementoptions selected=$content.credit_element}>
+      </select>
+      <div class="description"><{$smarty.const._AM_PHOTOGALLERY_CREDIT_ELEMENT_DESC}></div>
+    </div>
+    <br>
+    <div class="form-item">
+      <label for="screens-sort_element"><{$smarty.const._AM_PHOTOGALLERY_SORT_ELEMENT_LABEL}></label>
+      <select id="screens-sort_element" name="screens-sort_element" size="1">
+        <option value=""><{$smarty.const._AM_PHOTOGALLERY_NONE_DEFAULT}></option>
+        <{html_options options=$content.elementoptions selected=$content.sort_element}>
+      </select>
+      <div class="description"><{$smarty.const._AM_PHOTOGALLERY_SORT_ELEMENT_DESC}></div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend><{$smarty.const._AM_PHOTOGALLERY_WHICH_LEGEND}></legend>
+    <div class="form-item clear-both">
+      <h3><{$smarty.const._AM_PHOTOGALLERY_RULES_HEADING}></h3>
+      <div id='fundamentalfilters'>
+        <br>
+        <{$content.fundamentalfilters}>
+      </div>
+      <div class='description'><{$smarty.const._AM_PHOTOGALLERY_RULES_DESC}></div>
+    </div>
+    <br><hr>
+    <div class="form-item">
+      <label for="screens-picked_entries"><{$smarty.const._AM_PHOTOGALLERY_PICKED_LABEL}></label>
+      <textarea id="screens-picked_entries" name="screens-picked_entries" rows="3" cols="60"><{$content.picked_entries}></textarea>
+      <div class="description"><{$smarty.const._AM_PHOTOGALLERY_PICKED_DESC}></div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend><{$smarty.const._AM_PHOTOGALLERY_AROUND_LEGEND}></legend>
+    <p><{$smarty.const._AM_PHOTOGALLERY_AROUND_INTRO}></p>
+    <br>
+    <div class="form-item">
+      <label for="screens-details_form"><{$smarty.const._AM_PHOTOGALLERY_DETAILS_FORM_LABEL}></label>
+      <select id="screens-details_form" name="screens-details_form" size="1">
+        <option value=""><{$smarty.const._AM_PHOTOGALLERY_NONE_DEFAULT}></option>
+        <{html_options options=$content.formoptions selected=$content.details_form}>
+      </select>
+      <div class="description"><{$smarty.const._AM_PHOTOGALLERY_DETAILS_FORM_DESC}></div>
+    </div>
+    <br>
+    <div class="form-item">
+      <label for="screens-details_entry"><{$smarty.const._AM_PHOTOGALLERY_DETAILS_ENTRY_LABEL}></label>
+      <input type="text" id="screens-details_entry" name="screens-details_entry" size="8" value="<{if $content.details_entry}><{$content.details_entry}><{/if}>">
+      <div class="description"><{$smarty.const._AM_PHOTOGALLERY_DETAILS_ENTRY_DESC}></div>
+    </div>
+    <br>
+    <div class="form-item">
+      <label for="screens-date_element"><{$smarty.const._AM_PHOTOGALLERY_DATE_ELEMENT_LABEL}></label>
+      <select id="screens-date_element" name="screens-date_element" size="1">
+        <option value=""><{$smarty.const._AM_PHOTOGALLERY_NONE_DEFAULT}></option>
+        <{html_options options=$content.detailselementoptions selected=$content.date_element}>
+      </select>
+      <div class="description"><{$smarty.const._AM_PHOTOGALLERY_DATE_ELEMENT_DESC}></div>
+    </div>
+    <br>
+    <div class="form-item">
+      <label for="screens-description_element"><{$smarty.const._AM_PHOTOGALLERY_DESC_ELEMENT_LABEL}></label>
+      <select id="screens-description_element" name="screens-description_element" size="1">
+        <option value=""><{$smarty.const._AM_PHOTOGALLERY_NONE_DEFAULT}></option>
+        <{html_options options=$content.detailselementoptions selected=$content.description_element}>
+      </select>
+      <div class="description"><{$smarty.const._AM_PHOTOGALLERY_DESC_ELEMENT_DESC}></div>
+    </div>
+    <br>
+    <div class="form-item">
+      <label for="screens-link_element"><{$smarty.const._AM_PHOTOGALLERY_LINK_ELEMENT_LABEL}></label>
+      <select id="screens-link_element" name="screens-link_element" size="1">
+        <option value=""><{$smarty.const._AM_PHOTOGALLERY_NONE_DEFAULT}></option>
+        <{html_options options=$content.detailselementoptions selected=$content.link_element}>
+      </select>
+      <div class="description"><{$smarty.const._AM_PHOTOGALLERY_LINK_ELEMENT_DESC}></div>
+    </div>
+    <br>
+    <div class="form-item">
+      <label for="screens-link_screen"><{$smarty.const._AM_PHOTOGALLERY_LINK_SCREEN_LABEL}></label>
+      <select id="screens-link_screen" name="screens-link_screen" size="1">
+        <option value=""><{$smarty.const._AM_PHOTOGALLERY_NONE_DEFAULT}></option>
+        <{html_options options=$content.linkscreenoptions selected=$content.link_screen}>
+      </select>
+      <div class="description"><{$smarty.const._AM_PHOTOGALLERY_LINK_SCREEN_DESC}></div>
+    </div>
+    <br>
+    <div class="form-item">
+      <label for="screens-link_label"><{$smarty.const._AM_PHOTOGALLERY_LINK_LABEL_LABEL}></label>
+      <input type="text" id="screens-link_label" name="screens-link_label" style="width:100%" value="<{$content.link_label}>">
+      <div class="description"><{$smarty.const._AM_PHOTOGALLERY_LINK_LABEL_DESC}></div>
+    </div>
+    <br>
+    <div class="form-item">
+      <label for="screens-show_credit_line"><input type="checkbox" id="screens-show_credit_line" name="screens-show_credit_line" value="1"<{if $content.show_credit_line}> checked<{/if}>> <{$smarty.const._AM_PHOTOGALLERY_CREDIT_LINE_LABEL}></label>
+      <div class="description"><{$smarty.const._AM_PHOTOGALLERY_CREDIT_LINE_DESC}></div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend><{$smarty.const._AM_PHOTOGALLERY_DISPLAY_LEGEND}></legend>
+    <div class="form-item">
+      <label for="screens-gallery_title"><{$smarty.const._AM_PHOTOGALLERY_TITLE_LABEL}></label>
+      <input type="text" id="screens-gallery_title" name="screens-gallery_title" style="width:100%" value="<{$content.gallery_title}>">
+      <div class="description"><{$smarty.const._AM_PHOTOGALLERY_TITLE_DESC}></div>
+    </div>
+    <br>
+    <div class="form-item">
+      <label for="screens-thumbnail_size"><{$smarty.const._AM_PHOTOGALLERY_THUMB_SIZE_LABEL}></label>
+      <select id="screens-thumbnail_size" name="screens-thumbnail_size" size="1">
+        <option value="standard"<{if $content.thumbnail_size != 'large'}> selected<{/if}>><{$smarty.const._AM_PHOTOGALLERY_THUMB_STANDARD}></option>
+        <option value="large"<{if $content.thumbnail_size == 'large'}> selected<{/if}>><{$smarty.const._AM_PHOTOGALLERY_THUMB_LARGE}></option>
+      </select>
+    </div>
+    <br>
+    <div class="form-item">
+      <label for="screens-viewer_source"><{$smarty.const._AM_PHOTOGALLERY_VIEWER_LABEL}></label>
+      <select id="screens-viewer_source" name="screens-viewer_source" size="1">
+        <option value="cdn"<{if $content.viewer_source != 'local'}> selected<{/if}>><{$smarty.const._AM_PHOTOGALLERY_VIEWER_CDN}></option>
+        <option value="local"<{if $content.viewer_source == 'local'}> selected<{/if}>><{$smarty.const._AM_PHOTOGALLERY_VIEWER_LOCAL}></option>
+      </select>
+    </div>
+  </fieldset>
+
+</div>
+</form>
+
+<script type='text/javascript'>
+  // the choices below these depend on them, so save and reload when they change
+  $("#screens-details_form, #screens-link_element").change(function () {
+    $("[name=reload_photogallery_screen_page]").val(1);
+    $(".savebutton").click();
+  });
+
+  $("div#fundamentalfilters > input[name=addcon]").click(function () {
+    $("[name=reload_photogallery_screen_page]").val(1);
+    $(".savebutton").click();
+    return false;
+  });
+
+  $("div#fundamentalfilters > a.conditionsdelete").click(function () {
+    $(".ffdelete").val($(this).attr('target'));
+    $("[name=reload_photogallery_screen_page]").val(1);
+    $(".savebutton").click();
+    return false;
+  });
+</script>

@@ -1015,3 +1015,15 @@ define("_formulize_SEARCHBOX_CLEAR", "Clear the values picked");
 define("_formulize_SEARCHBOX_ERROR", "The values could not be found. You can still search for what you typed.");
 // a value offered in a list's filters that has the same text as another, followed by the number of the entry it comes from, so they can be told apart
 define("_formulize_QSF_DUPLICATE_LABEL", "%1\$s (%2\$s)");
+
+// Photo Gallery screens
+define("_formulize_PHOTOGALLERY_NO_PHOTO_ELEMENT", "This gallery has no photo element chosen yet.");
+define("_formulize_PHOTOGALLERY_NONE_TITLE", "No photos yet");
+define("_formulize_PHOTOGALLERY_NONE", "There are no photos to show in this gallery yet.");
+define("_formulize_PHOTOGALLERY_SIZE_LABEL", "Thumbnail size");
+define("_formulize_PHOTOGALLERY_SIZE_STANDARD", "Standard");
+define("_formulize_PHOTOGALLERY_SIZE_LARGE", "Large");
+define("_formulize_PHOTOGALLERY_PHOTO_N", "Photo %s");
+define("_formulize_PHOTOGALLERY_CREDIT", "Photo: %s");
+define("_formulize_PHOTOGALLERY_CREDIT_LINE", "Photos by %s.");
+define("_formulize_PHOTOGALLERY_CREDIT_LAST", "%1\$s and %2\$s"); // the names in a credit line, then the last one

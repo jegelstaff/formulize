@@ -1050,4 +1050,51 @@ define("_AM_FORMULIZE_JS_LYRIS_SUMMARY_TEMPLATE_SCREENS", "%s écrans de type te
 define("_AM_FORMULIZE_JS_LYRIS_SUMMARY_TEMPLATE_SCREENS_ONE", "1 écran de type template reçoit une copie de son code et de son template pour Lyris, car il n'a rien d'autre à utiliser dans ce thème.");
 define("_AM_MAP_FILTER_BUTTON_DEFAULT", "Filtrer");
 
+// Écrans Galerie de photos
+define("_AM_ELE_USAGE_SECTION_PHOTOGALLERY_SCREENS", "Dans ces écrans de galerie de photos");
+define("_AM_SCREEN_SETTINGS_KIND_PHOTOGALLERY", "Galerie de photos");
+define("_AM_PHOTOGALLERY_AROUND_LEGEND", "Au-dessus et au-dessous des photos");
+define("_AM_PHOTOGALLERY_AROUND_INTRO", "Choisissez une entrée qui décrit cette galerie, et les éléments à montrer. Ce qui est vide est omis. L'entrée n'est montrée qu'aux personnes qui ont le droit de la voir.");
+define("_AM_PHOTOGALLERY_DETAILS_FORM_LABEL", "Formulaire qui décrit la galerie");
+define("_AM_PHOTOGALLERY_DETAILS_FORM_DESC", "Souvent un autre formulaire que celui des photos, par exemple une liste de galeries ou d'activités.");
+define("_AM_PHOTOGALLERY_DETAILS_ENTRY_LABEL", "Numéro de l'entrée");
+define("_AM_PHOTOGALLERY_DETAILS_ENTRY_DESC", "L'entrée de ce formulaire qui décrit cette galerie.");
+define("_AM_PHOTOGALLERY_DATE_ELEMENT_LABEL", "Élément date");
+define("_AM_PHOTOGALLERY_DATE_ELEMENT_DESC", "Affiché sous le titre.");
+define("_AM_PHOTOGALLERY_DESC_ELEMENT_LABEL", "Élément description");
+define("_AM_PHOTOGALLERY_DESC_ELEMENT_DESC", "Affiché sous la date.");
+define("_AM_PHOTOGALLERY_LINK_ELEMENT_LABEL", "Élément du lien associé");
+define("_AM_PHOTOGALLERY_LINK_ELEMENT_DESC", "Un élément lié (le lien mène à l'entrée désignée) ou un élément texte contenant une adresse web. Affiché au-dessus et au-dessous des photos.");
+define("_AM_PHOTOGALLERY_LINK_SCREEN_LABEL", "Écran qui montre l'entrée liée");
+define("_AM_PHOTOGALLERY_LINK_SCREEN_DESC", "Pour un élément lié. Sans écran, le nom est affiché sans lien.");
+define("_AM_PHOTOGALLERY_LINK_LABEL_LABEL", "Texte avant le lien");
+define("_AM_PHOTOGALLERY_LINK_LABEL_DESC", "Par exemple : Retour à l'activité :");
+define("_AM_PHOTOGALLERY_CREDIT_LINE_LABEL", "Montrer une ligne de crédits au-dessus des photos");
+define("_AM_PHOTOGALLERY_CREDIT_LINE_DESC", "Nomme toutes les personnes de l'élément crédit des photos affichées, par exemple « Photos : A, B et C. »");
+define("_AM_PHOTOGALLERY_ELEMENTS_LEGEND", "Éléments des photos");
+define("_AM_PHOTOGALLERY_PHOTO_ELEMENT_LABEL", "Élément photo");
+define("_AM_PHOTOGALLERY_PHOTO_ELEMENT_DESC", "L'élément de téléversement de fichier qui contient chaque photo.");
+define("_AM_PHOTOGALLERY_CAPTION_ELEMENT_LABEL", "Élément légende");
+define("_AM_PHOTOGALLERY_CAPTION_ELEMENT_DESC", "Facultatif. Affiché dans la visionneuse, et utilisé comme description de la photo pour les lecteurs d'écran.");
+define("_AM_PHOTOGALLERY_CREDIT_ELEMENT_LABEL", "Élément crédit");
+define("_AM_PHOTOGALLERY_CREDIT_ELEMENT_DESC", "Facultatif. Affiché dans la visionneuse sous la forme « Photo : nom ».");
+define("_AM_PHOTOGALLERY_SORT_ELEMENT_LABEL", "Trier par");
+define("_AM_PHOTOGALLERY_SORT_ELEMENT_DESC", "Facultatif. Les photos suivent l'ordre de cet élément, ou l'ordre dans lequel elles ont été ajoutées.");
+define("_AM_PHOTOGALLERY_NONE_DEFAULT", "Aucun");
+define("_AM_PHOTOGALLERY_SELECT_DEFAULT", "Choisir un élément");
+define("_AM_PHOTOGALLERY_DISPLAY_LEGEND", "Affichage");
+define("_AM_PHOTOGALLERY_TITLE_LABEL", "Titre de la galerie");
+define("_AM_PHOTOGALLERY_TITLE_DESC", "Affiché au-dessus des photos. Laissez vide pour utiliser le nom de l'écran.");
+define("_AM_PHOTOGALLERY_THUMB_SIZE_LABEL", "Taille des vignettes au départ");
+define("_AM_PHOTOGALLERY_THUMB_STANDARD", "Standard");
+define("_AM_PHOTOGALLERY_THUMB_LARGE", "Grande");
+define("_AM_PHOTOGALLERY_VIEWER_LABEL", "Provenance de la visionneuse");
+define("_AM_PHOTOGALLERY_VIEWER_CDN", "Le réseau jsDelivr (version fixée, vérifiée par empreintes d'intégrité)");
+define("_AM_PHOTOGALLERY_VIEWER_LOCAL", "La copie de ce site (libraries/lightbox3)");
+define("_AM_PHOTOGALLERY_WHICH_LEGEND", "Photos à montrer");
+define("_AM_PHOTOGALLERY_RULES_HEADING", "Règles");
+define("_AM_PHOTOGALLERY_RULES_DESC", "Les entrées qui respectent toutes ces conditions sont affichées. Sans règle et sans photo choisie ci-dessous, toutes les entrées que le visiteur peut voir sont affichées. Les règles d'accès habituelles du formulaire s'appliquent toujours : une règle ne peut jamais montrer une photo que le visiteur n'a pas le droit de voir.");
+define("_AM_PHOTOGALLERY_PICKED_LABEL", "Photos choisies à la main");
+define("_AM_PHOTOGALLERY_PICKED_DESC", "Numéros d'entrées, séparés par des virgules. Elles sont affichées après les photos que les règles retiennent, mais seulement si le visiteur a le droit de les voir. Avec des photos choisies et sans règle, seules ces photos sont affichées.");
+
 include_once XOOPS_ROOT_PATH.'/modules/formulize/language/english/admin.php'; // just to catch whatever constants might be missing

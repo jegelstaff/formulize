@@ -993,6 +993,13 @@ foreach($mapScreens as $screen) {
     $screens['map'][$i]['title'] = $screen->getVar('title');
     $i++;
 }
+$photoGalleryScreens = $screen_handler->getObjects(new Criteria('type','photoGallery'),$fid);
+$i=1;
+foreach($photoGalleryScreens as $screen) {
+    $screens['photoGallery'][$i]['sid'] = $screen->getVar('sid');
+    $screens['photoGallery'][$i]['title'] = $screen->getVar('title');
+    $i++;
+}
 $criteria_object = new Criteria('type','form');
 $legacyFormScreens = $screen_handler->getObjects($criteria_object,$fid);
 $i = 1;

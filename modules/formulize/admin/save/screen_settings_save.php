@@ -64,6 +64,8 @@ if($screens['type'] == 'multiPage') {
     $screen_handler = xoops_getmodulehandler('calendarScreen', 'formulize');
 } else if($screens['type'] == 'map') {
     $screen_handler = xoops_getmodulehandler('mapScreen', 'formulize');
+} else if($screens['type'] == 'photoGallery') {
+    $screen_handler = xoops_getmodulehandler('photoGalleryScreen', 'formulize');
 }
 
 // New forms are multi-page screens, so no new legacy form screens are made (the new screen page doesn't offer the type)
