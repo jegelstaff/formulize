@@ -402,9 +402,11 @@ class formulizeRadioElementHandler extends formulizeBaseClassForListsElementHand
 			} else {
 				$renderedElement = $form_ele1->render();
 			}
+			// the out-of-range hidden values let prepareDataForSaving() map the posted ordinal back to the value
+			// that is no longer in the option list. A read-only element posts nothing, so it doesn't need them.
 			$form_ele = new XoopsFormLabel(
 				$caption,
-				trans($renderedElement),
+				trans($renderedElement).($isDisabled ? "" : "\n".$renderedHoorvs),
 				$markupName
 			);
 			return $form_ele;

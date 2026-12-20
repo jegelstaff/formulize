@@ -668,9 +668,11 @@ class formulizeCheckboxElementHandler extends formulizeBaseClassForListsElementH
 			$renderedElement = $form_ele1->render();
 		}
 
+		// the out-of-range hidden values let prepareDataForSaving() map the posted ordinals back to the values
+		// that are no longer in the option list. A read-only element posts nothing, so it doesn't need them.
 		$form_ele = new XoopsFormLabel(
 			$caption,
-			trans($renderedElement),
+			trans($renderedElement).($isDisabled ? "" : "\n".$renderedHoorvs),
 			$markupName
 		);
 
