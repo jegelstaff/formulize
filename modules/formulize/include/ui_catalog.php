@@ -858,9 +858,12 @@ HTML
                     'fz-table' => 'On a `<table>`.',
                     'fz-table--striped' => 'Every other row shaded.',
                     'fz-table--multiline' => 'For rows whose cells hold more than a line, such as a title over a description: the cells line up at the top, with space above and below.',
+                    'fz-table--interactive' => 'Each whole row is clickable, through its `fz-table__link`, and is shaded under the pointer.',
+                    'fz-table__link' => 'The one link a row clicks through to: on the link, or on an element around it when the link is generated for you.',
                 ),
                 'notes' => array(
                     'For a table wider than its container, wrap it in an element with `fz-overflow-x-auto`.',
+                    'In an interactive table, other links and buttons in a row still work on their own.',
                 ),
                 'example' => <<<'HTML'
 <div class="fz-card fz-card--flush fz-overflow-x-auto">
