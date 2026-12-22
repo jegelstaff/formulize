@@ -15266,6 +15266,11 @@ function setTitleOfPageInTemplate($entryId = null, $renderedFormulizeScreen = nu
 			}
 		}
 		$entryDescriptor = formulize_handleRandomAndDateText($entryDescriptor);
+		// The title mixes values an admin wrote, some already escaped by getVar(), with the entry's own values, which
+		// whoever filled in the entry typed, and the themes print it inside <title> as it is. So decode every level of
+		// entities, to bring the pieces to the same state, remove tags, which would only show as text in the browser's
+		// tab, and escape once.
+		$entryDescriptor = htmlspecialchars(strip_tags(undoAllHTMLChars($entryDescriptor)));
 		$xoopsTpl->assign('xoops_pagetitle', $entryDescriptor);
 	}
 }
