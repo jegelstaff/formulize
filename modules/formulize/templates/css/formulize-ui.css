@@ -1408,8 +1408,14 @@
    still work on their own. A row without a link, such as a totals row, is left
    as it is. The shading is inside :where(), so a background utility on a cell
    still wins over it. */
+/* Safari ignores position: relative on a table row, so there the stretched link
+   would cover whatever positioned box is around the table, or the whole page,
+   and every click would go to the last row's link. The clip keeps each row's
+   link inside its own row, and changes nothing in other browsers. Anything in
+   a row that reaches outside it is clipped too. */
 .fz-table--interactive :where(tbody tr:has(.fz-table__link)) {
   position: relative;
+  clip-path: inset(0);
 }
 .fz-table--interactive :where(tbody tr:has(.fz-table__link):is(:hover, :focus-within) > :is(td, th)) {
   background: var(--fz-row-hover);
