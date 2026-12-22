@@ -1405,12 +1405,13 @@
    goes on the one link the row opens, or on an element around it when the link
    is generated for you; its click area is stretched over the row, so the row is
    a larger target, which helps on phones. Other links and controls in the row
-   still work on their own. */
-.fz-table--interactive :where(tbody tr) {
+   still work on their own. A row without a link, such as a totals row, is left
+   as it is. The shading is inside :where(), so a background utility on a cell
+   still wins over it. */
+.fz-table--interactive :where(tbody tr:has(.fz-table__link)) {
   position: relative;
 }
-.fz-table--interactive :where(tbody tr):hover > td,
-.fz-table--interactive :where(tbody tr):focus-within > td {
+.fz-table--interactive :where(tbody tr:has(.fz-table__link):is(:hover, :focus-within) > :is(td, th)) {
   background: var(--fz-row-hover);
 }
 .fz-table__link::after,

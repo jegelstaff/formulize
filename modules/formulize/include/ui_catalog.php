@@ -864,14 +864,15 @@ HTML
                 'notes' => array(
                     'For a table wider than its container, wrap it in an element with `fz-overflow-x-auto`.',
                     'In an interactive table, other links and buttons in a row still work on their own.',
+                    'In an interactive table, a row without an `fz-table__link`, such as a totals row, is not clickable and is not shaded under the pointer.',
                 ),
                 'example' => <<<'HTML'
 <div class="fz-card fz-card--flush fz-overflow-x-auto">
-  <table class="fz-table">
+  <table class="fz-table fz-table--interactive">
     <thead><tr><th>Student</th><th>School</th><th class="fz-text-end">Grade</th><th>Status</th></tr></thead>
     <tbody>
-      <tr><td>Amira Haddad</td><td>Riverside Public School</td><td class="fz-text-end fz-tabular-nums">7</td><td><span class="fz-badge fz-badge--success">Approved</span></td></tr>
-      <tr><td>Liam Chen</td><td>Lakeview Middle School</td><td class="fz-text-end fz-tabular-nums">8</td><td><span class="fz-badge fz-badge--warning">Under review</span></td></tr>
+      <tr><td><a href="#" class="fz-table__link">Amira Haddad</a></td><td>Riverside Public School</td><td class="fz-text-end fz-tabular-nums">7</td><td><span class="fz-badge fz-badge--success">Approved</span></td></tr>
+      <tr><td><a href="#" class="fz-table__link">Liam Chen</a></td><td>Lakeview Middle School</td><td class="fz-text-end fz-tabular-nums">8</td><td><span class="fz-badge fz-badge--warning">Under review</span></td></tr>
     </tbody>
   </table>
 </div>
