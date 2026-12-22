@@ -225,7 +225,11 @@ h1, h2, h3, h4, h5, h6,
 
 /* ---- Main content ---- */
 
+/* position: relative makes this the box that absolutely placed content is placed in, such as the
+   text fz-sr-only hides. Without it, that content is placed against the whole document, which
+   then grows taller than the window and scrolls as well, with a second scroll bar. */
 .lyris-main {
+  position: relative;
   flex: 1;
   overflow: auto;
   min-width: 0;
