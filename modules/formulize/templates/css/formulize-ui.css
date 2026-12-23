@@ -1401,6 +1401,37 @@
   padding-block: calc(var(--fz-spacing) * 3);
   vertical-align: top;
 }
+/* Each row is clickable, as fz-card--interactive is for a card. fz-table__link
+   goes on the one link the row opens, or on an element around it when the link
+   is generated for you; its click area is stretched over the row, so the row is
+   a larger target, which helps on phones. Other links and controls in the row
+   still work on their own. A row without a link, such as a totals row, is left
+   as it is. The shading is inside :where(), so a background utility on a cell
+   still wins over it. */
+/* Safari ignores position: relative on a table row, so there the stretched link
+   would cover whatever positioned box is around the table, or the whole page,
+   and every click would go to the last row's link. The clip keeps each row's
+   link inside its own row, and changes nothing in other browsers. Anything in
+   a row that reaches outside it is clipped too. */
+.fz-table--interactive :where(tbody tr:has(.fz-table__link)) {
+  position: relative;
+  clip-path: inset(0);
+}
+.fz-table--interactive :where(tbody tr:has(.fz-table__link):is(:hover, :focus-within) > :is(td, th)) {
+  background: var(--fz-row-hover);
+}
+.fz-table__link::after,
+.fz-table__link :where(a)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+/* the stretched link's own ::after is not a link inside the row */
+.fz-table__link:not(a)::after { content: none; }
+.fz-table--interactive :where(tbody) :where(a, button, input, select, textarea, label):where(:not(.fz-table__link, .fz-table__link a)) {
+  position: relative;
+  z-index: 1;
+}
 
 /* ---- Badge ------------------------------------------------------------------
    A short label: a status, a category, a count. The tone is in the tint and the
