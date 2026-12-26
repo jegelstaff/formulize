@@ -1,5 +1,5 @@
 const { test, expect, devices } = require('@playwright/test');
-import { login, NO_SERVICE_WORKERS } from '../../utils';
+import { login, openMainMenu, clickListAction, NO_SERVICE_WORKERS } from '../../utils';
 import { E2E_TEST_BASE_URL, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD } from '../config';
 
 // The site installed as an app (a progressive web app): the manifest, the head tags that make a page
@@ -194,6 +194,42 @@ test.describe('Installing the site as an app', () => {
 		let newWindows = 0;
 		context.on('page', () => newWindows++);
 		await Promise.all([page.waitForURL(/from=link$/), page.locator('#pwa-test-link').click({ force: true })]);
+		expect(newWindows).toBe(0);
+	});
+
+	test('in the installed app, Change columns opens in the drawer, and changes the columns of the list', async ({ page, context }) => {
+		await page.addInitScript(() => {
+			Object.defineProperty(navigator, 'standalone', { get: () => true });
+		});
+		await login(page, 'curator1', '12345');
+		await openMainMenu(page);
+		await page.locator('#mainmenu').getByRole('link', { name: 'Artifacts', exact: true }).click();
+		let newWindows = 0;
+		context.on('page', () => newWindows++);
+		const widthHeading = page.locator('#formulize-list-of-entries th').filter({ hasText: 'Width' });
+		await clickListAction(page, 'Change columns');
+		const list = page.url();
+		await expect(widthHeading).toHaveCount(0);
+
+		// Close leaves the list as it was
+		const drawer = page.locator('#formulize-drawer');
+		const popup = page.frameLocator('iframe[data-formulize-popup]');
+		await expect(popup.getByRole('button', { name: 'Change columns' })).toBeVisible();
+		await drawer.getByRole('button', { name: 'Close panel' }).click();
+		await expect(drawer).toBeHidden();
+
+		await clickListAction(page, 'Change columns');
+		const width = popup.getByRole('checkbox', { name: 'Width' });
+		await expect(popup.getByRole('button', { name: 'Change columns' })).toBeVisible();
+		const closedSections = popup.locator('details:not([open]) > summary');
+		while (await closedSections.count() > 0) {
+			await closedSections.first().click();
+		}
+		await width.check();
+		await popup.getByRole('button', { name: 'Change columns' }).click({ noWaitAfter: true });
+		await expect(widthHeading.first()).toBeVisible({ timeout: 60000 });
+		await expect(drawer).toBeHidden();
+		expect(page.url()).toBe(list);
 		expect(newWindows).toBe(0);
 	});
 

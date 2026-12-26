@@ -56,7 +56,12 @@ function importCsv($csv_name, $regfid, $validateOverride, $pkColumn=false) {
 
 				echo "<script type=\"text/javascript\">\n";
 				echo "window.opener.document.controls.forcequery.value = 1;\n";
-				echo "window.opener.showLoading();\n";
+				// in the drawer, reloading the list now would take these results away with it, so it's done when the drawer closes
+				echo "if (window.frameElement && window.frameElement.hasAttribute('data-formulize-popup')) {\n";
+				echo "	window.frameElement.setAttribute('data-formulize-reload-list', '');\n";
+				echo "} else {\n";
+				echo "	window.opener.showLoading();\n";
+				echo "}\n";
 				echo "</script>\n";
 		} else {
 				echo "<br><b>csv not imported!</b>";

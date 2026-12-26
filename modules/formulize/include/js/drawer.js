@@ -25,6 +25,8 @@
  *   open({ title, html, footerHtml })  - show arbitrary content
  *   openEntry({ fid, frid, sid, entryId, title }) - load a Formulize entry form
  *   openAI()                           - show the embedded AI assistant
+ *   openPopup(url)                     - show a list's popup page, such as Change columns, where there
+ *                                        are no popup windows (see formulizeOpenWindow in formulize-app.js)
  *   close()                            - close whichever panel is showing
  *   saveEntry()                        - save the loaded entry form and leave it
  *   subformAction(action, args)        - called by the elements-only endpoint's
@@ -105,13 +107,18 @@
     var MIN_WIDTH        = 390;
     var MOBILE_BREAKPOINT = 768;
     var AI_DEFAULT_WIDTH = '640px'; // chat needs more room than the entry-form default
+    var POPUP_DEFAULT_WIDTH = '640px'; // and so do the popups
     var WIDTH_STORAGE_KEY    = 'formulize-drawer-width'; // the width last set for any form screen
     var SCREEN_WIDTH_STORAGE_KEY_PREFIX = 'formulize-drawer-width-screen-'; // and for each one, by sid
-    var AI_WIDTH_STORAGE_KEY = 'formulize-drawer-width-ai';
+    // The panels that aren't entry forms each have a width of their own
+    var PANEL_WIDTHS = {
+        ai:    { key: 'formulize-drawer-width-ai', initial: AI_DEFAULT_WIDTH },
+        popup: { key: 'formulize-drawer-width-popup', initial: POPUP_DEFAULT_WIDTH }
+    };
 
     // ---- DOM -------------------------------------------------------------------
 
-    var drawer = null, scrim = null, titleEl = null, bodyEl = null, aiBodyEl = null,
+    var drawer = null, scrim = null, titleEl = null, bodyEl = null, aiBodyEl = null, popupBodyEl = null,
         footEl = null, backBtn = null, closeBtn = null, resizeHandle = null, tabsEl = null,
         busyEl = null;
 
@@ -156,6 +163,8 @@
             // The AI assistant gets its own body so viewing an entry doesn't destroy
             // the conversation: both panels persist, and the drawer shows one or the other.
             '<div class="formulize-drawer__body formulize-drawer__body--ai" hidden></div>' +
+            // So do the list popups, so one opened over an entry leaves the entry as it was
+            '<div class="formulize-drawer__body formulize-drawer__body--popup" hidden></div>' +
             '<div class="formulize-drawer__foot"></div>' +
             // Formulize's saving or working animation, shown over the faded form while the
             // drawer waits on the server (see showDrawerBusy). Full screen these are
@@ -167,8 +176,9 @@
         document.body.appendChild(drawer);
 
         titleEl      = drawer.querySelector('.formulize-drawer__title');
-        bodyEl       = drawer.querySelector('.formulize-drawer__body:not(.formulize-drawer__body--ai)');
+        bodyEl       = drawer.querySelector('.formulize-drawer__body:not(.formulize-drawer__body--ai):not(.formulize-drawer__body--popup)');
         aiBodyEl     = drawer.querySelector('.formulize-drawer__body--ai');
+        popupBodyEl  = drawer.querySelector('.formulize-drawer__body--popup');
         footEl       = drawer.querySelector('.formulize-drawer__foot');
         tabsEl       = drawer.querySelector('.formulize-drawer__tabs');
         backBtn      = drawer.querySelector('.formulize-drawer__back');
@@ -192,8 +202,8 @@
     // ---- Width -----------------------------------------------------------------
 
     // What the drawer is currently showing: 'entry' (a Formulize entry form, the
-    // common case) or 'ai' (the embedded AI assistant). The two have their own body
-    // elements and never share state.
+    // common case), 'ai' (the embedded AI assistant) or 'popup' (a list's popup page). Each
+    // has its own body element and they never share state.
     var drawerMode = 'entry';
 
     var isMobileDrawer  = function () { return window.innerWidth <= MOBILE_BREAKPOINT; };
@@ -215,7 +225,7 @@
     // screen has one of its own once the user has set one for it, and otherwise takes the
     // width last set for any form screen.
     function storedDrawerWidth() {
-        if (drawerMode === 'ai') { return readStoredWidth(AI_WIDTH_STORAGE_KEY); }
+        if (PANEL_WIDTHS[drawerMode]) { return readStoredWidth(PANEL_WIDTHS[drawerMode].key); }
         var sid = displayedScreenId();
         return (sid && readStoredWidth(SCREEN_WIDTH_STORAGE_KEY_PREFIX + sid)) || readStoredWidth(WIDTH_STORAGE_KEY);
     }
@@ -224,8 +234,8 @@
     // screen being shown and as the last width set for any form screen.
     function storeDrawerWidth(width) {
         try {
-            if (drawerMode === 'ai') {
-                localStorage.setItem(AI_WIDTH_STORAGE_KEY, width);
+            if (PANEL_WIDTHS[drawerMode]) {
+                localStorage.setItem(PANEL_WIDTHS[drawerMode].key, width);
                 return;
             }
             localStorage.setItem(WIDTH_STORAGE_KEY, width);
@@ -250,8 +260,8 @@
             // drawer below the minimum — a value stored before the minimum was
             // raised would otherwise fight the stylesheet's min-width (issue #124).
             drawer.style.width = Math.max(parseFloat(saved) || MIN_WIDTH, MIN_WIDTH) + 'px';
-        } else if (drawerMode === 'ai') {
-            drawer.style.width = AI_DEFAULT_WIDTH;
+        } else if (PANEL_WIDTHS[drawerMode]) {
+            drawer.style.width = PANEL_WIDTHS[drawerMode].initial;
         } else {
             drawer.style.width = ''; // fall back to the stylesheet's default
         }
@@ -282,6 +292,7 @@
         resizeHandle.addEventListener('pointerdown', function (e) {
             if (isMobileDrawer()) { return; }
             e.preventDefault();
+            resizeHandle.setPointerCapture(e.pointerId); // or a popup's frame takes the moves made over it
             startX = e.clientX;
             startWidth = drawer.getBoundingClientRect().width;
             resizeHandle.classList.add('formulize-drawer__resize-handle--active');
@@ -294,14 +305,15 @@
 
     // ---- Open / close ----------------------------------------------------------
 
-    // Show one of the two body panels and set the mode. The hidden panel keeps its
+    // Show one of the body panels and set the mode. The hidden panel keeps its
     // DOM, which is the whole point for AI: an in-progress conversation survives a
     // detour through an entry form.
     function setDrawerMode(mode) {
         drawerMode = mode;
-        if (bodyEl)   { bodyEl.hidden   = (mode === 'ai'); }
-        if (aiBodyEl) { aiBodyEl.hidden = (mode !== 'ai'); }
-        if (tabsEl && mode === 'ai') { tabsEl.hidden = true; } // the AI panel has no pages
+        if (bodyEl)      { bodyEl.hidden      = (mode !== 'entry'); }
+        if (aiBodyEl)    { aiBodyEl.hidden    = (mode !== 'ai'); }
+        if (popupBodyEl) { popupBodyEl.hidden = (mode !== 'popup'); }
+        if (tabsEl && mode !== 'entry') { tabsEl.hidden = true; } // only an entry form has pages
 
         applyStoredDrawerWidth(); // each mode has its own remembered width
     }
@@ -760,6 +772,66 @@
             });
     }
 
+    // Show one of a list's popup pages, such as Change columns, in the drawer. The page is a
+    // document of its own that talks to the list through window.opener, so it goes in a frame,
+    // and formulize_popupHeader() gives it the window.opener and window.close() it would have
+    // in a window. The frame is made for each popup and removed when it closes, which also takes
+    // its pages out of the browser's history.
+    var underPopup = null; // what the drawer was showing when the popup opened over it, if anything
+
+    function openPopupInDrawer(url) {
+        if (!ensureDom()) { return; }
+        // a popup can open another in its place, as the export popup does with import
+        if (drawerMode !== 'popup' || !drawerIsOpen()) {
+            underPopup = null;
+            if (drawerIsOpen()) {
+                underPopup = {
+                    mode: drawerMode, title: titleEl.textContent, header: currentHeaderTemplate,
+                    backHidden: backBtn.hidden, tabsHidden: tabsEl.hidden, foot: document.createDocumentFragment()
+                };
+                while (footEl.firstChild) { underPopup.foot.appendChild(footEl.firstChild); }
+            }
+        }
+        setDrawerMode('popup');
+        layoutHeader(null);
+        titleEl.textContent = '';
+        footEl.innerHTML = '';
+        backBtn.hidden = true;
+        popupBodyEl.innerHTML = '<div class="formulize-drawer__loading">' + escapeAttr(S().loading) + '</div>';
+        var frame = document.createElement('iframe');
+        frame.setAttribute('data-formulize-popup', '');
+        frame.style.visibility = 'hidden';
+        frame.addEventListener('load', function () {
+            var loading = popupBodyEl.querySelector('.formulize-drawer__loading');
+            if (loading) { loading.parentNode.removeChild(loading); }
+            frame.style.visibility = '';
+            frame.title = titleEl.textContent = frame.contentDocument ? frame.contentDocument.title : '';
+        });
+        frame.src = url;
+        popupBodyEl.appendChild(frame);
+        revealDrawer();
+    }
+
+    function closePopupInDrawer() {
+        var frame = popupBodyEl.querySelector('iframe');
+        // set by a popup that changed the list but had more to show, as import does
+        var reloadList = frame && frame.hasAttribute('data-formulize-reload-list');
+        popupBodyEl.innerHTML = '';
+        if (underPopup) {
+            var under = underPopup;
+            underPopup = null;
+            setDrawerMode(under.mode);
+            layoutHeader(under.header);
+            titleEl.textContent = under.title;
+            backBtn.hidden = under.backHidden;
+            tabsEl.hidden = under.tabsHidden;
+            footEl.appendChild(under.foot);
+        } else {
+            closeDrawer();
+        }
+        if (reloadList && typeof window.showLoading === 'function') { window.showLoading(); }
+    }
+
     // Inject an HTML fragment and execute its <script> tags in document order,
     // awaiting external (src) scripts before continuing. Setting innerHTML does not
     // run scripts, so we re-create each <script> node sequentially. This guarantees
@@ -838,7 +910,7 @@
         tabsEl.innerHTML = '';
 
         var nav = currentEntryNav;
-        if (drawerMode === 'ai' || !drawerTabsVisible(nav)) {
+        if (drawerMode !== 'entry' || !drawerTabsVisible(nav)) {
             tabsEl.hidden = true;
             return;
         }
@@ -909,14 +981,14 @@
     // Lay out the header for what just loaded: by the theme's header template when it is
     // an entry form, otherwise in the built in layout.
     function renderEntryHeader() {
-        if (drawerMode === 'ai') { return; } // the AI panel keeps the built in header
+        if (drawerMode !== 'entry') { return; } // the other panels keep the built in header
         var template = (currentDrawerTemplates && bodyEl && bodyEl.querySelector('form')) ? currentDrawerTemplates.header : null;
         if (template) { entryHeaderTemplate = template; }
         layoutHeader(template);
     }
 
     function renderEntryFooter() {
-        if (!footEl || drawerMode === 'ai') { return; } // the AI panel has its own controls
+        if (!footEl || drawerMode !== 'entry') { return; } // the other panels have their own controls
         footEl.innerHTML = '';
 
         // What came back is not a form - an error, or word that the entry can't be shown - so
@@ -1677,6 +1749,10 @@
     // no teardown of the entry state, which belongs to the other panel and is still
     // valid.
     function closeCurrentDrawer() {
+        if (drawerMode === 'popup') {
+            closePopupInDrawer();
+            return;
+        }
         if (drawerMode === 'ai') {
             closeDrawer();
             return;
@@ -1686,7 +1762,7 @@
 
     // Back only ever means "up one subform level", which is an entry-panel notion.
     function handleBack() {
-        if (drawerMode === 'ai') { return; }
+        if (drawerMode !== 'entry') { return; }
         goBack();
     }
 
@@ -1752,6 +1828,7 @@
         close: closeCurrentDrawer,
         openEntry: openEntryInDrawer,
         openAI: openAIInDrawer,
+        openPopup: openPopupInDrawer,
         saveEntry: saveEntryFromDrawer,
         subformAction: subformAction,
         retryAfterValueCheck: retryAfterValueCheck,

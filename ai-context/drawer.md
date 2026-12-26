@@ -1,6 +1,6 @@
 # The right slide-out drawer
 
-The drawer shows an entry's form over the page, without leaving it. It's also where the AI assistant opens.
+The drawer shows an entry's form over the page, without leaving it. It's also where the AI assistant opens, and a list's popups in the installed app.
 
 **This part of the system is changing quickly, so check this note against `drawer.js` before relying on it.**
 
@@ -23,6 +23,13 @@ The drawer belongs to Formulize, not to a theme. It builds its markup the first 
 - **The AI assistant.** A link with the `js-open-ai` class and a real `href` to `/ai/`.
 
 An entry opens in the same screen it would open in full screen.
+
+## List popups in the installed app
+
+A list's popups, such as Change columns, are pages of their own that send what was chosen back through `window.opener`, so the list has to stay open behind them. In the installed app, `openPopup()` shows one in a frame in a third panel, beside the entry and the assistant. `formulize_popupHeader()` gives the framed page the `window.opener` and `window.close()` it would have in a window, and the drawer's look. A popup page that doesn't use `formulize_popupHeader()` gets none of that. In a browser, popups are still windows.
+
+- **Reloading the list closes the drawer.** A popup that has more to show after changing the list, as import does with its results, sets `data-formulize-reload-list` on its frame, and the list reloads when the drawer closes.
+- **A popup opened over an entry leaves the entry alone.** Closing it brings the entry back, with its header, footer, changes and lock.
 
 ## Saving
 

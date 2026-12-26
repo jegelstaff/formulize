@@ -22,7 +22,8 @@
 // Used by changecols.php, changescope.php, pickcalcs.php, pickadvcalcs.php, save.php, setnot.php,
 // export.php, import.php, moreinfo.php and search_help.php; and by pmlite.php in the site root, the private message popup.
 //
-// A popup is a page of its own, opened with showPop(), which no theme draws. So it
+// A popup is a page of its own, opened with showPop(), which no theme draws. It's in a window, or in
+// the drawer in the site installed as an app (see openPopup() in js/drawer.js). So it
 // has to ask for what a theme's page would give it: the Formulize UI stylesheet,
 // the theme's stylesheet, and the site's Appearance settings. That is done once,
 // here, so each popup looks like the rest of the site in whichever theme is in use.
@@ -57,6 +58,28 @@ function formulize_popupHeader($title, $headContent = '') {
     print "<script type=\"text/javascript\" src=\"" . XOOPS_URL . formulize_uiScriptPath() . "\"></script>\n";
     print "<link rel=\"stylesheet\" type=\"text/css\" media=\"all\" href=\"" . $themeCss . "?v=" . $themeCssVersion . "\" />\n";
     print formulize_renderAppearanceHead();
+    // in the site installed as an app, a popup is in a frame in the drawer (see openPopup() in js/drawer.js), so
+    // give it the opener and the way to close that it has in a window of its own, and make it look like the rest
+    // of the drawer: its background and spacing, no card around a single card, and no heading, as the drawer's
+    // header has the title. The drawer can't hear a key pressed in the frame, so Escape is passed on.
+    print "<script type=\"text/javascript\">
+(function () {
+    var frame = window.frameElement;
+    if (frame && frame.hasAttribute('data-formulize-popup')) {
+        window.opener = window.parent;
+        window.close = function () { window.parent.formulize.drawer.close(); };
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') { window.close(); }
+        });
+        document.documentElement.classList.add('formulize-popup-in-drawer');
+    }
+})();
+</script>
+<style>
+.formulize-popup-in-drawer body.formulize-popup { background: var(--fz-drawer-bg); padding: var(--fz-drawer-padding-y) var(--fz-drawer-padding-x); }
+.formulize-popup-in-drawer h1 { display: none; }
+.formulize-popup-in-drawer main > .fz-card:only-child { padding: 0; border: 0; box-shadow: none; background: transparent; }
+</style>\n";
     print $headContent;
     print "</head>\n";
     // fz-p-5 is the space at the edges of the page in a theme that has no rule of its own for body.formulize-popup.

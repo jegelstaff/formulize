@@ -9,7 +9,7 @@
  *
  *  - formulize.isInstalledApp(): the one place that decides whether the page is in an installed app,
  *    of either kind
- *  - formulizeOpenWindow(): window.open, kept inside the app for the site's own pages
+ *  - formulizeOpenWindow(): window.open for popups, which in the app open in the drawer
  *  - links that open a new window: the same, for the site's own pages
  *  - in a window with no buttons: the theme's back button, [data-formulize-app-back], once there is a
  *    page to go back to, and a bar across the top while the next page is loading
@@ -48,11 +48,12 @@
 	}
 
 	// In the app, a new window either leaves the app or opens a bare one with no way back, depending
-	// on the device. So the site's own pages open in the app's window instead. Anywhere else, and for
-	// any other site, this is window.open. Returns the new window, or null when there is none.
+	// on the device. So a popup of the site's own opens in the drawer instead (openPopup() in drawer.js).
+	// The page has to stay, because popups send what was chosen back to it. Anywhere else, and for any
+	// other site, this is window.open. Returns the new window, or null when there is none.
 	window.formulizeOpenWindow = function (url, name, features) {
-		if (formulize.isInstalledApp() && isInApp(url)) {
-			window.location.href = url;
+		if (formulize.isInstalledApp() && isInApp(url) && formulize.drawer) {
+			formulize.drawer.openPopup(url);
 			return null;
 		}
 		return window.open(url, name, features);

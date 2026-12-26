@@ -4366,7 +4366,7 @@ function showPop(url) {
 
 	window.document.controls.ventry.value = '';
 	if (window.formulize_popup == null || window.formulize_popup.closed) {
-		// formulizeOpenWindow (formulize-app.js) keeps the site's own pages in the window of the site
+		// formulizeOpenWindow (formulize-app.js) opens the popup in the drawer in the site
 		// installed as an app, and returns no window then
 		var features = 'toolbar=no,scrollbars=yes,resizable=yes,width=800,height=550,screenX=0,screenY=0,top=0,left=0';
 		formulize_popup = window.formulizeOpenWindow ? window.formulizeOpenWindow(url,'formulize_popup',features) : window.open(url,'formulize_popup',features);

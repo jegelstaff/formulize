@@ -2053,6 +2053,7 @@ div.formulize-office-use-only-start-hidden {
        <nav class="formulize-drawer__tabs">              (multipage page tabs)
        <div class="formulize-drawer__body">              (the entry form)
        <div class="formulize-drawer__body--ai">          (the AI assistant)
+       <div class="formulize-drawer__body--popup">       (a list's popup page, in a frame)
        <div class="formulize-drawer__foot">              (the screen's form buttons, paging)
      </aside>
 
@@ -2375,6 +2376,19 @@ div.formulize-office-use-only-start-hidden {
 	overflow: hidden;
 	display: flex;
 	flex-direction: column;
+}
+
+/* A list's popup page is a document in a frame, with its own padding and scrolling */
+.formulize-drawer__body--popup {
+	padding: 0;
+	overflow: hidden;
+}
+
+.formulize-drawer__body--popup iframe {
+	display: block;
+	width: 100%;
+	height: 100%;
+	border: 0;
 }
 
 /* display:flex above would otherwise beat the UA's [hidden] rule */

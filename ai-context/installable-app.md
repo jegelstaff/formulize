@@ -8,6 +8,10 @@ A site can be installed as an app. The code is in `modules/formulize/pwa/` (`wor
 
 No page can stop someone removing an app they installed. What stops it is installing through browser policy (`WebAppInstallForceList` in Chrome and Edge) or device management (a Web Clip with `IsRemovable` false on iOS), and the setting only stops the site inviting installs. The browser's own menu still offers to install the site on devices the organization doesn't manage. `docs/install_as_an_app.md` has the steps for each kind of device.
 
+## Popups open in the drawer
+
+An installed app has no dependable popup windows, so `formulizeOpenWindow()` opens the list's popups, such as Change columns, in the drawer. See [List popups in the installed app](drawer.md#list-popups-in-the-installed-app).
+
 ## The service worker runs for everyone
 
 **The worker is registered for every visitor on every page** whenever the setting is on and the site is secure, not only for people who've installed the app. That includes `localhost`, so local runs and CI run with a worker in charge.
