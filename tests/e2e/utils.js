@@ -1742,7 +1742,7 @@ export function currentViewName(page) {
  * @param {import('@playwright/test').Page} page
  */
 export function entryArea(page) {
-	return page.locator('.formulize-drawer:not([hidden]) .formulize-drawer__body:not(.formulize-drawer__body--ai), body:not(:has(.formulize-drawer:not([hidden])))');
+	return page.locator('.formulize-drawer:not([hidden]) .formulize-drawer__body:not(.formulize-drawer__body--ai):not(.formulize-drawer__body--popup), body:not(:has(.formulize-drawer:not([hidden])))');
 }
 
 /**
