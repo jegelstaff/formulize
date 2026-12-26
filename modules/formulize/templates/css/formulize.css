@@ -1361,6 +1361,13 @@ div[id^=cellcontents_1_] label {
   border: 1px solid black;
 }
 
+/* The words to click in an autocomplete's menu to see partial matches, when no
+   option has all the words typed. Made in include/js/autocomplete.js. */
+.formulize-autocomplete-partial-link {
+  color: var(--fz-link-color, var(--fz-color-accent));
+  text-decoration: underline;
+}
+
 /* The name shown after an uploaded image's thumbnail in a form. Uploaded file
    names are often long and unbroken (screenshots, camera files), and the field
    can be a narrow column of a subform row. */

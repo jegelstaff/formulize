@@ -290,7 +290,7 @@ This folder holds most of the logic of the module. It's a mix of function librar
 - `redrawSubformRow.php`: redraws a row of a subform.
 - `formdisplay-elementsonly.php`: draws an elements-only form for AJAX requests, for everything the right slide-out drawer shows.
 - `fileintake.php`: receives files for File Upload elements other than through a browser form, such as through the MCP tools.
-- `formulize_quickselect.php`: looks up matching options for autocomplete elements.
+- `formulize_quickselect.php`: looks up matching options for autocomplete elements. The search itself is in `autocomplete_search.php`, which has to work without `mainfile.php`, so that searches are quick.
 - `queue.php`: processes a queue of tasks. `class/queue.php` starts it.
 
 **Admin and configuration**

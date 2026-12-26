@@ -15,6 +15,7 @@ behaviour. CI runs them *before* the e2e suite, since they have nothing to wait 
   to check how a site that shows dates that way reads them.
 * `time_format_test.php` - times shown in the site's 12-hour and 24-hour formats, and read back from them by
   searches, conditions and derived values. It runs itself once for each of several pairs of formats.
+* `autocomplete_search_test.php` - which options an autocomplete finds for what was typed, and the order they're in.
 * `empty_set_search_test.php`
 * `linked_source_admin_mapping_test.php` - a linked element's Options tab asks which elements to show and whether lists
   and spreadsheets show the same, and stores the source element and three lists that fall back to each other. An element

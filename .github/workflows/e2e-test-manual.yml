@@ -243,6 +243,10 @@ jobs:
       if: ${{ matrix.php && !cancelled() && (success() || steps.containers.outcome == 'success') }}
       run: docker exec formulize-web-1 php /var/www/html/tests/time_format_test.php
 
+    - name: PHP logic tests (what autocompletes find, and in what order)
+      if: ${{ matrix.php && !cancelled() && (success() || steps.containers.outcome == 'success') }}
+      run: docker exec formulize-web-1 php /var/www/html/tests/autocomplete_search_test.php
+
     - name: PHP logic tests (blocked file-extension lists in step)
       if: ${{ matrix.php && !cancelled() && (success() || steps.containers.outcome == 'success') }}
       run: docker exec formulize-web-1 php /var/www/html/tests/blocked_extensions_sync_test.php

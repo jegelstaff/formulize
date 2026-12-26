@@ -15,6 +15,88 @@ function setAutocompleteValue(elementId, value, change, multiple) {
 	formulizechanged=1;
 }
 
+// ---------------------------------------------------------------------------
+// Partial matches. A search finds the options that contain all the words typed.
+// When there are none, but some options contain some of the words, the menu has
+// an item that offers them, and choosing it searches again to show them.
+// ---------------------------------------------------------------------------
+var formulizeAutocompleteWantsPartialMatches = false;
+
+function formulizeShowPartialAutocompleteMatches(elementId) {
+	// wait until jQuery UI has closed the menu, which it does after an item is chosen
+	setTimeout(function() {
+		formulizeAutocompleteWantsPartialMatches = elementId;
+		jQuery('#'+elementId+'_user').autocomplete('search');
+		formulizeAutocompleteWantsPartialMatches = false;
+	}, 0);
+}
+
+// The part of the search request that asks for partial matches. Only the search started above has it.
+function formulizePartialAutocompleteParameter(elementId) {
+	return formulizeAutocompleteWantsPartialMatches === elementId ? '&partial=1' : '';
+}
+
+// ---------------------------------------------------------------------------
+// An option has to be clicked, or reached with the keyboard. Pointing at one
+// only highlights it, so leaving the box doesn't pick whatever the pointer
+// happened to be over.
+// ---------------------------------------------------------------------------
+var formulizeAutocompletePointedAt = {}; // by element, whether the pointer made the latest highlight in the menu
+
+// Called when an option is highlighted. Returns true if the pointer did it.
+// jQuery UI wraps the event that moved the focus in events of its own, so look through all of them.
+function formulizeAutocompleteFocusIsFromMouse(elementId, event) {
+	var fromMouse = false;
+	while(event && !fromMouse) {
+		fromMouse = /^mouse/.test(event.type);
+		event = event.originalEvent;
+	}
+	formulizeAutocompletePointedAt[elementId] = fromMouse;
+	return fromMouse;
+}
+
+// jQuery UI picks the highlighted option when the user leaves the box with Tab, so remove a highlight the pointer made
+function formulizeAutocompleteIgnorePointerOnTab(elementId, event) {
+	var widget = jQuery('#'+elementId+'_user').data('ui-autocomplete');
+	if(event.keyCode == 9 && formulizeAutocompletePointedAt[elementId] && widget && widget.menu.active) {
+		widget.menu.blur();
+	}
+}
+
+// Called with each set of search results, before the menu is drawn.
+// Makes the menu show the link to partial matches. Returns the results.
+function formulizePrepareAutocompleteResults(elementId, items) {
+	var needsDrawing = false;
+	for(var i = 0; i < items.length; i++) {
+		if(items[i].partialMatchesLink) {
+			needsDrawing = true;
+		}
+	}
+	// the admin UI's older jQuery UI has no 'ui-autocomplete' data, so there the link is plain text
+	var widget = needsDrawing ? jQuery('#'+elementId+'_user').data('ui-autocomplete') : null;
+	if(widget && !widget.formulizeDrawsItems) {
+		widget.formulizeDrawsItems = true;
+		var drawItem = widget._renderItem;
+		widget._renderItem = function(ul, item) {
+			var menuItem = drawItem.call(this, ul, item);
+			// newer versions of jQuery UI put the text in a wrapper inside the item
+			var wrapper = menuItem.children('.ui-menu-item-wrapper, div').first();
+			var content = wrapper.length ? wrapper : menuItem;
+			if(item.partialMatchesLink) {
+				// make the link's words look like a link. The whole item can be clicked, or chosen with the keyboard
+				var linkStart = item.label.indexOf(item.partialMatchesLink);
+				menuItem.attr('aria-label', item.label);
+				content.empty()
+					.append(document.createTextNode(item.label.substring(0, linkStart)))
+					.append(jQuery('<span></span>').addClass('formulize-autocomplete-partial-link').text(item.partialMatchesLink))
+					.append(document.createTextNode(item.label.substring(linkStart + item.partialMatchesLink.length)));
+			}
+			return menuItem;
+		};
+	}
+	return items;
+}
+
 function removeFromMultiValueAutocomplete(value, elementId) {
 	jQuery('#'+elementId+'_defaults input[value="'+value+'"]').remove();
 	jQuery('.auto_multi_'+elementId+'[target="'+value+'"]').remove();

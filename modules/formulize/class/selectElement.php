@@ -1403,17 +1403,24 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 					$output .= $markupName."_clearbox = true;\n";
 			}
 			$output .= "
-			jQuery('#".$markupName."_user').autocomplete({
+			jQuery('#".$markupName."_user').keydown(function(event) {
+				// has to be attached before the autocomplete, so it runs before jQuery UI handles the key
+				formulizeAutocompleteIgnorePointerOnTab('".$markupName."', event);
+			}).autocomplete({
 				source: function(request, response) {
 				var excludeCurrentSelection = jQuery('input[name=\"".$markupName."[]\"]').map(function () { return $(this).val(); }).get().join(',');
-				jQuery.get('".XOOPS_URL."/modules/formulize/include/formulize_quickselect.php?cache=".$cachedLinkedOptionsFilename."&allow_new_values=".$allow_new_values."&term='+encodeURIComponent(request.term)+'&current='+encodeURIComponent(excludeCurrentSelection), function(data) {
-					response(JSON.parse(data));
+				jQuery.get('".XOOPS_URL."/modules/formulize/include/formulize_quickselect.php?cache=".$cachedLinkedOptionsFilename."&allow_new_values=".$allow_new_values."&term='+encodeURIComponent(request.term)+'&current='+encodeURIComponent(excludeCurrentSelection)+formulizePartialAutocompleteParameter('".$markupName."'), function(data) {
+					response(formulizePrepareAutocompleteResults('".$markupName."', JSON.parse(data)));
 				})},
 				minLength: 1,
 				delay: 0,
 				select: function(event, ui) {
 					event.preventDefault();
-					if(ui.item.value != 'none') {
+					if(ui.item.partialMatchesLink) {
+						// keep what the user typed, and search again with it
+						setAutocompleteValue('".$markupName."', 'none', 0, ".$multiple.");
+						formulizeShowPartialAutocompleteMatches('".$markupName."');
+					} else if(ui.item.value != 'none') {
 						jQuery('#".$markupName."_user').val(ui.item.label.replace('"._formulize_NEW_VALUE."', ''));
 						setAutocompleteValue('".$markupName."', ui.item.value, 1, ".$multiple.");
 						".$markupName."_clearbox = false;
@@ -1424,6 +1431,9 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 				},
 				focus: function( event, ui ) {
 					event.preventDefault();
+					if(formulizeAutocompleteFocusIsFromMouse('".$markupName."', event)) {
+						return; // pointing at an option doesn't pick it
+					}
 					if(ui.item.value != 'none') {
 						var itemLabel = ui.item.label;
 						var itemLabelPrefix = itemLabel.substr(0, ".strlen(_formulize_NEW_VALUE).");
@@ -1447,10 +1457,10 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 					$output .= "
 				}";
 				if($allow_new_values) {
-					// if we allow new values and the first (and therefore only) response is a new value item, then mark that for saving right away without selection by user
+					// if we allow new values and no option contains what the user typed as one piece, then the first response is a new value item to use by default, so mark that for saving right away without selection by user
 					$output .= ",
 					response: function(event, ui) {
-						if(ui.content.length == 1 && typeof ui.content[0].value === 'string' && ui.content[0].value.indexOf('newvalue:')>-1) {
+						if(ui.content.length > 0 && ui.content[0].useByDefault) {
 							setAutocompleteValue('".$markupName."', ui.content[0].value, 0, ".$multiple.");
 							".$markupName."_clearbox = false;
 						}

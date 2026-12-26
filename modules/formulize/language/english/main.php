@@ -830,6 +830,8 @@ define("_formulize_JS_SUBMIT_NUMBERS_ONLY", "You have entered %s in a box that i
 define("_formulize_JS_SUBMIT_CONDITIONAL_ERROR", "Error: something unexpected happened when trying to display conditional elements. Please contact the webmaster for assistance.");
 
 define("_formulize_NO_MATCH_FOUND", "No match found");
+define("_formulize_NO_MATCH_FOUND_PARTIAL", "No match found - %s"); // when no option in an autocomplete has all the words typed, but some have some of them. %s is _formulize_SHOW_PARTIAL_MATCHES, as a link
+define("_formulize_SHOW_PARTIAL_MATCHES", "show partial matches");
 define("_formulize_NEW_VALUE", "New Value: ");
 
 define("_formulize_ENTRY_IS_LOCKED", "Some or all of the data on this page has been opened by '%s', therefore it is locked and you cannot make any changes to it.  Wait for the other person to save the data, or get a webmaster to save it (webmasters can override locks like this).");

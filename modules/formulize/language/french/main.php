@@ -799,5 +799,8 @@ define("_formulize_GMM_ERROR_SEARCHING", "Erreur lors de la recherche.");
 define("_formulize_GMM_PENDING_ADDITIONS", "Ajouts en attente (enregistrés avec le formulaire) :");
 define("_formulize_GMM_REGISTERED_USERS_FIXED", "Tous les comptes font toujours partie de ce groupe, donc personne ne peut y être ajouté ni en être retiré."); // remplace Retirer et Ajouter des membres pour le groupe Registered Users
 
+define("_formulize_NO_MATCH_FOUND", "Aucun résultat");
+define("_formulize_NO_MATCH_FOUND_PARTIAL", "Aucun résultat - %s"); // %s est _formulize_SHOW_PARTIAL_MATCHES, sous forme de lien
+define("_formulize_SHOW_PARTIAL_MATCHES", "afficher les résultats partiels");
 
 include_once XOOPS_ROOT_PATH.'/modules/formulize/language/english/main.php';
