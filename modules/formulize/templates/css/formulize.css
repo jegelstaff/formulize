@@ -1368,6 +1368,61 @@ div[id^=cellcontents_1_] label {
   text-decoration: underline;
 }
 
+/* Small thumbnails that go with linked entries, when a file upload element is
+   one of the source elements the linked element shows: in the menu and chips of
+   an autocomplete, beside checkboxes, in read-only elements and in lists.
+   Made by linkedThumbnailsMarkup() in class/baseClassForLists.php and
+   formulizeBuildLinkedThumbnails() in include/js/autocomplete.js. Images that
+   can't be loaded are removed, so an empty container takes up no space. */
+.formulize-linked-thumbnails {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: calc(var(--fz-spacing) * 1);
+  margin-right: calc(var(--fz-spacing) * 2);
+  vertical-align: middle;
+}
+.formulize-linked-thumbnails:empty,
+a:has(> .formulize-linked-thumbnails:empty) {
+  display: none;
+}
+img.formulize-linked-thumbnail {
+  width: auto;
+  height: calc(var(--fz-spacing) * 10);
+  max-width: calc(var(--fz-spacing) * 20);
+  object-fit: contain;
+  border-radius: var(--fz-radius-sm);
+}
+/* At the same height, a portrait image is much smaller than a landscape one, so
+   it's 25% taller. The class is added when the image loads. */
+img.formulize-linked-thumbnail.formulize-linked-thumbnail-portrait {
+  height: calc(var(--fz-spacing) * 12.5);
+}
+.formulize-autocomplete-option-with-thumbnail {
+  display: flex;
+  align-items: center;
+}
+/* the image for what's chosen in an autocomplete that takes one value */
+.formulize-autocomplete-chosen-thumbnails .formulize-linked-thumbnails {
+  margin-top: calc(var(--fz-spacing) * 2);
+}
+.formulize-autocomplete-chosen-thumbnails img.formulize-linked-thumbnail {
+  height: calc(var(--fz-spacing) * 20);
+  max-width: 100%;
+}
+.formulize-autocomplete-chosen-thumbnails img.formulize-linked-thumbnail.formulize-linked-thumbnail-portrait {
+  height: calc(var(--fz-spacing) * 25);
+}
+/* Themes can give chips a fixed height, which has to give way to the image */
+div.formulize_autocomplete_selections p.auto_multi.auto_multi_with_thumbnail {
+  height: auto;
+  padding-top: calc(var(--fz-spacing) * 1);
+  padding-bottom: calc(var(--fz-spacing) * 1);
+}
+.auto_multi .formulize-linked-thumbnails {
+  margin-right: 0;
+}
+
 /* The name shown after an uploaded image's thumbnail in a form. Uploaded file
    names are often long and unbroken (screenshots, camera files), and the field
    can be a narrow column of a subform row. */

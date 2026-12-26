@@ -1473,7 +1473,15 @@ function drawSubLinks($subform_id, $sub_entries, $uid, $groups, $frid, $mid, $fi
 						// raw markup rather than encoded text. Multi-value parts are passed as an array and joined by the
 						// method, so each part is made safe on its own and our " - " joiner is never filtered as content.
 						$value = is_array($value) ? array_map(function($part) { return is_string($part) ? undoAllHTMLChars($part) : $part; }, $value) : undoAllHTMLChars($value);
-						$headerValues[] = $element_handler->makeValueSafeForReadOnlyDisplay($value, $headerHandle, $sub_ent, " - ");
+						$headerElementHandler = xoops_getmodulehandler($element_object->getVar('ele_type').'Element', 'formulize');
+						if(is_a($headerElementHandler, 'formulizeBaseClassForListsElementHandler') AND $headerElementHandler->linkedFileElementsInLists($element_object)) {
+							// linked entries that include files get thumbnails, with no links because the header is something to click already
+							$headerValues[] = implode(" - ", array_map(function($part) use ($headerElementHandler, $element_object, $headerHandle, $sub_ent) {
+								return $headerElementHandler->composeLinkedFiles($headerElementHandler->makeValueSafeForReadOnlyDisplay($part, $headerHandle, $sub_ent), $element_object, makeLinks: false);
+							}, (array) $value));
+						} else {
+							$headerValues[] = $element_handler->makeValueSafeForReadOnlyDisplay($value, $headerHandle, $sub_ent, " - ");
+						}
 					}
 					$headerToWrite = implode(" &mdash; ", $headerValues);
 					if(str_replace(" &mdash; ", "", $headerToWrite) == "") {

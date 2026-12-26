@@ -20,13 +20,14 @@
  * @param string $term What the user typed
  * @param array $selectedValues The values of options that are already chosen, which are never found again
  * @param boolean $includePartialMatches Whether the user asked for partial matches
+ * @param array $thumbnails The URLs of the images that go with the options, as arrays, with the options' values as the keys
  * @return array Has these keys:
- *   items - the options found, each with a label and a value, ready to send to the browser
+ *   items - the options found, each with a label and a value, and thumbnails if it has any, ready to send to the browser
  *   hasPartialMatches - true if no items were found, but there are partial matches that could be shown instead
  *   termIsAnOption - true if one of the items is what the user typed, with the same capitals
  *   termIsInAnOption - true if one of the items contains what the user typed as one piece, whatever its capitals
  */
-function formulize_findAutocompleteMatches($options, $term, $selectedValues = array(), $includePartialMatches = false) {
+function formulize_findAutocompleteMatches($options, $term, $selectedValues = array(), $includePartialMatches = false, $thumbnails = array()) {
     $items = array();
     $scores = array(); // the score of each item, with the same keys as $items
     $partialMatchesLeftOut = false;
@@ -64,7 +65,11 @@ function formulize_findAutocompleteMatches($options, $term, $selectedValues = ar
             $termIsInAnOption = true;
         }
         // value must be a string: jQuery UI's autocomplete replaces a falsy value with the label, so the option with key 0 would be sent as its text
-        $items[] = array('label'=>$text, 'value'=>(string) $value);
+        $item = array('label'=>$text, 'value'=>(string) $value);
+        if (isset($thumbnails[$value])) {
+            $item['thumbnails'] = $thumbnails[$value];
+        }
+        $items[] = $item;
         $scores[] = $score;
     }
 

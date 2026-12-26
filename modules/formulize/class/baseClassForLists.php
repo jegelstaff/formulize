@@ -192,6 +192,149 @@ class formulizeBaseClassForListsElementHandler extends formulizeElementsHandler 
 		return $element->optionIsValid((string) $value);
 	}
 
+	/**
+	 * Find the file upload elements among some elements in a linked element's source form
+	 *
+	 * @param array $handles The handles of the elements
+	 * @return array The file upload element objects, with their handles as the keys
+	 * @formulizeElement $handles list
+	 */
+	protected function fileUploadElementsFromHandles($handles) {
+		$fileElements = array();
+		foreach((array) $handles as $sourceHandle) {
+			$sourceElement = $this->get($sourceHandle);
+			if($sourceElement AND elementTypeIsOrExtends($sourceElement->getVar('ele_type'), 'fileUpload')) {
+				$fileElements[$sourceHandle] = $sourceElement;
+			}
+		}
+		return $fileElements;
+	}
+
+	/**
+	 * Find the file upload elements that a linked element shows in lists. Snapshots have none, because what they hold is
+	 * the text of the option at the time it was chosen, with nothing to say which entry it came from.
+	 *
+	 * @param object $element The linked element
+	 * @return array The file upload element objects, with their handles as the keys
+	 */
+	function linkedFileElementsInLists($element) {
+		if(!is_object($element) OR !$element->isLinked) {
+			return array();
+		}
+		static $cachedElements = array(); // asked for every cell of a list, and depends only on the element's settings
+		$elementId = $element->getVar('ele_id');
+		if(!isset($cachedElements[$elementId])) {
+			$cachedElements[$elementId] = array();
+			$ele_value = $element->getVar('ele_value');
+			if(empty($ele_value['snapshot']) AND $sourceColumns = formulize_linkedElementSourceColumns($ele_value)) {
+				$cachedElements[$elementId] = $this->fileUploadElementsFromHandles($sourceColumns[1]);
+			}
+		}
+		return $cachedElements[$elementId];
+	}
+
+	/**
+	 * Make the markup for the thumbnails that go with a linked entry. The markup is finished, so add it to text that is
+	 * already escaped or purified. An image that can't be loaded is removed, which is what happens when the user is not
+	 * allowed to see the source entry, since download.php refuses them.
+	 * The structure must match formulizeBuildLinkedThumbnails() in include/js/autocomplete.js
+	 *
+	 * @param array $thumbnails The URLs of the thumbnails
+	 * @return string The HTML, or an empty string if there are no thumbnails
+	 */
+	protected function linkedThumbnailsMarkup($thumbnails) {
+		if(empty($thumbnails)) {
+			return '';
+		}
+		$markup = '';
+		foreach($thumbnails as $thumbnail) {
+			// the text beside the image says what the entry is, so the image has no alternative text of its own
+			$markup .= "<img class='formulize-linked-thumbnail' src='".htmlspecialchars($thumbnail)."' alt='' loading='lazy' onerror='this.remove()'"
+				." onload='if(this.naturalHeight > this.naturalWidth) { this.classList.add(\"formulize-linked-thumbnail-portrait\"); }' />"; // portrait images are drawn bigger, see formulize.css
+		}
+		return "<span class='formulize-linked-thumbnails'>".$markup."</span>";
+	}
+
+	/**
+	 * Make the options chosen in a disabled linked element safe to show, and put their thumbnails with them
+	 *
+	 * @param array $texts The text of each option, with the source entry ids as the keys
+	 * @param array $thumbnails The URLs of the thumbnails of each option, as arrays, with the source entry ids as the keys
+	 * @param object $element The linked element
+	 * @param int $entry_id The entry the element is in
+	 * @param string $joiner The HTML to put between the options
+	 * @return string The HTML
+	 */
+	protected function readOnlyOptionsWithThumbnails($texts, $thumbnails, $element, $entry_id, $joiner) {
+		$options = array();
+		foreach($texts as $key => $text) {
+			$options[] = $this->linkedThumbnailsMarkup($thumbnails[$key] ?? array())
+				.$this->makeValueSafeForReadOnlyDisplay($text, $element->getVar('ele_handle'), $entry_id);
+		}
+		return implode($joiner, $options);
+	}
+
+	/**
+	 * Show the files in a linked element's value the way people know them: images as thumbnails, and other files by name.
+	 * In a dataset a file is its URL, joined with the values of the other source elements.
+	 *
+	 * Only a URL for one of the linked element's own file upload elements counts, and only when its entry was read as part
+	 * of gathering the data. So a URL that someone typed in another source element can't reveal the name of a file.
+	 *
+	 * @param string $value The value, already escaped or purified
+	 * @param object $element The linked element
+	 * @param int $textWidth The length to truncate the text to, or 0 to leave it as it is. HTML should never be truncated.
+	 * @param bool $makeLinks Whether files, and URLs in the text, should be links. False if the result goes inside a link.
+	 * @return string The HTML
+	 */
+	function composeLinkedFiles($value, $element, $textWidth=0, $makeLinks=true) {
+		$handlesById = array();
+		foreach($this->linkedFileElementsInLists($element) as $sourceHandle => $sourceElement) {
+			$handlesById[$sourceElement->getVar('ele_id')] = $sourceHandle;
+		}
+		$file_handler = xoops_getmodulehandler('fileUploadElement', 'formulize');
+		$site = preg_quote(XOOPS_URL, '#');
+		// m has no number when the file is missing from the disk, and then prepvalues() trims the = off the end too
+		$fileUrlPattern = "#^(?:$site/modules/formulize/download\.php\?element=\d+&entry_id=\d+&m(?:=\d*)?|$site/uploads/formulize_\d+_\d+_\d+/[^/\s]+)$#";
+		$texts = array();
+		$fileNames = array();
+		$imageNames = array();
+		$thumbnails = '';
+		foreach(explode(' | ', (string) $value) as $part) {
+			$url = htmlspecialchars_decode($part);
+			$name = '';
+			if(preg_match($fileUrlPattern, $url)) {
+				list($sourceEntryId, $sourceElementId) = $file_handler->extractEntryIdAndElementIdFromUrl($url);
+				if(isset($handlesById[$sourceElementId])) {
+					// set aside by prepareDataForDataset() in the file upload element, when the source entry was read
+					$name = $GLOBALS['formulize_fileUploadElementDisplayName'][$sourceEntryId][$handlesById[$sourceElementId]] ?? '';
+				}
+			}
+			if($name === '') {
+				if($part !== '') {
+					$texts[] = $part;
+				}
+				continue;
+			}
+			$safeUrl = htmlspecialchars($url);
+			$safeName = htmlspecialchars(strip_tags($name));
+			if(fileNameHasImageExtension($name)) {
+				$thumbnail = $this->linkedThumbnailsMarkup(array($file_handler->getLazyThumbnailUrl($url)));
+				$thumbnails .= $makeLinks ? "<a href='$safeUrl' target='_blank' title='$safeName' aria-label='$safeName'>$thumbnail</a>" : $thumbnail;
+				$imageNames[] = $safeName;
+			} else {
+				$fileNames[] = $makeLinks ? "<a href='$safeUrl' target='_blank'>$safeName</a>" : $safeName;
+			}
+		}
+		$text = implode(' | ', $texts);
+		if($text !== '') {
+			$text = $textWidth ? printSmart(trans($text), $textWidth) : trans($text);
+			// HTML can hold links of its own, so it is never searched for URLs
+			$text = ($makeLinks AND !$this->treatDataAsHtml()) ? formulize_text_to_hyperlink($text) : $text;
+			array_unshift($fileNames, $text);
+		}
+		// an image is named only when there is nothing else to say what the entry is
+		return $thumbnails.implode(' | ', $fileNames ? $fileNames : $imageNames);
+	}
+
 }
-
-

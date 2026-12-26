@@ -73,6 +73,9 @@ check('no match', labelsFound($clothes, 'zebra'), array());
 // ---- what each item has in it ----
 check('values are text, even for the first option, which has the key 0', formulize_findAutocompleteMatches(array('Hat'), 'hat')['items'],
     array(array('label' => 'Hat', 'value' => '0')));
+check('thumbnails stay with their option when the order changes',
+    formulize_findAutocompleteMatches(array(1 => 'Black Hat', 2 => 'Black'), 'black', array(), false, array(1 => array('hat.jpg')))['items'],
+    array(array('label' => 'Black', 'value' => '2'), array('label' => 'Black Hat', 'value' => '1', 'thumbnails' => array('hat.jpg'))));
 
 // ---- partial matches ----
 check('partial matches are left out', labelsFound($clothes, 'scarf zzz'), array());

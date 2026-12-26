@@ -456,6 +456,7 @@ class formulizeCheckboxElementHandler extends formulizeBaseClassForListsElementH
 		// if options are linked...
 		$element_ele_value = $element->getVar('ele_value');
 		$isLinked = $element->isLinked;
+		$linkedOptionThumbnails = array(); // the URLs of the images that go with the options, as arrays, with the source entry ids as the keys
 		if($isLinked) {
 			$boxproperties = formulize_linkedSourceParts($ele_value[2]);
 			$sourceFid = $boxproperties[0];
@@ -515,9 +516,26 @@ class formulizeCheckboxElementHandler extends formulizeBaseClassForListsElementH
 				foreach((!empty($linked_columns) ? $linked_columns : array($boxproperties[1])) as $sourceSelectHandle) {
 					$columnsStoreHtml[$sourceSelectHandle] = formulize_elementStoresHtml($sourceSelectHandle);
 				}
+				// images are shown as thumbnails beside the text, and other files by name
+				$linkedFileElements = $this->fileUploadElementsFromHandles(!empty($linked_columns) ? $linked_columns : array($boxproperties[1]));
+				$fileUploadHandler = xoops_getmodulehandler('fileUploadElement', 'formulize');
 				// rewrite the values and ui text based on the data coming out of the database
 				while($resultArray = $xoopsDB->fetchArray($sourceValuesRes)) {
-					$optionText = $resultArray[$sourceHandle];
+					$optionText = $resultArray[$sourceHandle] ?? '';
+					$imageNames = array();
+					foreach($linkedFileElements as $fileHandle => $fileElement) {
+						$linkedFile = $fileUploadHandler->getFileForLinkedOption($fileElement, $resultArray['entry_id'], $resultArray[$fileHandle]);
+						if($linkedFile['thumbnail']) {
+							$linkedOptionThumbnails[$resultArray['entry_id']][] = $linkedFile['thumbnail'];
+							$imageNames[] = $linkedFile['name'];
+							$linkedFile['name'] = '';
+						}
+						// the name of a file that isn't an image, or nothing, is what goes in the text
+						$resultArray[$fileHandle] = $linkedFile['name'];
+						if(!count((array) $linked_columns)) {
+							$optionText = $linkedFile['name'];
+						}
+					}
 					if(!count((array) $linked_columns) AND !empty($columnsStoreHtml[$boxproperties[1]]) AND is_string($optionText)) {
 						$optionText = strip_tags(undoAllHTMLChars($optionText));
 					}
@@ -525,8 +543,10 @@ class formulizeCheckboxElementHandler extends formulizeBaseClassForListsElementH
 						$linked_column_values = array();
 						foreach($linked_columns as $thisLinkedColumn) {
 							$linked_value = '';
-							if ($resultArray[$thisLinkedColumn] !== "") {
-								$linked_value = prepvalues($resultArray[$thisLinkedColumn], $thisLinkedColumn, $resultArray[0]);
+							if(isset($linkedFileElements[$thisLinkedColumn])) {
+								$linked_value = $resultArray[$thisLinkedColumn];
+							} elseif ($resultArray[$thisLinkedColumn] !== "") {
+								$linked_value = prepvalues($resultArray[$thisLinkedColumn], $thisLinkedColumn, $resultArray['entry_id']);
 								$linked_value = $linked_value[0];
 							}
 							if(!empty($columnsStoreHtml[$thisLinkedColumn]) AND is_string($linked_value)) {
@@ -538,7 +558,12 @@ class formulizeCheckboxElementHandler extends formulizeBaseClassForListsElementH
 						}
 						if(count((array) $linked_column_values)>0) {
 							$optionText = implode(" | ", $linked_column_values);
+						} elseif($linkedFileElements) {
+							$optionText = '';
 						}
+					}
+					if($optionText === '' AND $imageNames) {
+						$optionText = implode(" | ", $imageNames); // there are only images, so their names have to be the text
 					}
 					$ele_value[2][$resultArray['entry_id']] = in_array($resultArray['entry_id'],$sourceEntryIds) ? 1 : 0;
 					// These option-text values come from ANOTHER form's entries (ie. user-supplied data) and
@@ -594,13 +619,13 @@ class formulizeCheckboxElementHandler extends formulizeBaseClassForListsElementH
 					if( $other != false ){
 						$form_ele1->addOption($o['key'], _formulize_OPT_OTHER.$other);
 						if(in_array($o['key'], $selected)) {
-							$disabledOutputText[] = _formulize_OPT_OTHER.$other;
+							$disabledOutputText[$o['key']] = _formulize_OPT_OTHER.$other;
 						}
 					}else{
 						$o['value'] = formulize_handleRandomAndDateText($o['value']);
-						$form_ele1->addOption($o['key'], $o['value']);
+						$form_ele1->addOption($o['key'], $this->linkedThumbnailsMarkup($linkedOptionThumbnails[$o['key']] ?? array()).$o['value']);
 						if(in_array($o['key'], $selected)) {
-							$disabledOutputText[] = $o['value'];
+							$disabledOutputText[$o['key']] = $o['value'];
 						}
 						if(strstr($o['value'], _formulize_OUTOFRANGE_DATA)) {
 							$hiddenOutOfRangeValuesToWrite[$o['key']] = str_replace(_formulize_OUTOFRANGE_DATA, "", $o['value']); // if this is an out of range value, grab the actual value so we can stick it in a hidden element later
@@ -627,14 +652,14 @@ class formulizeCheckboxElementHandler extends formulizeBaseClassForListsElementH
 						// the box is in a span of its own, so it can be laid out under the option's text (see formulize.css)
 						$t->addOption($oKey, _formulize_OPT_OTHER."<span class='formulize-other-box'>$other</span>");
 						if(in_array($oKey, $selected)) {
-							$disabledOutputText[] = _formulize_OPT_OTHER.$other;
+							$disabledOutputText[$oKey] = _formulize_OPT_OTHER.$other;
 						}
 												$GLOBALS['formulize_lastRenderedElementOptions'][$oKey] = _formulize_OPT_OTHER;
 					}else{
 						$oValue = formulize_handleRandomAndDateText($oValue);
-						$t->addOption($oKey, $oValue);
+						$t->addOption($oKey, $this->linkedThumbnailsMarkup($linkedOptionThumbnails[$oKey] ?? array()).$oValue);
 						if(in_array($oKey, $selected)) {
-							$disabledOutputText[] = $oValue;
+							$disabledOutputText[$oKey] = $oValue;
 						}
 						if(strstr($oValue, _formulize_OUTOFRANGE_DATA)) {
 							$hiddenOutOfRangeValuesToWrite[$oKey] = str_replace(_formulize_OUTOFRANGE_DATA, "", $oValue); // if this is an out of range value, grab the actual value so we can stick it in a hidden element later
@@ -660,10 +685,10 @@ class formulizeCheckboxElementHandler extends formulizeBaseClassForListsElementH
 
 		if($isDisabled) {
 			// An {OTHER|n} entry in here is free text the user typed. Passing the array (rather than a
-			// pre-joined string) lets the funnel make each entry safe and add our <br> separators
-			// afterwards, so they are not filtered as though they were content.
-			$renderedElement = $this->makeValueSafeForReadOnlyDisplay(
-				$disabledOutputText, $element->getVar('ele_handle'), $entry_id, "<br>");
+			// pre-joined string) lets each entry be made safe, before our <br> separators and thumbnails
+			// are added, so they are not filtered as though they were content.
+			$renderedElement = $this->readOnlyOptionsWithThumbnails(
+				$disabledOutputText, $linkedOptionThumbnails, $element, $entry_id, "<br>");
 		} else {
 			$renderedElement = $form_ele1->render();
 		}
@@ -789,7 +814,21 @@ class formulizeCheckboxElementHandler extends formulizeBaseClassForListsElementH
 			$this->clickable = !$this->dataIsHtml; // make urls clickable
 			$this->striphtml = true; // remove html tags as a security precaution
 			$this->length = 1000; // truncate to a maximum of 100 characters, and append ... on the end
+			if($this->linkedFileElementsInLists($this->get($handle))) {
+				// composeMarkupForList adds thumbnails, and links to files, so it does the truncating and linking of the text
+				$this->clickable = false;
+				$this->length = 0;
+			}
 			return parent::formatDataForList($value, $handle, $entry_id, $textWidth); // always return the result of formatDataForList through the parent class (where the properties you set here are enforced)
+	}
+
+	// Show the files from a linked element's source entries as thumbnails and names. $value is already escaped or purified.
+	function composeMarkupForList($value, $handle="", $entry_id=0, $rawValue=null, $textWidth=100) {
+		$element = $this->get($handle);
+		if(!$this->linkedFileElementsInLists($element)) {
+			return $value;
+		}
+		return $this->composeLinkedFiles($value, $element, $this->treatDataAsHtml() ? 0 : 1000);
 	}
 
 	static function backwardsCompatibility($ele_value) {

@@ -954,6 +954,48 @@ class formulizeFileUploadElementHandler extends formulizeElementsHandler {
 		}
 
 		/**
+		 * Get the URL for the thumbnail of an image, without making the thumbnail. If there isn't one yet, download.php
+		 * makes it when the browser asks for it. Use this instead of getThumbnailUrl() when there could be many images,
+		 * such as for all the options in a linked element, since most of them may never be shown.
+		 * download.php only serves people who can see the entry and the element, so the image can fail to load.
+		 *
+		 * @param string $url The URL of the image, as returned from createFileURL
+		 * @return string The URL of the thumbnail
+		 */
+		function getLazyThumbnailUrl($url) {
+			$downloadUrl = XOOPS_URL."/modules/formulize/download.php?element=";
+			if(strpos($url, $downloadUrl) === 0) {
+				return $url."&size=thumb";
+			}
+			// files that can be linked to directly have thumbnails that can be too, once they exist
+			list($entry_id, $element_id, $fid) = $this->extractEntryIdAndElementIdFromUrl($url);
+			$fileName = rawurldecode(substr($url, strrpos($url, '/')+1));
+			$dotPos = strrpos($fileName, '.');
+			$thumbFileName = substr_replace($fileName, ".thumb.".strtolower(substr($fileName, $dotPos+1)), $dotPos);
+			if(file_exists(XOOPS_ROOT_PATH."/uploads/formulize_".$fid."_".$entry_id."_".$element_id."/".$thumbFileName)) {
+				return substr($url, 0, strrpos($url, '/')+1).rawurlencode($thumbFileName);
+			}
+			return $downloadUrl.$element_id."&entry_id=".$entry_id."&size=thumb";
+		}
+
+		/**
+		 * Work out what a linked element shows for the file in one of its source entries
+		 *
+		 * @param object $element The file upload element in the source form
+		 * @param int $entry_id The id of the source entry
+		 * @param string $value The raw value from the database for the file upload element in that entry
+		 * @return array 'isFile' whether there is a file, 'name' the name of the file as people know it, or the error message
+		 * saved in place of a file, and 'thumbnail' the URL of the thumbnail, or an empty string if the file is not an image
+		 */
+		function getFileForLinkedOption($element, $entry_id, $value) {
+			$fileInfo = $value ? unserialize($value) : array();
+			$name = (is_array($fileInfo) AND isset($fileInfo['name'])) ? $this->getFileDisplayName(strval($fileInfo['name'])) : '';
+			$isFile = ($name !== '' AND !empty($fileInfo['isfile']));
+			$thumbnail = ($isFile AND fileNameHasImageExtension($name)) ? $this->getLazyThumbnailUrl($this->createFileURL($element, $entry_id, $value)) : '';
+			return array('isFile' => $isFile, 'name' => $name, 'thumbnail' => $thumbnail);
+		}
+
+		/**
 		 * Get the entryId and elementId and form Id from the URL for an image. Parsing depends on the kind of URL
 		 *
 		 * @param string $url The URL used to access the image.

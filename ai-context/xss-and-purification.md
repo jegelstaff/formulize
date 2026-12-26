@@ -120,6 +120,16 @@ Sometimes a form is part of a system's configuration, such as a list of statuses
 - **Linked elements follow their source.** A list purifies a linked value when any of the columns it shows stores HTML, because the columns arrive joined. An option in a dropdown can only be plain text, so the form strips the tags from that column's values instead. A snapshot list's filter keeps the tags, because it matches the stored text with them.
 - **HTML is never truncated or made clickable,** so a column holding it can be wide.
 
+## Files in linked elements
+
+A linked element can show a file upload element from its source form. Images become thumbnails, and other files are shown by name. The code is in `class/baseClassForLists.php`, and the thumbnails are added after the text is made safe.
+
+- **In a dataset, the file is still its URL,** joined to the other columns with ` | `. Only `composeLinkedFiles()` turns it into an image, when it's displayed. It accepts a URL only for one of the linked element's own source elements, in an entry that was read for this page, so a URL someone typed can't reveal the name of a file.
+- **Permission is checked by `download.php`, not when the options are gathered.** Someone who can't see the source entry gets no image, and the page removes the empty one. They do see the text of the option, including a file's name, the same as any other source column.
+- **Use `getLazyThumbnailUrl()` for options,** not `getThumbnailUrl()`, which makes the thumbnail there and then. There can be thousands of options.
+- **Snapshot lists are left alone.** They're matched by their stored text, so changing the text of an option would break them.
+- **A dropdown list or list box can only show text,** so it gives the image's name.
+
 ## Filtering and reporting
 
 Purification follows the **Filter unsafe HTML from displayed data?** preference, `formulizeEnforceHtmlPurification`.

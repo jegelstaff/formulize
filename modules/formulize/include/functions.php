@@ -7420,11 +7420,23 @@ function formulize_gatherFilterOptions($elementObject, $element_identifier, $met
 									// an option is plain text, so a column that stores HTML gives its text without the tags. Not for a snapshot
 									// list, where the label is matched against the stored text, tags and all
 									$linkedColumnsStoreHtml = $isSnapshot ? array() : array_map('formulize_elementStoresHtml', (array) $linked_columns);
+									// files are listed by name. Not for a snapshot list, for the same reason
+									$linkedFileElements = array();
+									foreach(($isSnapshot ? array() : $linked_columns) as $linked_column_index => $linkedColumn) {
+											$linkedColumnObject = $element_handler->get($linkedColumn);
+											if($linkedColumnObject AND elementTypeIsOrExtends($linkedColumnObject->getVar('ele_type'), 'fileUpload')) {
+													$linkedFileElements[$linked_column_index] = $linkedColumnObject;
+											}
+									}
+									$fileUploadHandler = xoops_getmodulehandler('fileUploadElement', 'formulize');
 									while ($dataRow = $xoopsDB->fetchRow($dataResult)) {
 											$linked_column_values = array();
 											foreach (range(0, ($linked_column_count-1)) as $linked_column_index) {
 													$linked_value = '';
-													if ($dataRow[$linked_column_index] !== "") {
+													if(isset($linkedFileElements[$linked_column_index])) {
+															$linkedFile = $fileUploadHandler->getFileForLinkedOption($linkedFileElements[$linked_column_index], $dataRow[$linked_column_count], $dataRow[$linked_column_index]);
+															$linked_value = $linkedFile['name'];
+													} elseif ($dataRow[$linked_column_index] !== "") {
 															$linked_value = prepvalues($dataRow[$linked_column_index], $linked_columns[$linked_column_index], $dataRow[$linked_column_count]);
 															$linked_value = $linked_value[0];
 													}
@@ -10462,9 +10474,16 @@ function getHTMLForList($value, $handle, $entryId, $deDisplay=0, $textWidth=200,
     // data stays accessible on hover and to assistive technology, without altering the
     // truncated layout. (closes #33)
     $titleParts = array();
+    // files in linked entries are URLs in the data, so leave out images and give the names of other files, like the cell does
+    $titleElement = isMetaDataField($handle) ? false : _getElementObject($handle);
+    $titleHandler = $titleElement ? xoops_getmodulehandler($titleElement->getVar('ele_type').'Element', 'formulize') : false;
+    $titleHasFiles = (is_a($titleHandler, 'formulizeBaseClassForListsElementHandler') AND $titleHandler->linkedFileElementsInLists($titleElement));
     foreach ($value as $tv) {
         if (is_array($tv)) {
             continue;
+        }
+        if ($titleHasFiles) {
+            $tv = $titleHandler->composeLinkedFiles(htmlspecialchars((string) $tv), $titleElement, makeLinks: false);
         }
         $plain = trim(strip_tags(html_entity_decode((string) $tv, ENT_QUOTES)));
         if ($plain !== '') {

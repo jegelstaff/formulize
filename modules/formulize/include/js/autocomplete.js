@@ -9,10 +9,51 @@ function setAutocompleteValue(elementId, value, change, multiple) {
 		var targetElementId = elementId;
 	}
 	jQuery('#'+targetElementId).val(value);
+	if(!multiple) {
+		var chosenThumbnails = jQuery('#'+elementId+'_thumbnails');
+		chosenThumbnails.empty();
+		if(formulizeAutocompleteThumbnails(elementId, value).length) {
+			chosenThumbnails.append(formulizeBuildLinkedThumbnails(formulizeAutocompleteThumbnails(elementId, value)));
+		}
+	}
 	if(change && !multiple) {
 		jQuery('#'+elementId).trigger('change');
 	}
 	formulizechanged=1;
+}
+
+// ---------------------------------------------------------------------------
+// Thumbnails, for linked entries that include images. The search results say
+// which options have them (see formulize_quickselect.php), and they are
+// remembered here, by element and value, for when an option is chosen.
+// ---------------------------------------------------------------------------
+window.formulizeAutocompleteThumbnailUrls = window.formulizeAutocompleteThumbnailUrls || {};
+
+function formulizeAutocompleteThumbnails(elementId, value) {
+	var known = window.formulizeAutocompleteThumbnailUrls[elementId] || {};
+	// an option can have the same text as something every object has, such as constructor
+	return Object.prototype.hasOwnProperty.call(known, value) ? known[value] : [];
+}
+
+// Structure must match linkedThumbnailsMarkup() in class/baseClassForLists.php.
+// An image that can't be loaded is removed, such as when the user isn't allowed to see it.
+function formulizeBuildLinkedThumbnails(urls) {
+	var container = jQuery('<span></span>').addClass('formulize-linked-thumbnails');
+	for(var i = 0; i < urls.length; i++) {
+		jQuery('<img />')
+			.addClass('formulize-linked-thumbnail')
+			.bind('error', function() { jQuery(this).remove(); })
+			.bind('load', function() {
+				// portrait images are drawn bigger, see formulize.css
+				if(this.naturalHeight > this.naturalWidth) {
+					jQuery(this).addClass('formulize-linked-thumbnail-portrait');
+				}
+			})
+			.attr('alt', '')
+			.attr('src', urls[i])
+			.appendTo(container);
+	}
+	return container;
 }
 
 // ---------------------------------------------------------------------------
@@ -64,15 +105,21 @@ function formulizeAutocompleteIgnorePointerOnTab(elementId, event) {
 }
 
 // Called with each set of search results, before the menu is drawn.
-// Makes the menu show the link to partial matches. Returns the results.
+// Remembers the thumbnails, and makes the menu show them, and the link to partial matches. Returns the results.
 function formulizePrepareAutocompleteResults(elementId, items) {
+	var known = window.formulizeAutocompleteThumbnailUrls[elementId] || {};
 	var needsDrawing = false;
 	for(var i = 0; i < items.length; i++) {
+		if(items[i].thumbnails) {
+			known[items[i].value] = items[i].thumbnails;
+			needsDrawing = true;
+		}
 		if(items[i].partialMatchesLink) {
 			needsDrawing = true;
 		}
 	}
-	// the admin UI's older jQuery UI has no 'ui-autocomplete' data, so there the link is plain text
+	window.formulizeAutocompleteThumbnailUrls[elementId] = known;
+	// the admin UI's older jQuery UI has no 'ui-autocomplete' data, and nothing there has thumbnails
 	var widget = needsDrawing ? jQuery('#'+elementId+'_user').data('ui-autocomplete') : null;
 	if(widget && !widget.formulizeDrawsItems) {
 		widget.formulizeDrawsItems = true;
@@ -90,6 +137,11 @@ function formulizePrepareAutocompleteResults(elementId, items) {
 					.append(document.createTextNode(item.label.substring(0, linkStart)))
 					.append(jQuery('<span></span>').addClass('formulize-autocomplete-partial-link').text(item.partialMatchesLink))
 					.append(document.createTextNode(item.label.substring(linkStart + item.partialMatchesLink.length)));
+			}
+			if(item.thumbnails) {
+				content
+					.addClass('formulize-autocomplete-option-with-thumbnail')
+					.prepend(formulizeBuildLinkedThumbnails(item.thumbnails));
 			}
 			return menuItem;
 		};
@@ -145,6 +197,10 @@ function formulizeBuildAutocompleteChip(elementId, value, label) {
 	var chip = jQuery('<p></p>')
 		.addClass('auto_multi auto_multi_'+elementId)
 		.attr('target', value);
+	var thumbnails = formulizeAutocompleteThumbnails(elementId, value);
+	if(thumbnails.length) {
+		chip.addClass('auto_multi_with_thumbnail').append(formulizeBuildLinkedThumbnails(thumbnails));
+	}
 	jQuery('<span></span>').addClass('auto_multi_label').text(label).appendTo(chip);
 	jQuery('<button></button>')
 		.attr('type', 'button')

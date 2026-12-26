@@ -74,6 +74,10 @@ if(security_check($fid, $entry_id, $uid)) {
             $dotPos = strrpos($filePath, '.');
             $fileExtension = strtolower(substr($filePath, $dotPos+1));
             $thumbFilePath = substr_replace($filePath, ".thumb.$fileExtension", $dotPos);
+            // linked elements ask for thumbnails that may not have been made yet, see getLazyThumbnailUrl()
+            if(!file_exists($thumbFilePath) AND file_exists($filePath)) {
+                $element_handler->getThumbnailUrl(XOOPS_URL."/modules/formulize/download.php?element=$element_id&entry_id=$entry_id");
+            }
             if(file_exists($thumbFilePath)) {
                 $filePath = $thumbFilePath;
             }

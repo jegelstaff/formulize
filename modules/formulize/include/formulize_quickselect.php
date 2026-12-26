@@ -29,8 +29,10 @@ if(file_exists("../../../cache/".$cache)) {
 }
 
 // The file sets an array of the options, in a variable with the same name as the file. So $$cache is that array.
+// If the options are linked entries that include images, there's a second array with _thumbnails on the end of its name.
 if (isset($$cache)) {
-    $matches = formulize_findAutocompleteMatches($$cache, $term, $currentlySelectedIds, !empty($_GET['partial']));
+    $thumbnails = isset(${$cache.'_thumbnails'}) ? ${$cache.'_thumbnails'} : array();
+    $matches = formulize_findAutocompleteMatches($$cache, $term, $currentlySelectedIds, !empty($_GET['partial']), $thumbnails);
     $found = $matches['items'];
     $offerPartialMatches = $matches['hasPartialMatches'];
     $offerNewValue = ($_GET['allow_new_values'] AND !$matches['termIsAnOption'] AND trim($term));

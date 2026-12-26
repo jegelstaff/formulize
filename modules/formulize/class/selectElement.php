@@ -932,12 +932,14 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 
 			static $cachedSourceValuesQ = array();
 			static $cachedSourceValuesAutocompleteFile = array();
+			static $cachedSourceFiles = array(); // the thumbnails, and names, of the images that go with the options
 			// horrible hack to handle cases where new subform entries are created and we need to flush values that would have been generated when we were fake making the page before we knew a new subform entry is what we were really aiming for. See comment where global is instantiated.
 			// all comes from not having proper controller in charge of what we should be displaying. Ugh.
 			if(isset($GLOBALS['formulize_unsetSelectboxCaches'])) {
 				//formulize_benchmark('unsetting caches!');
 				$cachedSourceValuesQ = array();
 				$cachedSourceValuesAutocompleteFile = array();
+				$cachedSourceFiles = array();
 				unset($GLOBALS['formulize_unsetSelectboxCaches']);
 			}
 
@@ -1019,16 +1021,31 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 			if(!isset($cachedSourceValuesQ[intval($ele_value[ELE_VALUE_SELECT_LINK_SNAPSHOT])][$sourceValuesQ])) {
 
 				$linkedElementOptions = array();
+				$linkedOptionFiles = array(); // only has the options where there's a file
 				$reslinkedvaluesq = $xoopsDB->query($sourceValuesQ);
 				if($reslinkedvaluesq) {
 					$linked_column_count = count((array) $linked_columns);
 					// an option is plain text, so a column that stores HTML gives its text without the tags
 					$linkedColumnsStoreHtml = array_map('formulize_elementStoresHtml', (array) $linked_columns);
+					// images are shown as thumbnails beside the text, and other files by name. A snapshot is matched by its text, so that has to stay as it is.
+					$linkedFileElements = $ele_value[ELE_VALUE_SELECT_LINK_SNAPSHOT] ? array() : $this->fileUploadElementsFromHandles($linked_columns);
+					$fileUploadHandler = xoops_getmodulehandler('fileUploadElement', 'formulize');
 					while($rowlinkedvaluesq = $xoopsDB->fetchRow($reslinkedvaluesq)) {
 						$linked_column_values = array();
 						foreach (range(1, $linked_column_count) as $linked_column_index) {
 							$linked_value = '';
-							if ($rowlinkedvaluesq[$linked_column_index] !== "") {
+							if(isset($linkedFileElements[$linked_columns[$linked_column_index - 1]])) {
+								$linkedFile = $fileUploadHandler->getFileForLinkedOption($linkedFileElements[$linked_columns[$linked_column_index - 1]], $rowlinkedvaluesq[0], $rowlinkedvaluesq[$linked_column_index]);
+								if($linkedFile['isFile'] AND !isset($linkedOptionFiles[$rowlinkedvaluesq[0]])) {
+									$linkedOptionFiles[$rowlinkedvaluesq[0]] = array('thumbnails' => array(), 'names' => array());
+								}
+								if($linkedFile['thumbnail']) {
+									$linkedOptionFiles[$rowlinkedvaluesq[0]]['thumbnails'][] = $linkedFile['thumbnail'];
+									$linkedOptionFiles[$rowlinkedvaluesq[0]]['names'][] = $linkedFile['name'];
+								} else {
+									$linked_value = $linkedFile['name'];
+								}
+							} elseif ($rowlinkedvaluesq[$linked_column_index] !== "") {
 								$linked_value = prepvalues($rowlinkedvaluesq[$linked_column_index], $linked_columns[$linked_column_index - 1], $rowlinkedvaluesq[0]);
 								$linked_value = (is_array($linked_value) AND isset($linked_value[0])) ? $linked_value[0] : null;
 							}
@@ -1038,6 +1055,11 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 							if($linked_value != '' OR is_numeric($linked_value)) {
 								$linked_column_values[] = $linked_value;
 							}
+						}
+						if(count($linked_column_values) == 0 AND !empty($linkedOptionFiles[$rowlinkedvaluesq[0]]['names'])) {
+							// there are only images, so their names have to be the text
+							$linked_column_values = $linkedOptionFiles[$rowlinkedvaluesq[0]]['names'];
+							$linkedOptionFiles[$rowlinkedvaluesq[0]]['names'] = array();
 						}
 						if(count((array) $linked_column_values)>0) {
 							$leoIndex = $ele_value[ELE_VALUE_SELECT_LINK_SNAPSHOT] ? implode(" | ", $linked_column_values) : $rowlinkedvaluesq[0];
@@ -1052,18 +1074,23 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 				// in case there are duplicate options, and there's a selected value that is a duplicate, then preserve the duplicate value rather than the first duplicate in the list
 				// do this by removing duplicate values from the list, other than the one that was selected
 				// convoluted process preserves ordering of the array
+				// options with files are never duplicates, since the files can be what tells them apart
 				if(count((array) $sourceEntryIds) > 0) {
 					foreach($sourceEntryIds as $sei) {
+						if(isset($linkedOptionFiles[$sei])) {
+							continue;
+						}
 						$targetKeys = array_keys($linkedElementOptions, $linkedElementOptions[$sei]);
 						foreach($targetKeys as $tk) {
-							if($sei != $tk) {
+							if($sei != $tk AND !isset($linkedOptionFiles[$tk])) {
 								unset($linkedElementOptions[$tk]);
 							}
 						}
 					}
 				}
-				$linkedElementOptions = array_unique($linkedElementOptions); // remove duplicates
+				$linkedElementOptions = array_intersect_key($linkedElementOptions, array_unique(array_diff_key($linkedElementOptions, $linkedOptionFiles)) + $linkedOptionFiles); // remove duplicates
 				$cachedSourceValuesQ[intval($ele_value[ELE_VALUE_SELECT_LINK_SNAPSHOT])][$sourceValuesQ] = $linkedElementOptions;
+				$cachedSourceFiles[intval($ele_value[ELE_VALUE_SELECT_LINK_SNAPSHOT])][$sourceValuesQ] = $linkedOptionFiles;
 
 				/* ALTERED - 20100318 - freeform - jeff/julian - start */
 				if(!$isDisabled AND $ele_value[ELE_VALUE_SELECT_AUTOCOMPLETE] == 1) {
@@ -1076,10 +1103,14 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 						$the_values[$id] = undoAllHTMLChars(trans($text));
 					}
 					file_put_contents(XOOPS_ROOT_PATH."/cache/$cachedLinkedOptionsFileName",
-						"<?php\n\$$cachedLinkedOptionsFileName = ".var_export($the_values, true).";\n");
+						"<?php\n\$$cachedLinkedOptionsFileName = ".var_export($the_values, true).";\n"
+						."\$".$cachedLinkedOptionsFileName."_thumbnails = ".var_export(array_filter(array_map(function($files) { return $files['thumbnails']; }, $linkedOptionFiles)), true).";\n");
 					$cachedSourceValuesAutocompleteFile[intval($ele_value[ELE_VALUE_SELECT_LINK_SNAPSHOT])][$sourceValuesQ] = $cachedLinkedOptionsFileName;
 				}
 			}
+
+			$linkedOptionFiles = $cachedSourceFiles[intval($ele_value[ELE_VALUE_SELECT_LINK_SNAPSHOT])][$sourceValuesQ];
+			$linkedOptionThumbnails = array_map(function($files) { return $files['thumbnails']; }, $linkedOptionFiles);
 
 			// gather the default values...
 			$default_value = array();
@@ -1094,7 +1125,7 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 				foreach($default_value as $dv) {
 					$default_value_user[$dv] = count((array) $snapshotValues) > 0 ? $dv : $cachedSourceValuesQ[intval($ele_value[ELE_VALUE_SELECT_LINK_SNAPSHOT])][$sourceValuesQ][$dv]; // take the literal or the reference, depending if we snapshot or not
 				}
-				$renderedComboBox = $this->formulize_renderQuickSelect($markupName, $cachedSourceValuesAutocompleteFile[intval($ele_value[ELE_VALUE_SELECT_LINK_SNAPSHOT])][$sourceValuesQ], $default_value, $default_value_user, $ele_value[ELE_VALUE_SELECT_MULTIPLE], (isset($ele_value[ELE_VALUE_SELECT_AUTOCOMPLETEALLOWSNEW]) ? $ele_value[ELE_VALUE_SELECT_AUTOCOMPLETEALLOWSNEW] : 0));
+				$renderedComboBox = $this->formulize_renderQuickSelect($markupName, $cachedSourceValuesAutocompleteFile[intval($ele_value[ELE_VALUE_SELECT_LINK_SNAPSHOT])][$sourceValuesQ], $default_value, $default_value_user, $ele_value[ELE_VALUE_SELECT_MULTIPLE], (isset($ele_value[ELE_VALUE_SELECT_AUTOCOMPLETEALLOWSNEW]) ? $ele_value[ELE_VALUE_SELECT_AUTOCOMPLETEALLOWSNEW] : 0), $linkedOptionThumbnails);
 				$form_ele = new xoopsFormLabel($caption, $renderedComboBox, $markupName);
 
 			// if we're rendering a disabled autocomplete box
@@ -1103,7 +1134,7 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 					$disabledOutputText = $snapshotValues;
 				} else {
 					foreach($default_value as $dv) {
-						$disabledOutputText[] = $cachedSourceValuesQ[intval($ele_value[ELE_VALUE_SELECT_LINK_SNAPSHOT])][$sourceValuesQ][$dv];
+						$disabledOutputText[$dv] = $cachedSourceValuesQ[intval($ele_value[ELE_VALUE_SELECT_LINK_SNAPSHOT])][$sourceValuesQ][$dv];
 					}
 				}
 			}
@@ -1111,13 +1142,20 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 			// rendering a non-autocomplete box
 			if($ele_value[ELE_VALUE_SELECT_AUTOCOMPLETE] == 0) {
 				if(!$isDisabled) {
-					$form_ele->addOptionArray($cachedSourceValuesQ[intval($ele_value[ELE_VALUE_SELECT_LINK_SNAPSHOT])][$sourceValuesQ]);
+					$dropdownOptions = $cachedSourceValuesQ[intval($ele_value[ELE_VALUE_SELECT_LINK_SNAPSHOT])][$sourceValuesQ];
+					// the browser's own lists can only show text, so give the names of the images
+					foreach($linkedOptionFiles as $optionKey => $files) {
+						if($files['names'] AND isset($dropdownOptions[$optionKey])) {
+							$dropdownOptions[$optionKey] .= $myts->htmlSpecialChars(" | ".implode(" | ", $files['names']));
+						}
+					}
+					$form_ele->addOptionArray($dropdownOptions);
 				}
 				foreach($default_value as $thisDV) {
 					if(!$isDisabled) {
 						$form_ele->setValue($thisDV);
 					} else {
-						$disabledOutputText[] = $cachedSourceValuesQ[intval($ele_value[ELE_VALUE_SELECT_LINK_SNAPSHOT])][$sourceValuesQ][$thisDV]; // the text value of the option(s) that are currently selected
+						$disabledOutputText[$thisDV] = $cachedSourceValuesQ[intval($ele_value[ELE_VALUE_SELECT_LINK_SNAPSHOT])][$sourceValuesQ][$thisDV]; // the text value of the option(s) that are currently selected
 					}
 				}
 			}
@@ -1126,10 +1164,10 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 
 			if($isDisabled) {
 				// For a linked select this text comes from entries in the LINKED form, so it is user data, not
-			// admin-authored option labels. Passing the array (rather than a pre-joined string) lets the
-			// funnel make each option safe and add our ", " separators afterwards.
-			$form_ele = new XoopsFormLabel($caption, $this->makeValueSafeForReadOnlyDisplay(
-				$disabledOutputText, $element->getVar('ele_handle'), $entry_id, ", "), $markupName);
+			// admin-authored option labels. Passing the array (rather than a pre-joined string) lets
+			// each option be made safe, before our own ", " separators and thumbnails are added.
+			$form_ele = new XoopsFormLabel($caption, $this->readOnlyOptionsWithThumbnails(
+				$disabledOutputText, $linkedOptionThumbnails, $element, $entry_id, ", "), $markupName);
 			} elseif($ele_value[ELE_VALUE_SELECT_AUTOCOMPLETE] == 0) {
 				// this is a hack because the size attribute is private and only has a getSize and not a setSize, setting the size can only be done through the constructor
 				$count = count((array)  $form_ele->getOptions() );
@@ -1338,7 +1376,8 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 		return "<script type='text/javascript'>window.formulizeAutocompleteLang = ".json_encode($lang).";</script>\n";
 	}
 
-	function formulize_renderQuickSelect($markupName, $cachedLinkedOptionsFilename, $default_value, $default_value_user, $multiple = 0, $allow_new_values = 0) {
+	// $thumbnails has the URLs of the images that go with the options, as arrays, with the option values as the keys
+	function formulize_renderQuickSelect($markupName, $cachedLinkedOptionsFilename, $default_value, $default_value_user, $multiple = 0, $allow_new_values = 0, $thumbnails = array()) {
 
 		$output = self::autocompleteLanguageJavascript();
 
@@ -1356,6 +1395,10 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 
 		// put markup for autocomplete boxes here
 		$output .= "<div class=\"formulize_autocomplete\"><input type='text' class='formulize_autocomplete $multipleClass' name='".$markupName."_user' id = '".$markupName."_user' autocomplete='off' value='".str_replace("'", "&#039;", $default_value_user)."' aria-describedby='".$markupName."-help-text' /><img src='".XOOPS_URL."/modules/formulize/images/magnifying_glass.png' class='autocomplete-icon'></div>\n";
+		if(!$multiple) {
+			// the images for the chosen option. setAutocompleteValue() in include/js/autocomplete.js keeps this up to date.
+			$output .= "<div id='".$markupName."_thumbnails' class='formulize-autocomplete-chosen-thumbnails'>".$this->linkedThumbnailsMarkup($thumbnails[$default_value[0] ?? ''] ?? array())."</div>\n";
+		}
 		$output .= "<div id='".$markupName."_defaults'>\n";
 		if(!$multiple) {
 				$output .= "<input type='hidden' name='".$markupName."' id = '".$markupName."' value='".(isset($default_value[0]) ? $default_value[0] : '')."' />\n";
@@ -1375,7 +1418,8 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 								$escapedLabel = str_replace("'", "&#039;", $value);
 								// Structure must match formulizeBuildAutocompleteChip() in include/js/autocomplete.js,
 								// which builds the identical markup for values added after the page loads.
-								$output .= "<p class='auto_multi auto_multi_".$markupName."' target='".str_replace("'", "&#039;", $id)."'>";
+								$chipThumbnails = $this->linkedThumbnailsMarkup($thumbnails[$id] ?? array());
+								$output .= "<p class='auto_multi auto_multi_".$markupName.($chipThumbnails ? " auto_multi_with_thumbnail" : "")."' target='".str_replace("'", "&#039;", $id)."'>".$chipThumbnails;
 								$output .= "<span class='auto_multi_label'>".$escapedLabel."</span>";
 								// str_replace not sprintf, so that a literal % in a label is harmless
 								$output .= "<button type='button' class='auto_multi_remove' aria-label='".str_replace('%s', $escapedLabel, _formulize_AUTOCOMPLETE_REMOVE_ITEM)."' title='"._formulize_AUTOCOMPLETE_REMOVE."'>&times;</button>";
@@ -1931,6 +1975,11 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 		} else {
 			$this->clickable = !$this->dataIsHtml; // markup is never made clickable, it can hold links of its own
 			$this->length = $textWidth;
+			if($this->linkedFileElementsInLists($element)) {
+				// composeMarkupForList adds thumbnails, and links to files, so it does the truncating and linking of the text
+				$this->clickable = false;
+				$this->length = 0;
+			}
 			// legacy UI-text swap (non-clickable path only, as before)
 			if($element->getVar('ele_uitextshow')) {
 				$value = formulize_handleRandomAndDateText(formulize_swapUIText($value, $element->getVar('ele_uitext')));
@@ -1948,12 +1997,19 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 		global $xoopsDB;
 		$element = $this->get($handle);
 		$ele_value = $element->getVar('ele_value');
+		$showsFiles = count($this->linkedFileElementsInLists($element)) > 0;
 		if(!$this->isClickableInList($ele_value)) {
+			if($showsFiles) {
+				return $this->composeLinkedFiles($value, $element, $this->treatDataAsHtml() ? 0 : $textWidth);
+			}
 			return $value; // not a clickable-in-list element - leave the escaped value as-is
 		}
 		$rawValue = (string) $rawValue;
 		// $value is already escaped or purified. Truncate the visible text, unless it's markup, which cutting would break
 		$displayText = $this->treatDataAsHtml() ? trans($value) : printSmart(trans($value), $textWidth);
+		if($showsFiles) {
+			$displayText = $this->composeLinkedFiles($value, $element, $this->treatDataAsHtml() ? 0 : $textWidth, makeLinks: false);
+		}
 
 		// --- link into the source form of a linked selectbox ---
 		if($element->isLinked) {
