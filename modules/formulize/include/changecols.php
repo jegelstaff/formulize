@@ -103,12 +103,20 @@ $cols = getAllColList($fid, $frid, $groups); // $groups indicates that we only w
 
 ob_start();
 changeColJavascript();
+?>
+<style>
+/* The popup is as tall as its window, so only the list of columns scrolls, and the buttons above it stay put */
+html body.formulize-popup { box-sizing: border-box; height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+.formulize-popup main { height: 100%; }
+/* room for the focus outlines at the sides of the list, which scrolling would cut off */
+.formulize-changecols-list { overflow: auto; margin-inline: calc(var(--fz-spacing) * -1); }
+</style>
+<?php
 formulize_popupHeader(_formulize_DE_PICKNEWCOLS, ob_get_clean());
 
-print "<form name='newcolform' action=\"" . XOOPS_URL . "\" method='post' class='fz-card'>\n";
+print "<form name='newcolform' action=\"" . XOOPS_URL . "\" method='post' class='fz-card fz-flex-1 fz-min-h-0'>\n";
 print "<h1 class='fz-card__title'>" . _formulize_DE_PICKNEWCOLS . "</h1>\n";
-// the buttons stay in view while the list of columns, which can be long, scrolls under them
-print "<div class='fz-toolbar fz-bg-surface fz-py-3 fz-border-b' style='position: sticky; top: 0; z-index: 1;'>
+print "<div class='fz-toolbar fz-pb-3 fz-border-b'>
 <div class='fz-toolbar__start'>
 <input type='button' class='fz-btn fz-btn--primary' name='newcolbutton' value=\"" . _formulize_DE_CHANGECOLS . "\" onclick=\"javascript:updateCols(this.form);\" />
 </div>
@@ -119,7 +127,9 @@ onclick=\"var boxes = document.getElementsByClassName('colbox');for(var i=0;i<bo
 </div>
 </div>\n";
 
+print "<div class='formulize-changecols-list fz-flex-1 fz-min-h-0 fz-px-1'>\n";
 print generateTidyElementList($fid, $cols, $selectedCols);
+print "</div>\n";
 
 print "</form>\n";
 
