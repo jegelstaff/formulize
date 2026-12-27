@@ -643,6 +643,8 @@ if ($screen_id != "new" && $settings['type'] == 'map') {
     $mapSettings['tileset_url']          = $screen->getVar('tileset_url');
     $mapSettings['tileset_key']          = $screen->getVar('tileset_key');
     $mapSettings['tileset_attribution']  = $screen->getVar('tileset_attribution');
+    $mapSettings['editdestination']      = $screen->getVar('editdestination');
+    $mapSettings['add_button_text']      = $screen->getVar('add_button_text');
 
     // view entry screen options
     $mapSettings['viewentryscreenoptions'] = generateViewEntryScreenOptions($screen->getVar('frid'), $form_id);
@@ -905,7 +907,7 @@ if ($screen_id != "new" && $settings['type'] == 'calendar') {
 
 if ($screen_id != "new" && $settings['type'] == 'map') {
     $adminPage['tabs'][] = array(
-        'name'      => 'Map Options',
+        'name'      => _AM_MAP_OPTIONS_TAB,
         'template'  => "db:admin/screen_map.html",
         'content'   => $mapSettings + $common
     );

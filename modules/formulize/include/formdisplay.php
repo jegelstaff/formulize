@@ -812,7 +812,8 @@ function getEntryValues($entryId, $fid, $elements = array(), $groupEntryWithUpda
 				}
 			}
 
-			// an entry being made for a new value in an autocomplete starts with what the user typed, and any mapped values, ahead of any defaults
+			// and the values the request says the new entry starts with, such as what was typed in an autocomplete, or the point
+			// clicked on a map (see formulize_startingValuesForNewEntry()), which take the place of any defaults
 			foreach(formulize_startingValuesForNewEntry($fid) as $handle=>$startingValue) {
 				if(!in_array($handle, $allowedhandles)) {
 					continue;
@@ -1545,6 +1546,17 @@ function displayForm($formframe, $entry="", $mainform="", $done_dest="", $button
 				$newHiddenElements[] = new XoopsFormHidden ('entry'.$thisFid, $entries[$thisFid][0]);
 				if(is_numeric($entries[$thisFid][0])) {
 					$newHiddenElements[] = new XoopsFormHidden ('lastentry', $entries[$thisFid][0]);
+				}
+			}
+		}
+		// a new entry that starts with values carries what they're worked out from to the request that saves it, so the values of
+		// elements that aren't on the form are saved too (see formulize_startingValuesForNewEntry()). Only the form being shown carries
+		// them, not a subform entry drawn inside it.
+		if(!$formulize_displayingSubform) {
+			foreach($fids as $thisFid) {
+				if((!isset($entries[$thisFid][0]) OR !$entries[$thisFid][0] OR $entries[$thisFid][0] == 'new') AND formulize_startingValuesForNewEntry($thisFid)) {
+					$newHiddenElements = array_merge($newHiddenElements, formulize_startingValuesHiddenFields());
+					break;
 				}
 			}
 		}

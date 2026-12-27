@@ -155,6 +155,9 @@ test.describe('MCP map screen tools', () => {
 		expect(screen.view_entry_screen).toBe('default');
 		expect(screen.show_view_entry_link).toBe(true);
 		expect(screen.tileset).toBe('osm');
+		// new map screens open entries in the drawer, and have an Add button
+		expect(screen.open_entries_in).toBe('drawer');
+		expect(screen.add_button_text).toBe('Add to the map');
 	});
 
 	test('the map it made shows the artifacts', async ({ page }) => {
@@ -203,6 +206,17 @@ test.describe('MCP map screen tools', () => {
 		await saveAdminForm(page);
 		const after = await screenDetails(request);
 		expect(after).toEqual(before);
+	});
+
+	test('where entries open, and the Add button, can be changed', async ({ request }) => {
+		let screen = await callToolOk(request, 'update_map_screen', { screen_id: sid, open_entries_in: 'full_screen', add_button_text: 'Pin a place' });
+		expect(screen.open_entries_in).toBe('full_screen');
+		expect(screen.add_button_text).toBe('Pin a place');
+		const message = await callToolRefused(request, 'update_map_screen', { screen_id: sid, open_entries_in: 'sideways' });
+		expect(message).toContain('drawer or full_screen');
+		screen = await callToolOk(request, 'update_map_screen', { screen_id: sid, open_entries_in: 'drawer', add_button_text: '' });
+		expect(screen.open_entries_in).toBe('drawer');
+		expect(screen.add_button_text).toBe('');
 	});
 
 	test('a custom tile set needs an address, and the key is not reported', async ({ request }) => {

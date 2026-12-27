@@ -810,7 +810,11 @@ define("_formulize_AUTOCOMPLETE_REMOVE_ITEM", "Retirer %s");
 define("_formulize_AUTOCOMPLETE_CONFIRM_MESSAGE", "Retirer %s des éléments sélectionnés ?");
 define("_formulize_AUTOCOMPLETE_CONFIRM_MESSAGE_GENERIC", "Retirer cet élément des éléments sélectionnés ?");
 define("_formulize_AUTOCOMPLETE_NEW_ENTRY_NOT_SELECTED", "La nouvelle entrée a été enregistrée, mais elle n'a pas pu être sélectionnée ici. Réessayer ?\n\nSi vous choisissez Annuler, vous pourrez la sélectionner une fois ce formulaire enregistré.");
-// the link in a map pin's popup that opens the entry
+// ---- Écrans de type carte (include/mapdisplay.php et include/js/mapscreen.js) ----
+// le lien de la fenêtre d'un repère qui ouvre l'entrée
 define("_formulize_MAP_VIEW_ENTRY", "Voir l'entrée");
+// Le bouton d'ajout affiche CANCEL pendant qu'on choisit sur la carte où va la nouvelle entrée.
+define("_formulize_MAP_JS_CANCEL", "Annuler");
+define("_formulize_MAP_JS_PLACE_HINT", "Cliquez sur la carte là où va la nouvelle entrée. Appuyez sur Échap pour annuler.");
 
 include_once XOOPS_ROOT_PATH.'/modules/formulize/language/english/main.php';

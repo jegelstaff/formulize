@@ -92,11 +92,14 @@ function formulizeOpenNewAutocompleteEntry(elementId, multiple, settings) {
 		if(typeof formulize_waitForConditionalElements === 'function' && formulize_waitForConditionalElements(openForm)) {
 			return;
 		}
-		var startingValues = [
-			['formulize_newValueElement', settings.elementId],
-			['formulize_newValueEntry', settings.entryId],
-			['formulize_newValueText', typedText]
-		].concat(formulizeMappedAutocompleteValues(settings.mappedFields));
+		// where the new entry's starting values come from. See formulize_startingValuesForNewEntry() in functions.php.
+		var startingValues = {
+			source: 'element',
+			id: settings.elementId,
+			entry: settings.entryId,
+			text: typedText,
+			fields: formulizeMappedAutocompleteValues(settings.mappedFields)
+		};
 		box.blur(); // so what the box does when the user leaves it is done before the drawer opens
 		window.formulize.drawer.openNewEntry({
 			fid: settings.fid,
@@ -115,15 +118,21 @@ function formulizeOpenNewAutocompleteEntry(elementId, multiple, settings) {
 	setTimeout(openForm, 0);
 }
 
-// The values of the fields that the element's settings map to the new entry, as they are on the page now
+// The values of the fields that the element's settings map to the new entry, as they are on the page now, by the names
+// of the fields. A field that takes several values, such as checkboxes, gives a list of them.
 function formulizeMappedAutocompleteValues(fieldNames) {
 	if(fieldNames.length && typeof updateCKEditors === 'function') {
 		updateCKEditors(); // copies rich text into its fields
 	}
-	var values = [];
+	var values = {};
 	jQuery.each(fieldNames, function(i, fieldName) {
 		jQuery.each(jQuery('[name="'+fieldName+'"], [name="'+fieldName+'[]"]').serializeArray(), function(j, field) {
-			values.push(['formulize_newValueFields['+fieldName+']'+(field.name == fieldName ? '' : '[]'), field.value]);
+			if(field.name == fieldName) {
+				values[fieldName] = field.value;
+			} else {
+				values[fieldName] = values[fieldName] instanceof Array ? values[fieldName] : [];
+				values[fieldName].push(field.value);
+			}
 		});
 	});
 	return values;

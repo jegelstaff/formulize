@@ -3917,64 +3917,91 @@ function trans($string, $lang = null) {
 }
 
 /**
- * When a user is filling in the whole entry for a new value in a linked autocomplete, get the values the new entry starts with: what they typed
- * in the autocomplete box, and any values that the element's mapping settings give the new entry. The form in the drawer shows these, and any that
- * aren't on the form are saved with the entry anyway. See autocomplete.js for how the drawer is opened.
+ * Get the values a new entry starts with, when the request says where they come from. The form shows them in place of the elements'
+ * defaults (see getEntryValues()), conditional elements go by them, and any for elements that aren't on the form are saved with the
+ * entry anyway (see readelements.php).
  *
- * The request says which autocomplete it's for, in $_POST:
- *   formulize_newValueElement - the id of the autocomplete element
- *   formulize_newValueEntry - the entry that the autocomplete is in, or 'new'
- *   formulize_newValueText - what the user typed
- *   formulize_newValueFields - the values of the elements the mapping settings use, as they were on the page, by the names of the form fields
- * It sends these when the form is opened, and the form has them as hidden fields until the entry is saved. See formulize_startingValuesHiddenFields().
+ * The request says where they come from, in $_POST['formulize_startingValues']:
+ *   source - 'element', for a new value typed in a linked autocomplete that's set to have users fill in the whole entry for it (see
+ *            autocomplete.js), or 'map', for an entry added where someone clicked a map screen (see mapscreen.js)
+ *   id - the id of the autocomplete element, or of the map screen
+ * and what that source needs, which formulize_startingValuesFromElement() and formulize_mapScreenStartingValues() describe.
+ *
+ * The drawer sends these with each load of the form until the entry is saved (see openNewEntry() in drawer.js), and the form carries them
+ * to the request that saves it (see formulize_startingValuesHiddenFields()). Only the directions come from the browser. The values are
+ * worked out from the element's or the map screen's settings, and only for someone who may make the entry.
  *
  * @param int $fid The form that the new entry is in
- * @return array The values, ready for the database, with element handles as the keys. Empty if the request isn't for a new entry like this in this form, or the user can't see the entry the autocomplete is in.
+ * @return array The values, ready for the database, with element handles as the keys. Empty if the request isn't for a new entry like this in this form.
  */
 function formulize_startingValuesForNewEntry($fid) {
 	static $cachedValues = array();
-	if(empty($_POST['formulize_newValueElement'])) {
+	$request = (isset($_POST['formulize_startingValues']) AND is_array($_POST['formulize_startingValues'])) ? $_POST['formulize_startingValues'] : array();
+	if(empty($request['source']) OR empty($request['id'])) {
 		return array();
 	}
+	$fid = intval($fid);
 	if(!isset($cachedValues[$fid])) {
 		$cachedValues[$fid] = array();
-		$element_handler = xoops_getmodulehandler('elements', 'formulize');
-		$elementObject = $element_handler->get(intval($_POST['formulize_newValueElement']));
-		$entryId = (isset($_POST['formulize_newValueEntry']) AND intval($_POST['formulize_newValueEntry']) > 0) ? intval($_POST['formulize_newValueEntry']) : 'new';
-		if($elementObject AND $elementObject->isLinked AND security_check($elementObject->getVar('id_form'), $entryId)) {
-			$typeHandler = xoops_getmodulehandler($elementObject->getVar('ele_type').'Element', 'formulize');
-			if(method_exists($typeHandler, 'getNewEntryFormSettings')
-				AND $newEntryForm = $typeHandler->getNewEntryFormSettings($elementObject, $entryId)
-				AND $newEntryForm['fid'] == $fid) {
-				$submittedFields = (isset($_POST['formulize_newValueFields']) AND is_array($_POST['formulize_newValueFields'])) ? $_POST['formulize_newValueFields'] : array();
-				$cachedValues[$fid] = $typeHandler->getStartingValuesForNewEntry($elementObject, $entryId, (string) ($_POST['formulize_newValueText'] ?? ''), $submittedFields);
-			}
+		if($request['source'] === 'element') {
+			$cachedValues[$fid] = formulize_startingValuesFromElement($fid, $request);
+		} elseif($request['source'] === 'map') {
+			$cachedValues[$fid] = formulize_mapScreenStartingValues($fid, $request);
 		}
 	}
 	return $cachedValues[$fid];
 }
 
 /**
+ * The values a new entry starts with, when a user is filling in the whole entry for a new value in a linked autocomplete: what they typed in
+ * the autocomplete box, and any values that the element's mapping settings give the new entry. See formulize_startingValuesForNewEntry().
+ *
+ * @param int $fid The form that the new entry is in
+ * @param array $request What the request says, from $_POST['formulize_startingValues']:
+ *   id - the id of the autocomplete element
+ *   entry - the entry that the autocomplete is in, or 'new'
+ *   text - what the user typed
+ *   fields - the values of the elements the mapping settings use, as they were on the page, by the names of the form fields
+ * @return array The values, ready for the database, with element handles as the keys. Empty if the element's new entries aren't made in this
+ *   form, or the user can't see the entry the autocomplete is in.
+ */
+function formulize_startingValuesFromElement($fid, $request) {
+	$element_handler = xoops_getmodulehandler('elements', 'formulize');
+	$elementObject = $element_handler->get(intval($request['id']));
+	$entryId = (isset($request['entry']) AND intval($request['entry']) > 0) ? intval($request['entry']) : 'new';
+	if(!$elementObject OR !$elementObject->isLinked OR !security_check($elementObject->getVar('id_form'), $entryId)) {
+		return array();
+	}
+	$typeHandler = xoops_getmodulehandler($elementObject->getVar('ele_type').'Element', 'formulize');
+	if(!method_exists($typeHandler, 'getNewEntryFormSettings')
+		OR !$newEntryForm = $typeHandler->getNewEntryFormSettings($elementObject, $entryId)
+		OR $newEntryForm['fid'] != $fid) {
+		return array();
+	}
+	$submittedFields = (isset($request['fields']) AND is_array($request['fields'])) ? $request['fields'] : array();
+	$text = (isset($request['text']) AND is_scalar($request['text'])) ? (string) $request['text'] : '';
+	return $typeHandler->getStartingValuesForNewEntry($elementObject, $entryId, $text, $submittedFields);
+}
+
+/**
  * The hidden fields that carry what formulize_startingValuesForNewEntry() needs, from the form for a new entry to the request that saves it
- * @return string HTML
+ * @return array XoopsFormHidden elements to add to the form, which escape their names and values
  */
 function formulize_startingValuesHiddenFields() {
-	$html = '';
-	$addFields = function($name, $value) use (&$addFields, &$html) {
+	$fields = array();
+	$addFields = function($name, $value) use (&$addFields, &$fields) {
 		if(is_array($value)) {
 			foreach($value as $key => $innerValue) {
 				$addFields($name.'['.$key.']', $innerValue);
 			}
 		} else {
-			$html .= "<input type='hidden' name='".htmlspecialchars($name)."' value='".htmlspecialchars((string) $value)."'>\n";
+			$fields[] = new XoopsFormHidden($name, (string) $value);
 		}
 	};
-	foreach(array('formulize_newValueElement', 'formulize_newValueEntry', 'formulize_newValueText', 'formulize_newValueFields') as $name) {
-		if(isset($_POST[$name])) {
-			$addFields($name, $_POST[$name]);
-		}
+	if(isset($_POST['formulize_startingValues']) AND is_array($_POST['formulize_startingValues'])) {
+		$addFields('formulize_startingValues', $_POST['formulize_startingValues']);
 	}
-	return $html;
+	return $fields;
 }
 
 /**
@@ -13698,6 +13725,21 @@ function secondPassWritingSubformEntryDefaults($target_fid,$target_entry,$exclud
     $i++;
   }
 
+}
+
+/**
+ * Is an element shown to any of these groups, by its "Which groups should see this element" setting? Only that
+ * setting: whether it is private, or hidden by its display conditions in a given entry, is for the caller.
+ * @param object $elementObject The element.
+ * @param array $groups The group ids.
+ * @return bool
+ */
+function formulize_elementShownToGroups($elementObject, $groups) {
+	$display = $elementObject->getVar('ele_display');
+	if($display == 1) {
+		return true;
+	}
+	return (strstr((string) $display, ",") AND array_intersect((array) $groups, explode(",", $display))) ? true : false;
 }
 
 /**
