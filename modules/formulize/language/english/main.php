@@ -833,6 +833,8 @@ define("_formulize_NO_MATCH_FOUND", "No match found");
 define("_formulize_NO_MATCH_FOUND_PARTIAL", "No match found - %s"); // when no option in an autocomplete has all the words typed, but some have some of them. %s is _formulize_SHOW_PARTIAL_MATCHES, as a link
 define("_formulize_SHOW_PARTIAL_MATCHES", "show partial matches");
 define("_formulize_NEW_VALUE", "New Value: ");
+define("_formulize_NEW_VALUE_FORM", "New Value: %1\$s - %2\$s"); // when users fill in the whole entry for a new value in an autocomplete. %1$s is what they typed, and %2$s is _formulize_NEW_VALUE_FORM_LINK, as a link
+define("_formulize_NEW_VALUE_FORM_LINK", "fill in the details");
 
 define("_formulize_ENTRY_IS_LOCKED", "Some or all of the data on this page has been opened by '%s', therefore it is locked and you cannot make any changes to it.  Wait for the other person to save the data, or get a webmaster to save it (webmasters can override locks like this).");
 

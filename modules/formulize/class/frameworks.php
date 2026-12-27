@@ -793,9 +793,12 @@ function deleteInvalidRelationshipLinks() {
  * @param int sourceElementIdentifier The element id or handle or object, of the source element from which options are gathered for the linked element
  * @param int currentSourceFid The form id of the source element that the linked element is pointing to prior to this update
  * @param int currentSourceElementIdentifier The element id or handle or object, of the source element that the linked element is point to prior to this update
+ * @param bool isSnapshot Optional. True if the element will save a snapshot of the source value. A snapshot is text, with nothing to say which entry
+ * it came from, so it doesn't connect the forms, and any connection the element had is deleted.
+ * @param bool wasSnapshot Optional. True if the element is saving snapshots prior to this update, so it has no connection to update and needs a new one
  * @return boolean Returns true or false indicating if the update operation succeeded. False, and nothing written, if the source is not a real element.
  */
-function updateLinkedElementConnectionsInRelationships($fid, $elementId, $sourceFid, $sourceElementIdentifier, $currentSourceFid, $currentSourceElementIdentifier) {
+function updateLinkedElementConnectionsInRelationships($fid, $elementId, $sourceFid, $sourceElementIdentifier, $currentSourceFid, $currentSourceElementIdentifier, $isSnapshot = false, $wasSnapshot = false) {
 	global $xoopsDB;
 	$fid = intval($fid);
 	$elementId = intval($elementId);
@@ -813,10 +816,13 @@ function updateLinkedElementConnectionsInRelationships($fid, $elementId, $source
 	if(!$sourceElementId OR !relationshipLinkIsValid($sourceFid, $fid, $sourceElementId, $elementId)) {
 		return false;
 	}
+	if($isSnapshot) {
+		return deleteSnapshotConnectionsInRelationships($elementId, array($sourceElementId, $currentSourceElementId));
+	}
 	$result1 = true;
 	$result2 = true;
 	// updating existing link...
-	if($currentSourceFid AND $currentSourceElementId) {
+	if($currentSourceFid AND $currentSourceElementId AND !$wasSnapshot) {
 		// if there's been a change to the source of this link...
 		if($currentSourceFid != $sourceFid OR $currentSourceElementId != $sourceElementId) {
 			$sql1 = "UPDATE ".$xoopsDB->prefix('formulize_framework_links')."
@@ -840,8 +846,8 @@ function updateLinkedElementConnectionsInRelationships($fid, $elementId, $source
 			$result1 = $xoopsDB->query($sql1);
 			$result2 = $xoopsDB->query($sql2);
 		}
-	// adding a link to primary relationship (element not currently linked)
-	} else {
+	// adding a link to primary relationship (element not currently linked, or it was a snapshot)
+	} elseif(!linkExistsInPrimaryRelationship(0, 2, $sourceElementId, $elementId)) {
 		$result1 = insertLinkIntoPrimaryRelationship(0, 2, $sourceFid, $fid, $sourceElementId, $elementId);
 	}
 	return ($result1 AND $result2) ? true : false;
@@ -866,6 +872,28 @@ function deleteElementConnectionsInRelationships($fid, $elementId) {
 			AND fl_key1 = $elementId
 		)";
 	return $xoopsDB->query($sql);
+}
+
+/**
+ * Delete the connections between a snapshot element and its source, from every relationship. Gathering data through a connection like
+ * this fails, because it says the elements are linked and a snapshot has no entry ids. It isn't the same as a connection based on
+ * a common value, which people can make with a snapshot element because it holds text. Those are left alone.
+ * @param int elementId The element id of the snapshot element
+ * @param array sourceElementIds The element ids of its source, and any source it had before
+ * @return boolean True if the delete succeeded, whether or not anything was deleted
+ */
+function deleteSnapshotConnectionsInRelationships($elementId, $sourceElementIds) {
+	global $xoopsDB;
+	$elementId = intval($elementId);
+	$sourceElementIds = array_filter(array_map('intval', $sourceElementIds));
+	if(!$elementId OR !$sourceElementIds) {
+		return true;
+	}
+	$sources = implode(',', $sourceElementIds);
+	$sql = "DELETE FROM ".$xoopsDB->prefix('formulize_framework_links')."
+		WHERE fl_common_value = 0
+		AND ((fl_key1 = $elementId AND fl_key2 IN ($sources)) OR (fl_key2 = $elementId AND fl_key1 IN ($sources)))";
+	return $xoopsDB->queryF($sql) ? true : false;
 }
 
 /**

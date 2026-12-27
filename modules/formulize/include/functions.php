@@ -3917,6 +3917,67 @@ function trans($string, $lang = null) {
 }
 
 /**
+ * When a user is filling in the whole entry for a new value in a linked autocomplete, get the values the new entry starts with: what they typed
+ * in the autocomplete box, and any values that the element's mapping settings give the new entry. The form in the drawer shows these, and any that
+ * aren't on the form are saved with the entry anyway. See autocomplete.js for how the drawer is opened.
+ *
+ * The request says which autocomplete it's for, in $_POST:
+ *   formulize_newValueElement - the id of the autocomplete element
+ *   formulize_newValueEntry - the entry that the autocomplete is in, or 'new'
+ *   formulize_newValueText - what the user typed
+ *   formulize_newValueFields - the values of the elements the mapping settings use, as they were on the page, by the names of the form fields
+ * It sends these when the form is opened, and the form has them as hidden fields until the entry is saved. See formulize_startingValuesHiddenFields().
+ *
+ * @param int $fid The form that the new entry is in
+ * @return array The values, ready for the database, with element handles as the keys. Empty if the request isn't for a new entry like this in this form, or the user can't see the entry the autocomplete is in.
+ */
+function formulize_startingValuesForNewEntry($fid) {
+	static $cachedValues = array();
+	if(empty($_POST['formulize_newValueElement'])) {
+		return array();
+	}
+	if(!isset($cachedValues[$fid])) {
+		$cachedValues[$fid] = array();
+		$element_handler = xoops_getmodulehandler('elements', 'formulize');
+		$elementObject = $element_handler->get(intval($_POST['formulize_newValueElement']));
+		$entryId = (isset($_POST['formulize_newValueEntry']) AND intval($_POST['formulize_newValueEntry']) > 0) ? intval($_POST['formulize_newValueEntry']) : 'new';
+		if($elementObject AND $elementObject->isLinked AND security_check($elementObject->getVar('id_form'), $entryId)) {
+			$typeHandler = xoops_getmodulehandler($elementObject->getVar('ele_type').'Element', 'formulize');
+			if(method_exists($typeHandler, 'getNewEntryFormSettings')
+				AND $newEntryForm = $typeHandler->getNewEntryFormSettings($elementObject, $entryId)
+				AND $newEntryForm['fid'] == $fid) {
+				$submittedFields = (isset($_POST['formulize_newValueFields']) AND is_array($_POST['formulize_newValueFields'])) ? $_POST['formulize_newValueFields'] : array();
+				$cachedValues[$fid] = $typeHandler->getStartingValuesForNewEntry($elementObject, $entryId, (string) ($_POST['formulize_newValueText'] ?? ''), $submittedFields);
+			}
+		}
+	}
+	return $cachedValues[$fid];
+}
+
+/**
+ * The hidden fields that carry what formulize_startingValuesForNewEntry() needs, from the form for a new entry to the request that saves it
+ * @return string HTML
+ */
+function formulize_startingValuesHiddenFields() {
+	$html = '';
+	$addFields = function($name, $value) use (&$addFields, &$html) {
+		if(is_array($value)) {
+			foreach($value as $key => $innerValue) {
+				$addFields($name.'['.$key.']', $innerValue);
+			}
+		} else {
+			$html .= "<input type='hidden' name='".htmlspecialchars($name)."' value='".htmlspecialchars((string) $value)."'>\n";
+		}
+	};
+	foreach(array('formulize_newValueElement', 'formulize_newValueEntry', 'formulize_newValueText', 'formulize_newValueFields') as $name) {
+		if(isset($_POST[$name])) {
+			$addFields($name, $_POST[$name]);
+		}
+	}
+	return $html;
+}
+
+/**
  * Says whether a submitted value has the newvalue: token in front of it, which marks what someone typed into
  * an autocomplete that allows new values. formulize_quickselect.php puts it there. prepDataForWrite() turns
  * such a value into an entry in the linked form, or a new option in the element, so it must only see one

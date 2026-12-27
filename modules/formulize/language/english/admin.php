@@ -617,6 +617,15 @@ define("_AM_ELE_LINKSRC_JS_LOAD_FAILED", "The form's elements could not be loade
 define("_AM_ELE_LINKSRC_JS_NO_ELEMENTS", "This form has no elements that hold data.");
 define("_AM_ELE_LINKSRC_JS_OVERRIDE_NOTE", "The link is made to %s, which was chosen on the Advanced tab.");
 
+// what an autocomplete list does with something that isn't one of its options (element_autocomplete_allownew.html)
+define("_AM_ELE_NEWVALUES", "When users type something that doesn't match any of the choices:");
+define("_AM_ELE_NEWVALUES_NO", "Say \"No Match Found\"");
+define("_AM_ELE_NEWVALUES_YES", "Allow new values to be saved");
+define("_AM_ELE_NEWVALUES_FORM", "Allow new values, and let users fill in the whole entry for each one"); // for a linked list, where each new value is an entry in the source form
+define("_AM_ELE_NEWVALUES_SCREEN", "Which form screen should users fill in the new entry with?");
+define("_AM_ELE_NEWVALUES_DEFAULT_SCREEN", "The default screen");
+define("_AM_ELE_NEWVALUES_SCREEN_DESC", "The form opens in a panel at the side of the page, with what the user typed already filled in, and any values you map below. When they save it and close the panel, the new entry is selected. Users who don't have permission to add entries to the source form can still save the value they typed, without filling in the rest.");
+
 
 
 

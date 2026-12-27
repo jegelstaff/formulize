@@ -103,7 +103,7 @@ function createPrimaryRelationship() {
  *
  * There are two sources of connections:
  * 1. Every link in every other relationship.
- * 2. Every linked element, whose form is thereby connected to the form it draws its values from.
+ * 2. Every linked element, whose form is thereby connected to the form it draws its values from. Except snapshots.
  *
  * Deciding whether a connection is already present, and reconciling the unified delete setting when
  * several links join the same pair of forms, is entirely insertLinkIntoPrimaryRelationship's job -
@@ -203,6 +203,9 @@ function populatePrimaryRelationship($deleteInvalidLinks) {
 		$ele_value = @unserialize($row['ele_value']);
 		if(!is_array($ele_value) OR !isset($ele_value[2]) OR !is_string($ele_value[2]) OR !strstr($ele_value[2], "#*=:*")) {
 			continue; // matched the LIKE on some other part of the serialized value, so there is no link here
+		}
+		if(!empty($ele_value['snapshot'])) {
+			continue; // a snapshot is text, not a reference to an entry, so it doesn't connect the forms
 		}
 		$boxproperties = formulize_linkedSourceParts($ele_value[2]);
 		$sourceElementHandle = isset($boxproperties[1]) ? $boxproperties[1] : '';

@@ -299,6 +299,16 @@ foreach($formulize_elementData as $elementFid=>$entryData) { // for every form w
 										$creation_user = $userIdsForUserAccountElements[$elementFid][$currentEntry];
 									}
 
+										// an entry being made for a new value in an autocomplete gets the values it started with, for any elements that weren't on the form the user filled in
+										if($subformBlankCounter === null) {
+											foreach(formulize_startingValuesForNewEntry($elementFid) as $startingHandle => $startingValue) {
+												$startingElementObject = $element_handler->get($startingHandle);
+												if($startingElementObject AND !array_key_exists($startingElementObject->getVar('ele_id'), $values)) {
+													$values[$startingElementObject->getVar('ele_id')] = $startingValue;
+												}
+											}
+										}
+
 										if($writtenEntryId = formulize_writeEntry($values, $currentEntry, "", $creation_user, "", false)) { // last false causes setting ownership data to be skipped...it's more efficient for readelements to package up all the ownership info and write it all at once below.
                         if(isset($formulize_subformBlankCues[$elementFid])) {
                             $GLOBALS['formulize_subformCreateEntry'][$elementFid][] = $writtenEntryId;
@@ -581,9 +591,13 @@ if($overrideFrid) {
 
 // Requested directly, the response has to be empty (inline editing in a list shows any response as an error), so
 // whether anything was actually saved goes in a header. The drawer reads it to know whether the list behind it needs
-// refreshing.
+// refreshing. If the save made a new entry in the form, its id goes in another header, for when the drawer was opened
+// to make an entry and has to say which one it was.
 if($formulize_readElementsRequestedDirectly AND !headers_sent()) {
     header('X-Formulize-Data-Changed: '.(formulizeDataHandler::dataChangedThisRequest() ? '1' : '0'));
+    if($fid AND !empty($formulize_newEntryIds[$fid][0])) {
+        header('X-Formulize-New-Entry: '.intval($formulize_newEntryIds[$fid][0]));
+    }
 }
 
 return $formulize_allWrittenEntryIds;

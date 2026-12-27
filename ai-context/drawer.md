@@ -20,6 +20,7 @@ The drawer belongs to Formulize, not to a theme. It builds its markup the first 
 
 - **A list.** The list screen's `editdestination` setting is `screen` or `drawer`. With `drawer`, `entriesdisplay.php` calls `initListView()`, which replaces `goDetails()` and `addNew()`, so the edit icon and Add button open the drawer with no change to the list's markup. The default, `screen`, adds nothing.
 - **A subform.** `goSubModal()` in `formdisplay.php` opens a sub entry with `openEntry()`. The subform element's settings say when: `ele_value[3]` of 2 or 3 for viewing entries, and `new_entry_mode` of `drawer` for new ones.
+- **A new value in a linked autocomplete,** when the element is set to have users fill in the whole entry for it. See [A new entry over another form](#a-new-entry-over-another-form).
 - **The AI assistant.** A link with the `js-open-ai` class and a real `href` to `/ai/`.
 
 An entry opens in the same screen it would open in full screen.
@@ -30,6 +31,20 @@ A list's popups, such as Change columns, are pages of their own that send what w
 
 - **Reloading the list closes the drawer.** A popup that has more to show after changing the list, as import does with its results, sets `data-formulize-reload-list` on its frame, and the list reloads when the drawer closes.
 - **A popup opened over an entry leaves the entry alone.** Closing it brings the entry back, with its header, footer, changes and lock.
+
+## A new entry over another form
+
+`openNewEntry()` shows the form for a new entry over whatever is showing, on the page or in the drawer, and then goes back to that exactly as it was. A linked autocomplete uses it, when `ele_value[16]` is 2, to have users fill in the whole entry for a new value, and selects the entry when the drawer closes. `formulizeOpenNewAutocompleteEntry()` in `autocomplete.js` is where that starts.
+
+It isn't like going into a sub entry, which saves the parent and loads it again afterwards. The form underneath may not be finished, and the autocomplete may be a required element that's still empty, so it can't be saved first. Instead it's covered:
+
+- **What the two forms share is put aside and put back:** the drawer's fields, header, footer and state, the functions each drawer form defines on `window`, what conditional elements depend on, the rich text editors, `formulizechanged`, and the host's hooks. If you add something else that each form sets up on `window`, add it to `CONDITIONAL_GLOBALS` or `DRAWER_FORM_GLOBALS` in `drawer.js`.
+- **Two new entries in the same form have fields with the same names,** which happens when an autocomplete is linked to its own form. The drawer's covered form is out of the page meanwhile. A form on the page can't be, so its fields go by other names until the drawer closes.
+- **The covered form keeps its entry locks,** so nothing may call its `removeDrawerEntryLocks()`.
+
+The new entry starts with values: what was typed, and the element's mapped values. The drawer sends them with each load of the form until it's saved, and the form carries them as hidden fields. `formulize_startingValuesForNewEntry()` reads them, for drawing the form and for saving it. `readelements.php` uses it to save mapped values for elements that aren't on the form. They count as a change, so Save and validation work when nothing else was touched.
+
+`readelements.php` says which entry it made in the `X-Formulize-New-Entry` header, for the same reason that it uses a header to say whether data changed.
 
 ## Saving
 

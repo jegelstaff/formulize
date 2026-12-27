@@ -1,5 +1,34 @@
-When users type something that doesn't match any of the choices:<br>
+<{$smarty.const._AM_ELE_NEWVALUES}><br>
 <div class="form-radios">
-	<label for="elements-ele_value[16]-0"><input type="radio" id="elements-ele_value[16]-0" name="elements-ele_value[16]" value="0"<{if $content.ele_value[16] eq 0}> checked="checked"<{/if}>/>Say "No Match Found"</label>
-	<label for="elements-ele_value[16]-1"><input type="radio" id="elements-ele_value[16]-1" name="elements-ele_value[16]" value="1"<{if $content.ele_value[16] eq 1}> checked="checked"<{/if}>/>Allow new values to be saved</label>
+	<label for="elements-ele_value[16]-0"><input type="radio" id="elements-ele_value[16]-0" name="elements-ele_value[16]" value="0"<{if $content.ele_value[16] eq 0}> checked="checked"<{/if}>/><{$smarty.const._AM_ELE_NEWVALUES_NO}></label>
+	<label for="elements-ele_value[16]-1"><input type="radio" id="elements-ele_value[16]-1" name="elements-ele_value[16]" value="1"<{if $content.ele_value[16] eq 1}> checked="checked"<{/if}>/><{$smarty.const._AM_ELE_NEWVALUES_YES}></label>
+	<{if $content.isLinkedType}>
+	<label for="elements-ele_value[16]-2"><input type="radio" id="elements-ele_value[16]-2" name="elements-ele_value[16]" value="2"<{if $content.ele_value[16] eq 2}> checked="checked"<{/if}>/><{$smarty.const._AM_ELE_NEWVALUES_FORM}></label>
+	<{/if}>
 </div>
+<{if $content.isLinkedType}>
+<div id="new-entry-screen-choice" style="display: none;">
+	<p><label for="new-entry-screen"><{$smarty.const._AM_ELE_NEWVALUES_SCREEN}></label><br>
+	<select id="new-entry-screen" name="elements-ele_value[newEntryScreen]" size="1">
+		<{if $content.newEntryScreens}>
+			<{html_options options=$content.newEntryScreens selected=$content.newEntryScreen}>
+		<{else}>
+			<option value="0"><{$smarty.const._AM_ELE_NEWVALUES_DEFAULT_SCREEN}></option>
+		<{/if}>
+	</select></p>
+	<div class="description">
+		<p><{$smarty.const._AM_ELE_NEWVALUES_SCREEN_DESC}></p>
+	</div>
+</div>
+<script type="text/javascript">
+	jQuery(document).ready(function() {
+		var newValueChoices = jQuery('[name="elements-ele_value\\[16\\]"]');
+		var showNewEntryScreenChoice = function() {
+			var usesForm = newValueChoices.filter(':checked').val() == 2;
+			jQuery('#new-entry-screen-choice')[usesForm ? 'show' : 'hide'](200);
+		};
+		newValueChoices.change(showNewEntryScreenChoice);
+		showNewEntryScreenChoice();
+	});
+</script>
+<{/if}>

@@ -320,6 +320,15 @@ define("_AM_ELE_LINKSRC_JS_LOADING", "Chargement des éléments du formulaire...
 define("_AM_ELE_LINKSRC_JS_LOAD_FAILED", "Les éléments du formulaire n'ont pas pu être chargés. Enregistrez vos modifications et rechargez la page pour réessayer.");
 define("_AM_ELE_LINKSRC_JS_NO_ELEMENTS", "Ce formulaire n'a aucun élément qui contient des données.");
 define("_AM_ELE_LINKSRC_JS_OVERRIDE_NOTE", "Le lien est fait avec %s, choisi dans l'onglet Avancé.");
+
+// ce que fait une liste avec saisie semi-automatique quand on tape autre chose que ses options (element_autocomplete_allownew.html)
+define("_AM_ELE_NEWVALUES", "Quand une personne tape quelque chose qui ne correspond à aucun des choix :");
+define("_AM_ELE_NEWVALUES_NO", "Afficher « Aucun résultat »");
+define("_AM_ELE_NEWVALUES_YES", "Permettre d'enregistrer de nouvelles valeurs");
+define("_AM_ELE_NEWVALUES_FORM", "Permettre de nouvelles valeurs, et laisser les gens remplir toute l'entrée pour chacune");
+define("_AM_ELE_NEWVALUES_SCREEN", "Avec quel écran de formulaire les gens devraient-ils remplir la nouvelle entrée ?");
+define("_AM_ELE_NEWVALUES_DEFAULT_SCREEN", "L'écran par défaut");
+define("_AM_ELE_NEWVALUES_SCREEN_DESC", "Le formulaire s'ouvre dans un panneau sur le côté de la page, avec ce que la personne a tapé déjà rempli, ainsi que les valeurs que vous associez plus bas. Quand elle l'enregistre et ferme le panneau, la nouvelle entrée est sélectionnée. Les gens qui n'ont pas la permission d'ajouter des entrées au formulaire source peuvent quand même enregistrer la valeur qu'ils ont tapée, sans remplir le reste.");
 define("_AM_ELE_FORMLINK_SCOPEFILTER_REFRESHHINT","(Si la première liste est vide, cliquer sur le bouton 'Ajouter une autre condition' pour la rafraichir it.)");
 define("_AM_ELE_FORMLINK_SCOPELIMIT_NO", "Utiliser tous ces groupes");
 define("_AM_ELE_FORMLINK_SCOPELIMIT_YES", "Utiliser seulement les groupes dont l'utilisateur est actuellement membre");

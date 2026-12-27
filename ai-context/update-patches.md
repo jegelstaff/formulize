@@ -10,6 +10,7 @@ A new site gets its database from the install files. An existing site gets the s
 | New column or table | Add it to `modules/formulize/sql/mysql.sql` for new sites, write a patch for existing ones, raise `dbversion`, and update the object and handler that use it. |
 | Changing existing data | Write a patch, and raise `dbversion`. |
 | A core ICMS preference | To change one, change `install/makedata.php` and `install/sql/pdo.mysql.formulize_standalone.sql` for new sites, and write a patch for existing ones. `009_purifier_allow_hr.php` is an example. To add one, add it to the first `INSERT` in the standalone SQL, the one without ids, and write a patch. Don't add it to `makedata.php`: the standalone SQL puts back every core preference with the id `makedata.php` gave it, and keeps `makedata.php`'s options for select boxes, which point at those ids, so a row added there moves the options of every preference after it onto the wrong one. `020_auth_googleonly_setting.php` is an example. |
+| A change that only needs the update to run, such as to an admin template | Raise `dbversion`, with no patch. That sends admins to the update page, and the update clears the compiled templates. Without it, a site goes on using its old copy of the template. |
 | Something that must happen on every update | Add it to `002_always_run.php`, which clears compiled templates and caches, among other things. |
 
 `dbversion` is declared at the top of `xoops_version.php` as a plain number. Raise it by one for each change that needs it.

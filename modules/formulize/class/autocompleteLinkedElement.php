@@ -63,7 +63,8 @@ class formulizeAutocompleteLinkedElement extends formulizeSelectLinkedElement {
 **Description:** A single-line text box that provides autocomplete suggestions from a set of options based on values entered into another form. The user can select one of the suggested options, or if the allowNewValues property is enabled then the user can enter a new value that is not found in the list. Linked Autocomplete Lists can be set to allow multiple selections, with the allowMultipleSelections property. If new values are allowed, the new value will be added as a new entry in the source form, which is very convenient, because otherwise the user would have to go to the other form and enter the value there first.
 **Properties:**
 - all the common properties for Linked elements, plus:
-- allowNewValues (optional, a 1/0 indicating if users should be allowed to enter values that are not in the source form already.  Default is 0, meaning users can only select from the existing options. Set to 1 to allow users to enter new values, which will be saved as entries in the source form.)
+- allowNewValues (optional, a 1/0 indicating if users should be allowed to enter values that are not in the source form already.  Default is 0, meaning users can only select from the existing options. Set to 1 to allow users to enter new values, which will be saved as entries in the source form. Set to 2 to allow new values and have users fill in the whole entry in the source form for each one, in a panel at the side of the page. Use 2 when the source form has other elements that need values.)
+- newEntryScreen (optional, the id number of the form screen that users fill in the new entry with, when allowNewValues is 2. It must be a screen of the source form. Default is 0, which is the source form's default screen.)
 - allowMultipleSelections (optional, a 1/0 indicating if multiple selections should be allowed. For Autocomplete Lists, the default is 0. Set to 1 to allow multiple selections.)
 **Examples:**
 - A list of inventory items, drawing options from the Item Name element in a separate Inventory form, and allowing new inventory items to be added: { sourceElement: 'inventory_item_name', allowNewValues: 1 }
@@ -96,7 +97,17 @@ class formulizeAutocompleteLinkedElementHandler extends formulizeSelectLinkedEle
 			$ele_value[ELE_VALUE_SELECT_MULTIPLE] = $properties['allowMultipleSelections'];
 		}
 		if(isset($properties['allowNewValues'])) {
-			$ele_value[ELE_VALUE_SELECT_AUTOCOMPLETEALLOWSNEW] = $properties['allowNewValues'];
+			if(!in_array($properties['allowNewValues'], [0, 1, 2])) {
+				throw new Exception("The allowNewValues property for the linked autocomplete list must be 0, 1 or 2");
+			}
+			$ele_value[ELE_VALUE_SELECT_AUTOCOMPLETEALLOWSNEW] = intval($properties['allowNewValues']);
+		}
+		if(isset($properties['newEntryScreen'])) {
+			$sourceFid = intval(formulize_linkedSourceParts((string) ($ele_value[ELE_VALUE_SELECT_OPTIONS] ?? ''))[0]);
+			if(!$sourceFid OR !array_key_exists(intval($properties['newEntryScreen']), self::getNewEntryScreenOptions($sourceFid))) {
+				throw new Exception("The newEntryScreen property for the linked autocomplete list must be the id of one of the source form's form screens, or 0 for its default screen");
+			}
+			$ele_value[ELE_VALUE_SELECT_LINK_NEWENTRYSCREEN] = intval($properties['newEntryScreen']);
 		}
 		return [
 			'ele_value' => $ele_value,
@@ -113,6 +124,7 @@ class formulizeAutocompleteLinkedElementHandler extends formulizeSelectLinkedEle
 		$ele_value = $element['ele_value'] ?? [];
 		return parent::readPublicAPIProperties($element) + [
 			'allowNewValues' => intval($ele_value[ELE_VALUE_SELECT_AUTOCOMPLETEALLOWSNEW] ?? 0),
+			'newEntryScreen' => intval($ele_value[ELE_VALUE_SELECT_LINK_NEWENTRYSCREEN] ?? 0),
 			'allowMultipleSelections' => intval($ele_value[ELE_VALUE_SELECT_MULTIPLE] ?? 0),
 		];
 	}
@@ -137,6 +149,7 @@ class formulizeAutocompleteLinkedElementHandler extends formulizeSelectLinkedEle
 			ELE_VALUE_SELECT_LINK_SHOWDEFAULTWHENBLANK => 0,
 			ELE_VALUE_SELECT_LINK_SORTORDER => 1,
 			ELE_VALUE_SELECT_AUTOCOMPLETEALLOWSNEW => 0,
+			ELE_VALUE_SELECT_LINK_NEWENTRYSCREEN => 0,
 			ELE_VALUE_SELECT_LINK_ALTFORMELEMENTS => array(),
 			ELE_VALUE_SELECT_LINK_SNAPSHOT => 0,
 			ELE_VALUE_SELECT_LINK_ALLOWSELFREF => 0,

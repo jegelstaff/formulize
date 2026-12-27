@@ -23,6 +23,10 @@
 //               is on another form). The entry is mapped onto the screen's form the way full
 //               screen does it (determineViewEntryScreenEntryId).
 //
+// POST parameters, for a new entry that starts with values, because it's for a new value typed
+// in an autocomplete: formulize_newValueElement and the others that
+// formulize_startingValuesForNewEntry() in functions.php describes.
+//
 // Subform actions (POST, mirroring the flags core's full-page flow uses):
 //   target_sub / target_sub_fid / target_sub_frid / target_sub_mainformentry /
 //   target_sub_subformelement / numsubents
@@ -267,6 +271,18 @@ if(typeof FORMULIZE === 'undefined' || FORMULIZE.SET_BY_DRAWER) {
 }
 ".formulize_otherBoxFocusJs()."</script>\n";
 
+// A new entry that starts with values shows them in its form (see getEntryValues() in formdisplay.php). They're also put
+// where conditions look for values that aren't saved yet, so conditional elements that depend on them are right.
+$startingValuesFields = '';
+if(!$entry_id AND $startingValues = formulize_startingValuesForNewEntry($fid)) {
+    foreach($startingValues as $startingHandle => $startingValue) {
+        $GLOBALS['formulize_asynchronousFormDataInDatabaseReadyFormat']['new'][$startingHandle] = $startingValue;
+        $startingApiValue = prepvalues($startingValue, $startingHandle, 'new');
+        $GLOBALS['formulize_asynchronousFormDataInAPIFormat']['new'][$startingHandle] = (is_array($startingApiValue) AND count($startingApiValue) == 1) ? $startingApiValue[0] : $startingApiValue;
+    }
+    $startingValuesFields = formulize_startingValuesHiddenFields();
+}
+
 // This request draws a form for the drawer. See formulize_renderingInDrawer() in formdisplay.php for what that changes.
 $GLOBALS['formulize_renderingInDrawer'] = true;
 
@@ -427,6 +443,7 @@ $elementScripts = formulize_elementScripts();
 $formHtml = "<form id='".htmlspecialchars($formname)."' data-fid='".intval($fid)."' data-frid='".intval($frid)."'"
     ." action='".$honeypotAddress."' data-save-action='".$honeypotAddress."' method='post' enctype='multipart/form-data'>\n"
     .$renderedElements
+    .$startingValuesFields
     .$tokenElement->render()
     ."<input type='hidden' name='formulize_entry_lock_token' value='".getEntryLockSecurityToken()."'>"
     ."</form>\n"

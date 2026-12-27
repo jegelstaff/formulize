@@ -19,6 +19,8 @@ What the connection can do depends on the element:
 
 Linking several entries like this is a many-to-many in conventional terms. In Formulize it still works as one to many or many to one, depending on which form you're looking from.
 
+**A snapshot makes no connection.** A linked element can save a snapshot of the source value instead of a reference to the entry (`ele_value['snapshot']`). It holds text, with nothing to say which entry it came from, so it isn't in the Primary Relationship. Check `ele_value['snapshot']` as well as `isLinked` before treating an element as a connection, as `sourceHandleForElement()` and `formulize_isLinkedElement()` do.
+
 A connection can also be based on two elements in different forms holding the same value, with no linked element involved (`fl_common_value`).
 
 ## One to one connections

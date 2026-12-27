@@ -42,6 +42,19 @@ The element you link decides what people can pick:
 | Each entry connects to one entry in the other form | A linked dropdown list, or a linked autocomplete box | Each Artifact has one Donor. Many Artifacts can have the same Donor. |
 | Each entry connects to several entries in the other form | Linked checkboxes, or a linked multi-autocomplete box | Each Exhibit has several Artifacts. An Artifact can be in several Exhibits. |
 
+A linked element normally saves a reference to the entry people choose, and that's what connects the forms. Some linked elements can save a **snapshot** of the value instead, on the Options tab of the element's settings. A snapshot is a copy of the text, so it doesn't change when the other entry does, and it doesn't connect the forms.
+
+## Adding an entry to the other form on the way
+
+When people type something in a linked autocomplete box that isn't one of its options, the box can let them add it. In the element's settings, on the Options tab, choose what happens:
+
+- **Allow new values to be saved.** What they typed becomes a new entry in the other form, with nothing else filled in. Choose this when the other form only needs a name.
+- **Allow new values, and let users fill in the whole entry for each one.** The box offers what they typed as a new value, with a link to _fill in the details_. The link opens the other form in a panel at the side of the page, with what they typed already there. When they save it and close the panel, they're back where they were, with the new entry selected. You can choose which form screen they fill it in with. It's the form's default screen unless you choose another.
+
+With either one, you can map values from this form to the new entry, so people don't have to type the same thing twice. Mapped values are saved with the new entry even if the screen doesn't show them.
+
+People who don't have permission to add entries to the other form don't see the link. They can still add what they typed.
+
 ## Connecting many entries to many entries
 
 The Exhibits example above is what other database tools call many to many: each Exhibit has many Artifacts, and each Artifact can be in many Exhibits.

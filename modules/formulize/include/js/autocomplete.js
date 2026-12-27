@@ -78,6 +78,75 @@ function formulizePartialAutocompleteParameter(elementId) {
 }
 
 // ---------------------------------------------------------------------------
+// Filling in the whole entry for a new value, in a linked autocomplete that's
+// set to do that. The form its options come from opens in the drawer, with what
+// the user typed in it, and when the drawer closes, the new entry is selected.
+// ---------------------------------------------------------------------------
+
+// settings are from getNewEntryFormSettings() in class/selectElement.php
+function formulizeOpenNewAutocompleteEntry(elementId, multiple, settings) {
+	var box = jQuery('#'+elementId+'_user');
+	var typedText = box.val();
+	var openForm = function() {
+		// a conditional element that's still on its way needs the form it's for to be there when it arrives
+		if(typeof formulize_waitForConditionalElements === 'function' && formulize_waitForConditionalElements(openForm)) {
+			return;
+		}
+		var startingValues = [
+			['formulize_newValueElement', settings.elementId],
+			['formulize_newValueEntry', settings.entryId],
+			['formulize_newValueText', typedText]
+		].concat(formulizeMappedAutocompleteValues(settings.mappedFields));
+		box.blur(); // so what the box does when the user leaves it is done before the drawer opens
+		window.formulize.drawer.openNewEntry({
+			fid: settings.fid,
+			sid: settings.sid,
+			startingValues: startingValues,
+			onClosed: function(newEntryId) {
+				if(newEntryId) {
+					formulizeSelectNewAutocompleteEntry(elementId, multiple, settings, newEntryId);
+				} else {
+					box.val(typedText).focus();
+				}
+			}
+		});
+	};
+	// wait until jQuery UI has closed the menu, which it does after an item is chosen
+	setTimeout(openForm, 0);
+}
+
+// The values of the fields that the element's settings map to the new entry, as they are on the page now
+function formulizeMappedAutocompleteValues(fieldNames) {
+	if(fieldNames.length && typeof updateCKEditors === 'function') {
+		updateCKEditors(); // copies rich text into its fields
+	}
+	var values = [];
+	jQuery.each(fieldNames, function(i, fieldName) {
+		jQuery.each(jQuery('[name="'+fieldName+'"], [name="'+fieldName+'[]"]').serializeArray(), function(j, field) {
+			values.push(['formulize_newValueFields['+fieldName+']'+(field.name == fieldName ? '' : '[]'), field.value]);
+		});
+	});
+	return values;
+}
+
+// The new entry isn't among the options the page has, so ask for what its option would be
+function formulizeSelectNewAutocompleteEntry(elementId, multiple, settings, newEntryId) {
+	jQuery.getJSON(settings.optionUrl, { entryId: newEntryId }, function(option) {
+		if(!option) {
+			return;
+		}
+		formulizePrepareAutocompleteResults(elementId, [option]);
+		if(multiple) {
+			formulizeAddMultiAutocompleteValue(elementId, option.value, option.label);
+		} else {
+			jQuery('#'+elementId+'_user').val(option.label);
+			setAutocompleteValue(elementId, option.value, 1, multiple);
+			window[elementId+'_clearbox'] = false; // see formulize_renderQuickSelect() in class/selectElement.php
+		}
+	});
+}
+
+// ---------------------------------------------------------------------------
 // An option has to be clicked, or reached with the keyboard. Pointing at one
 // only highlights it, so leaving the box doesn't pick whatever the pointer
 // happened to be over.
@@ -105,7 +174,7 @@ function formulizeAutocompleteIgnorePointerOnTab(elementId, event) {
 }
 
 // Called with each set of search results, before the menu is drawn.
-// Remembers the thumbnails, and makes the menu show them, and the link to partial matches. Returns the results.
+// Remembers the thumbnails, and makes the menu show them, and any links. Returns the results.
 function formulizePrepareAutocompleteResults(elementId, items) {
 	var known = window.formulizeAutocompleteThumbnailUrls[elementId] || {};
 	var needsDrawing = false;
@@ -114,7 +183,7 @@ function formulizePrepareAutocompleteResults(elementId, items) {
 			known[items[i].value] = items[i].thumbnails;
 			needsDrawing = true;
 		}
-		if(items[i].partialMatchesLink) {
+		if(items[i].link) {
 			needsDrawing = true;
 		}
 	}
@@ -129,14 +198,15 @@ function formulizePrepareAutocompleteResults(elementId, items) {
 			// newer versions of jQuery UI put the text in a wrapper inside the item
 			var wrapper = menuItem.children('.ui-menu-item-wrapper, div').first();
 			var content = wrapper.length ? wrapper : menuItem;
-			if(item.partialMatchesLink) {
-				// make the link's words look like a link. The whole item can be clicked, or chosen with the keyboard
-				var linkStart = item.label.indexOf(item.partialMatchesLink);
+			if(item.link) {
+				// make the link's words look like a link. The whole item can be clicked, or chosen with the keyboard.
+				// They're at the end of the label, and what the user typed, which is before them, could have the same words in it.
+				var linkStart = item.label.lastIndexOf(item.link.text);
 				menuItem.attr('aria-label', item.label);
 				content.empty()
 					.append(document.createTextNode(item.label.substring(0, linkStart)))
-					.append(jQuery('<span></span>').addClass('formulize-autocomplete-partial-link').text(item.partialMatchesLink))
-					.append(document.createTextNode(item.label.substring(linkStart + item.partialMatchesLink.length)));
+					.append(jQuery('<span></span>').addClass('formulize-autocomplete-link').text(item.link.text))
+					.append(document.createTextNode(item.label.substring(linkStart + item.link.text.length)));
 			}
 			if(item.thumbnails) {
 				content
@@ -147,6 +217,29 @@ function formulizePrepareAutocompleteResults(elementId, items) {
 		};
 	}
 	return items;
+}
+
+// Add a value to the ones chosen in an autocomplete that allows several
+function formulizeAddMultiAutocompleteValue(elementId, value, label) {
+	var target;
+	if(isNaN(value)) {
+		value = String(value).replace(/'/g, "&#039;");
+		target = value;
+	} else {
+		// next number after the highest one in use, ignoring last_selected and any new-value inputs, which have no numeric target
+		target = 0;
+		jQuery('#'+elementId+'_defaults input[name="'+elementId+'[]"]').each(function() {
+			var usedTarget = parseInt(jQuery(this).attr('target'), 10);
+			if(!isNaN(usedTarget) && usedTarget >= target) {
+				target = usedTarget + 1;
+			}
+		});
+	}
+	jQuery('#'+elementId+'_defaults').append("<input type='hidden' name='"+elementId+"[]' jquerytag='"+elementId+"' id='"+elementId+"_"+target+"' target='"+target+"' value='"+value+"' />");
+	formulizeBuildAutocompleteChip(elementId, value, label).appendTo('#'+elementId+'_formulize_autocomplete_selections');
+	jQuery('#'+elementId+'_user').val('');
+	jQuery('#last_selected_'+elementId).val('');
+	triggerChangeOnMultiValueAutocomplete(elementId);
 }
 
 function removeFromMultiValueAutocomplete(value, elementId) {

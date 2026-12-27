@@ -802,5 +802,8 @@ define("_formulize_GMM_REGISTERED_USERS_FIXED", "Tous les comptes font toujours 
 define("_formulize_NO_MATCH_FOUND", "Aucun résultat");
 define("_formulize_NO_MATCH_FOUND_PARTIAL", "Aucun résultat - %s"); // %s est _formulize_SHOW_PARTIAL_MATCHES, sous forme de lien
 define("_formulize_SHOW_PARTIAL_MATCHES", "afficher les résultats partiels");
+define("_formulize_NEW_VALUE", "Nouvelle valeur : ");
+define("_formulize_NEW_VALUE_FORM", "Nouvelle valeur : %1\$s - %2\$s"); // %1$s est ce que la personne a tapé, et %2$s est _formulize_NEW_VALUE_FORM_LINK, sous forme de lien
+define("_formulize_NEW_VALUE_FORM_LINK", "remplir les détails");
 
 include_once XOOPS_ROOT_PATH.'/modules/formulize/language/english/main.php';

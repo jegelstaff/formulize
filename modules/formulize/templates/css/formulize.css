@@ -1361,9 +1361,9 @@ div[id^=cellcontents_1_] label {
   border: 1px solid black;
 }
 
-/* The words to click in an autocomplete's menu to see partial matches, when no
-   option has all the words typed. Made in include/js/autocomplete.js. */
-.formulize-autocomplete-partial-link {
+/* The words to click in an autocomplete's menu, to see partial matches or to fill
+   in the entry for a new value. Made in include/js/autocomplete.js. */
+.formulize-autocomplete-link {
   color: var(--fz-link-color, var(--fz-color-accent));
   text-decoration: underline;
 }

@@ -24,6 +24,10 @@
  * Public API (window.formulize.drawer):
  *   open({ title, html, footerHtml })  - show arbitrary content
  *   openEntry({ fid, frid, sid, entryId, title }) - load a Formulize entry form
+ *   openNewEntry({ fid, sid, startingValues, onClosed })
+ *                                      - show the form for a new entry over whatever is showing, on the page or
+ *                                        in the drawer, and then go back to that as it was. onClosed is called
+ *                                        with the id of the new entry, or nothing if it wasn't saved.
  *   openAI()                           - show the embedded AI assistant
  *   openPopup(url)                     - show a list's popup page, such as Change columns, where there
  *                                        are no popup windows (see formulizeOpenWindow in formulize-app.js)
@@ -384,9 +388,11 @@
     // currentFrame describes the entry loaded now; drawerStack holds its ancestors,
     // deepest last, so Back can restore each parent (re-fetched, so subform tables
     // reflect edits made below them).
-    // frame: { params: {sid, fid, frid, entryId, subformElementId, entryFid, entryFrid}, page, title }
+    // frame: { params: {sid, fid, frid, entryId, subformElementId, entryFid, entryFrid}, page, title, startingValues }
     // entryFid/entryFrid name the form and relationship entryId belongs to, when that may
     // not be the screen's form (an entry picked in a list); they only last until the first load.
+    // startingValues are for a new entry that opens with values filled in (see openNewEntryOver): the
+    // names and values to send with each load of its form, until it's saved.
     var drawerStack = [];
     var currentFrame = null;
 
@@ -654,7 +660,14 @@
         var scrollTo = keepScroll ? scrollTop : 0;
         stopHoldingScroll(); // the form a previous load was holding in place is on its way out
         forgetWaitingAction();
-        var saving = !!(fetchOpts && String(fetchOpts.method || '').toUpperCase() === 'POST');
+        // A form that starts with values is sent them each time it's loaded, until it's saved. A save doesn't
+        // need this, because the form carries them. They go by POST, since they can be long, but it's only a load.
+        var loadWithValues = !fetchOpts && startingValuesAreUnsaved();
+        if (loadWithValues) {
+            fetchOpts = { method: 'POST', body: new FormData() };
+            currentFrame.startingValues.forEach(function (pair) { fetchOpts.body.append(pair[0], pair[1]); });
+        }
+        var saving = !loadWithValues && !!(fetchOpts && String(fetchOpts.method || '').toUpperCase() === 'POST');
         showDrawerBusy(saving);
         var arrive = function () {
             holdBodyForFadeIn();
@@ -741,11 +754,152 @@
         currentFrame = { params: { fid: opts.fid, frid: opts.frid, sid: opts.sid, entryId: opts.entryId,
                                    subformElementId: opts.subformElementId,
                                    entryFid: opts.entryFid, entryFrid: opts.entryFrid,
-                                   addMultiple: !!opts.addMultiple }, page: 0 };
+                                   addMultiple: !!opts.addMultiple }, page: 0, startingValues: opts.startingValues };
         openDrawer({ title: opts.title || '' });
         layoutHeader(entryHeaderTemplate);
         updateBackButton();
         fetchIntoDrawer(buildEntryUrl(currentFrame.params));
+    }
+
+    // ---- A new entry, over whatever is showing ---------------------------------
+
+    // An autocomplete can open the form for a new entry in the form its options come from, and
+    // select that entry when the drawer closes. The form the autocomplete is in has to be left
+    // exactly as it is meanwhile. It can't be saved first, the way a parent is before going into
+    // a sub entry, because it may not be finished, and the autocomplete itself may be required.
+    //
+    // So it's covered: whatever belongs to it and is shared with the drawer's next form is put
+    // aside here, and put back when the new entry closes. If the drawer was showing a form, that
+    // is its fields, header, footer and everything the drawer knows about it. The form for the
+    // new entry can have an autocomplete that does the same, so there can be several.
+    var coveredForms = [];
+
+    // What conditional elements depend on (see conditional.js). It's kept by the names of the
+    // fields, and two new entries in the same form have the same names.
+    var CONDITIONAL_GLOBALS = ['conditionalHTML', 'governedElements', 'relevantElements', 'oneToOneElements',
+                               'elementScreenIds', 'elementFrids', 'elementIsSimpleDisplayCondition'];
+
+    // What each form in the drawer defines for itself (see formdisplay-elementsonly.php)
+    var DRAWER_FORM_GLOBALS = ['xoopsFormValidate_' + FORM_NAME, 'removeDrawerEntryLocks', 'removeDrawerEntryLocksOnLeave', 'FORMULIZE'];
+
+    function takeChildren(el) {
+        var fragment = document.createDocumentFragment();
+        while (el.firstChild) { fragment.appendChild(el.firstChild); }
+        return fragment;
+    }
+
+    function openNewEntryOver(opts) {
+        if (typeof jQuery === 'undefined' || !ensureDom()) { return; }
+        var covered = {
+            onClosed: opts.onClosed,
+            changed: window.formulizechanged,
+            onEntrySaved: window.formulize.onEntrySaved,
+            onDrawerClosed: window.formulize.onDrawerClosed,
+            editors: window.CKEditors,
+            conditional: {},
+            drawer: (drawerIsOpen() && drawerMode === 'entry') ? takeDrawerForm() : null
+        };
+        CONDITIONAL_GLOBALS.forEach(function (name) {
+            if (window[name]) { covered.conditional[name] = Object.assign([], window[name]); }
+        });
+        // these are for the page or the entry underneath, and saving the new entry has nothing to do with them
+        window.formulize.onEntrySaved = null;
+        window.formulize.onDrawerClosed = null;
+        window.CKEditors = {};
+        covered.renamed = renameNewEntryFields(opts.fid);
+        coveredForms.push(covered);
+        openEntryInDrawer({ fid: opts.fid, sid: opts.sid, startingValues: opts.startingValues });
+    }
+
+    // Put everything about the form in the drawer aside. The fields are moved, not copied, so they
+    // keep their values and handlers, and out of the page nothing can mistake them for the new entry's.
+    function takeDrawerForm() {
+        stopHoldingScroll();
+        forgetWaitingAction();
+        var form = {
+            scrollTop: bodyEl.scrollTop, body: takeChildren(bodyEl), foot: takeChildren(footEl), tabs: takeChildren(tabsEl),
+            title: titleEl.textContent, header: currentHeaderTemplate, tabsHidden: tabsEl.hidden, backHidden: backBtn.hidden,
+            nav: currentEntryNav, buttons: currentEntryButtons, templates: currentDrawerTemplates,
+            dataChanged: dataChangedDuringSession, stack: drawerStack, frame: currentFrame, screenId: currentScreenId,
+            globals: {}
+        };
+        DRAWER_FORM_GLOBALS.forEach(function (name) { form.globals[name] = window[name]; });
+        window.removeDrawerEntryLocks = null; // its entry is still open, so nothing should release its locks
+        window.removeDrawerEntryLocksOnLeave = function () {}; // see the pagehide listener below
+        return form;
+    }
+
+    function putDrawerFormBack(form) {
+        bodyEl.classList.remove('formulize-drawer__body--entering');
+        hideDrawerBusy();
+        currentEntryNav = form.nav;
+        currentEntryButtons = form.buttons;
+        currentDrawerTemplates = form.templates;
+        dataChangedDuringSession = form.dataChanged;
+        drawerStack = form.stack;
+        currentFrame = form.frame;
+        currentScreenId = form.screenId;
+        DRAWER_FORM_GLOBALS.forEach(function (name) { window[name] = form.globals[name]; });
+        setDrawerMode('entry');
+        layoutHeader(form.header);
+        titleEl.textContent = form.title;
+        backBtn.hidden = form.backHidden;
+        bodyEl.appendChild(form.body);
+        footEl.innerHTML = '';
+        footEl.appendChild(form.foot);
+        tabsEl.innerHTML = '';
+        tabsEl.appendChild(form.tabs);
+        tabsEl.hidden = form.tabsHidden;
+        bodyEl.scrollTop = form.scrollTop;
+    }
+
+    // A form on the page stays there, under the drawer. If it's also for a new entry in the same form,
+    // its fields have the same names and ids as the drawer's, and scripts that look for a field would
+    // find the wrong one. So its fields go by other names until the drawer closes. Returns what to put back.
+    function renameNewEntryFields(fid) {
+        var marker = '_' + parseInt(fid, 10) + '_new_';
+        var attributes = ['id', 'name', 'for', 'jquerytag'];
+        var renamed = [];
+        var selector = attributes.map(function (attribute) { return '[' + attribute + '*="' + marker + '"]'; }).join(',');
+        Array.prototype.forEach.call(document.querySelectorAll(selector), function (el) {
+            if (drawer.contains(el)) { return; }
+            attributes.forEach(function (attribute) {
+                var value = el.getAttribute(attribute);
+                if (value && value.indexOf(marker) !== -1) {
+                    renamed.push({ el: el, attribute: attribute, value: value });
+                    el.setAttribute(attribute, 'covered-' + value);
+                }
+            });
+        });
+        return renamed;
+    }
+
+    // The new entry is closed, so go back to the form it covered
+    function uncoverForm(newEntryId) {
+        var covered = coveredForms.pop();
+        pruneDeadEditors(); // the new entry's, before its fields go
+        bodyEl.innerHTML = '';
+        if (covered.drawer) { putDrawerFormBack(covered.drawer); } else { closeDrawer(); }
+        covered.renamed.forEach(function (change) { change.el.setAttribute(change.attribute, change.value); });
+        Object.keys(covered.conditional).forEach(function (name) { window[name] = covered.conditional[name]; });
+        window.CKEditors = covered.editors || {};
+        window.formulize.onEntrySaved = covered.onEntrySaved;
+        window.formulize.onDrawerClosed = covered.onDrawerClosed;
+        window.formulizechanged = covered.changed;
+        if (typeof covered.onClosed === 'function') { covered.onClosed(newEntryId); }
+    }
+
+    // Leaving the page releases the locks of the form in the drawer (see formdisplay-elementsonly.php), so
+    // this does it for any forms it covers
+    window.addEventListener('pagehide', function () {
+        coveredForms.forEach(function (covered) {
+            if (covered.drawer && covered.drawer.globals.removeDrawerEntryLocksOnLeave) { covered.drawer.globals.removeDrawerEntryLocksOnLeave(); }
+        });
+    });
+
+    // Does the form in the drawer have values it started with, that haven't been saved yet?
+    function startingValuesAreUnsaved() {
+        return !!(currentFrame && currentFrame.startingValues && !currentFrame.params.entryId);
     }
 
     // Show the embedded AI assistant in the drawer. Unlike an entry, the chat is
@@ -1242,7 +1396,11 @@
     // Formulize only flags a form as changed once a field is touched; mirror that so
     // we never do a pointless no-op save (which would also bypass required-field
     // validation, since validation only runs when something changed).
+    //
+    // The values a new entry started with are a change, since they aren't saved yet. The flag is set too,
+    // because the form's validation goes by it.
     function formHasChanges() {
+        if (startingValuesAreUnsaved()) { window.formulizechanged = 1; }
         return !(typeof window.formulizechanged !== 'undefined' && !window.formulizechanged);
     }
 
@@ -1259,6 +1417,8 @@
     // through open(). Those have nothing to discard and must close silently.
     function confirmDiscardIfChanged() {
         var form = bodyEl ? bodyEl.querySelector('form') : null;
+        // the person didn't enter the values a new entry started with here, so they aren't asked about those
+        if (startingValuesAreUnsaved() && !window.formulizechanged) { return true; }
         if (!form || !formHasChanges()) { return true; }
         return window.confirm(S().discardChanges);
     }
@@ -1414,6 +1574,9 @@
             // write nothing, and then the list behind the drawer has nothing to refresh.
             var dataChanged = !!(xhr && xhr.getResponseHeader('X-Formulize-Data-Changed') === '1');
             if (dataChanged) { dataChangedDuringSession = true; }
+            // and in another, which entry it made, if it made one
+            var newEntryId = xhr ? parseInt(xhr.getResponseHeader('X-Formulize-New-Entry'), 10) : 0;
+            if (newEntryId && currentFrame && !currentFrame.params.entryId) { currentFrame.params.entryId = newEntryId; }
             // Tell the AI chat's activity log what was just saved. readelements.php cannot report
             // this itself, for the same reason; this side knows what it asked to be saved.
             if (dataChanged && window.formulize && typeof window.formulize.recordActivity === 'function') {
@@ -1447,17 +1610,25 @@
     }
 
     // Release locks, close the drawer, and refresh the host (the list, normally), if any
-    // data changed while the drawer was open. Used after the final save.
+    // data changed while the drawer was open. If the entry was opened over another form, go
+    // back to that form instead.
     function closeAndRefresh() {
         var hostNeedsRefresh = dataChangedDuringSession;
+        var openedFrame = drawerStack.length ? drawerStack[0] : currentFrame; // not a sub entry's
+        var openedEntryId = (openedFrame && openedFrame.params.entryId) ? openedFrame.params.entryId : null;
         dataChangedDuringSession = false;
         releaseEntryLocks();
-        closeDrawer();
+        if (footEl) { footEl.innerHTML = ''; }
         currentEntryNav = null;
         currentEntryButtons = null;
         drawerStack = [];
         currentFrame = null;
         updateBackButton();
+        if (coveredForms.length) {
+            uncoverForm(openedEntryId);
+            return;
+        }
+        closeDrawer();
         if (hostNeedsRefresh && typeof window.formulize.onEntrySaved === 'function') {
             window.formulize.onEntrySaved();
         }
@@ -1727,22 +1898,9 @@
         // choosing to stay must leave the drawer exactly as it was, including the
         // pending-refresh flag below.
         if (!confirmDiscardIfChanged()) { return; }
-        // Save can now leave the drawer open, so a session may end with saved changes the
+        // Save can leave the drawer open, so a session may end with saved changes the
         // list behind it has not seen yet.
-        var hostNeedsRefresh = dataChangedDuringSession;
-        dataChangedDuringSession = false;
-        releaseEntryLocks();
-        if (footEl) { footEl.innerHTML = ''; }
-        currentEntryNav = null;
-        currentEntryButtons = null;
-        drawerStack = [];
-        currentFrame = null;
-        updateBackButton();
-        closeDrawer();
-        if (hostNeedsRefresh && typeof window.formulize.onEntrySaved === 'function') {
-            window.formulize.onEntrySaved();
-        }
-        notifyHostClosed();
+        closeAndRefresh();
     }
 
     // Closing the AI panel must leave it intact — no lock release (it holds none) and
@@ -1827,6 +1985,7 @@
         open: openDrawer,
         close: closeCurrentDrawer,
         openEntry: openEntryInDrawer,
+        openNewEntry: openNewEntryOver,
         openAI: openAIInDrawer,
         openPopup: openPopupInDrawer,
         saveEntry: saveEntryFromDrawer,

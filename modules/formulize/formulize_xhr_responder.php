@@ -78,6 +78,7 @@ if($op != "check_for_unique_value"
    AND $op != 'get_views_for_form'
 	 AND $op != 'get_form_screens_for_form'
 	 AND $op != 'get_linked_source_elements'
+	 AND $op != 'get_linked_option'
 	 AND $op != 'group_member_search'
 	 AND $op != 'entry_group_search'
 	 AND $op != 'render_conditions_filter_ui'
@@ -329,6 +330,28 @@ switch($op) {
 		}
 		header('Content-Type: application/json');
 		print json_encode(array('elements' => formulize_adminElementChoicesForForm(intval($_GET['fid']))));
+		break;
+
+	// The option for an entry that was just made in a linked element's source form, so that an autocomplete can select it
+	// without the page loading again. See formulizeOpenNewAutocompleteEntry() in autocomplete.js.
+	//   elementId - the linked element
+	//   entryId - the entry in the source form
+	// Only someone who can see the form the element is in, and the entry, gets anything back.
+	case 'get_linked_option':
+		header('Content-Type: application/json');
+		header('Cache-Control: no-store');
+		$element_handler = xoops_getmodulehandler('elements', 'formulize');
+		$linkedOption = false;
+		$sourceEntryId = intval($_GET['entryId'] ?? 0);
+		$linkedElement = $element_handler->get(intval($_GET['elementId'] ?? 0));
+		if($sourceEntryId > 0 AND $linkedElement AND $linkedElement->isLinked AND security_check($linkedElement->getVar('id_form'), 'new')) {
+			$sourceFid = intval(formulize_linkedSourceParts($linkedElement)[0]);
+			$linkedElementHandler = xoops_getmodulehandler($linkedElement->getVar('ele_type').'Element', 'formulize');
+			if($sourceFid AND security_check($sourceFid, $sourceEntryId) AND method_exists($linkedElementHandler, 'getLinkedOption')) {
+				$linkedOption = $linkedElementHandler->getLinkedOption($linkedElement, $sourceEntryId);
+			}
+		}
+		print json_encode($linkedOption);
 		break;
 
   case 'get_element_option_list':

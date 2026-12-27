@@ -2631,7 +2631,8 @@ class formulizeHandler {
 		$originalElementNames = array(
 			'ele_handle' => '',
 			'source_form_id' => '',
-			'source_element_handle' => ''
+			'source_element_handle' => '',
+			'was_snapshot' => false
 		);
 		$elementIsNew = true;
 		// get the element object that we care about, or start a new one from scratch if ele_id is 0, null, etc.
@@ -2640,7 +2641,8 @@ class formulizeHandler {
 			$originalElementNames = array(
 				'ele_handle' => $elementObject->getVar('ele_handle'),
 				'source_form_id' => getSourceFormIdForLinkedElement($elementObject),
-				'source_element_handle' => getSourceElementHandleForLinkedElement($elementObject)
+				'source_element_handle' => getSourceElementHandleForLinkedElement($elementObject),
+				'was_snapshot' => ($elementObject->isLinked AND !empty($elementObject->getVar('ele_value')['snapshot']))
 			);
 		} elseif(isset($elementObjectProperties['fid']) AND $elementObjectProperties['fid'] > 0 AND isset($elementObjectProperties['ele_type'])) {
 			if(isset($elementObjectProperties['ele_id'])) {
@@ -2788,8 +2790,9 @@ class formulizeHandler {
 
 		// maintain connections in relationships if this is a linked element (and it's new or the source has changed)
 		if($elementObject->isLinked) {
-			updateLinkedElementConnectionsInRelationships($elementObject->getVar('fid'), $elementObject->getVar('ele_id'), getSourceFormIdForLinkedElement($elementObject), getSourceElementHandleForLinkedElement($elementObject), $originalElementNames['source_form_id'], $originalElementNames['source_element_handle']);
-			if($makeSubformInterface) {
+			$isSnapshot = !empty($elementObject->getVar('ele_value')['snapshot']); // a snapshot doesn't connect the forms
+			updateLinkedElementConnectionsInRelationships($elementObject->getVar('fid'), $elementObject->getVar('ele_id'), getSourceFormIdForLinkedElement($elementObject), getSourceElementHandleForLinkedElement($elementObject), $originalElementNames['source_form_id'], $originalElementNames['source_element_handle'], $isSnapshot, $originalElementNames['was_snapshot']);
+			if($makeSubformInterface AND !$isSnapshot) {
 				makeSubformInterface(getSourceFormIdForLinkedElement($elementObject), $elementObject->getVar('fid'), $elementObject->getVar('ele_id'));
 			}
 		}

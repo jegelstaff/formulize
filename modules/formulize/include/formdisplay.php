@@ -812,6 +812,20 @@ function getEntryValues($entryId, $fid, $elements = array(), $groupEntryWithUpda
 				}
 			}
 
+			// an entry being made for a new value in an autocomplete starts with what the user typed, and any mapped values, ahead of any defaults
+			foreach(formulize_startingValuesForNewEntry($fid) as $handle=>$startingValue) {
+				if(!in_array($handle, $allowedhandles)) {
+					continue;
+				}
+				$key = array_search($handle, $prevEntry['handles'] ?? array(), true);
+				if($key === false) {
+					$prevEntry['handles'][] = $handle;
+					$prevEntry['values'][] = $startingValue;
+				} else {
+					$prevEntry['values'][$key] = $startingValue;
+				}
+			}
+
 			$cachedEntryValues[$fid][$entryId][$serializedElements] = $prevEntry;
 
 		// otherwise, for existing entries, start by looking up the values from the database

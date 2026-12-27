@@ -194,7 +194,10 @@
 
 
     function showHideLinkedSourceMapping() {
-        if ($('input[name="linked_yesno"]:checked').val() == 1 && $('[name="elements_listordd"]:checked').val()==2 && $('[name="elements-ele_value\\[snapshot\\]"]:checked').val() != 1 && $('[name="elements-ele_value\\[16\\]"]:checked').val() == 1 && $('#linked_source_fid').val()) {
+        // only autocompletes that allow new values make entries in the source form. Snapshots only do when users fill in the whole entry.
+        var newValues = $('[name="elements-ele_value\\[16\\]"]:checked').val();
+        var isSnapshot = $('[name="elements-ele_value\\[snapshot\\]"]:checked').val() == 1;
+        if ((newValues == 2 || (newValues == 1 && !isSnapshot)) && $('#linked_source_fid').val()) {
             if($('#linkedsourcemapping').css('display') == 'none') {
                 $('#linkedsourcemapping').show(200);
             }
@@ -209,10 +212,6 @@
 
     $(document).ready(function() {
         showHideLinkedSourceMapping();
-
-        $('[name="elements_listordd"]').change(function() {
-            showHideLinkedSourceMapping();
-        });
 
         $('[name="elements-ele_value\\[16\\]"]').change(function() {
             showHideLinkedSourceMapping();

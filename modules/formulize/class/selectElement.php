@@ -51,7 +51,8 @@ define('ELE_VALUE_SELECT_LINK_DEFAULTVALUE', 13); // array of the entries in the
 // DEPRECATED AND ON DB UPDATE, LINKED SELECTS NEED TO HAVE THIS SETTING APPLIED TO THE ele_use_default_when_blank SETTING, IFF THE VALUE OF THIS SETTING IS 1
 define('ELE_VALUE_SELECT_LINK_SHOWDEFAULTWHENBLANK', 14); // 0/1 indicating if the default values should be used when the value is blank (vs default which is only use defaults on new entries -- DEPRECATED!!)
 define('ELE_VALUE_SELECT_LINK_SORTORDER', 15); // 1/2 indicating if the sort order for linked options is ASC or DESC
-define('ELE_VALUE_SELECT_AUTOCOMPLETEALLOWSNEW', 16); // 0/1 indicating if the autocomplete allows new values to be entered (vs default which is only allowing selection of existing values)
+define('ELE_VALUE_SELECT_AUTOCOMPLETEALLOWSNEW', 16); // 0/1/2 indicating if the autocomplete allows new values to be entered (vs default which is only allowing selection of existing values). 2 is for linked autocompletes, and means that users fill in the whole entry in the source form, in the drawer, instead of only the value they typed
+define('ELE_VALUE_SELECT_LINK_NEWENTRYSCREEN', 'newEntryScreen'); // the id of the form screen that users fill in the whole entry with, when the autocomplete allows new values that way. 0 for the source form's default screen
 define('ELE_VALUE_SELECT_LINK_ALTFORMELEMENTS', 17); // array of element(s) in source form to use as the value shown in the rendered dropdown/listbox/autocomplete
 define('ELE_VALUE_SELECT_LINK_SNAPSHOT', 'snapshot'); // 0/1 indicating if linked values should be saved as literal values, (vs default which is foreign key reference with the entry ids)
 define('ELE_VALUE_SELECT_LINK_ALLOWSELFREF', 'selfreference'); // 0/1 indicating if the current entry can be selected, if this element links to its own form (probably makes no sense semantically to select yourself, you want to select from the other entries)
@@ -429,6 +430,10 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 				$options['mappingsourceformoptions'] = $sourceFormFieldList->getOptions();
 				$options['linkedSourceMappings'] = $ele_value[ELE_VALUE_SELECT_LINK_SOURCEMAPPINGS];
 
+				// the screens that users could fill in a new entry with
+				$options['newEntryScreens'] = self::getNewEntryScreenOptions($linkedSourceFid);
+				$options['newEntryScreen'] = intval($ele_value[ELE_VALUE_SELECT_LINK_NEWENTRYSCREEN] ?? 0);
+
 				// subform interface link
 				if($mainFormObject = $form_handler->get($linkedSourceFid)) {
 					if($subformElementId = $mainFormObject->hasSubformInterfaceForForm($fid)) {
@@ -564,14 +569,15 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 					$currentLinkedElementId = convertElementHandlesToElementIds(array($currentEleValue2Parts[1]));
 					$currentLinkedElementId = $currentLinkedElementId[0];
 				}
-				if(!updateLinkedElementConnectionsInRelationships($element->getVar('fid'), $element->getVar('ele_id'), $linkedSource['fid'], $linkTo, $currentLinkedFormId, $currentLinkedElementId)) {
+				$isSnapshot = !empty($ele_value[ELE_VALUE_SELECT_LINK_SNAPSHOT]); // a snapshot doesn't connect the forms, so there can't be a subform interface either
+				if(!updateLinkedElementConnectionsInRelationships($element->getVar('fid'), $element->getVar('ele_id'), $linkedSource['fid'], $linkTo, $currentLinkedFormId, $currentLinkedElementId, $isSnapshot, $element->isLinked AND !empty($currentEleValue[ELE_VALUE_SELECT_LINK_SNAPSHOT]))) {
 					print _AM_FRAME_LINK_NO_SOURCE;
 				}
 				// the default options, the sort and the filters are drawn for the source element, so show them again for a new one
 				if($linkTo != $currentLinkedElementId) {
 					$_POST['reload_option_page'] = true;
 				}
-				if(isset($_POST['makeSubformInterface']) AND $_POST['makeSubformInterface']) {
+				if(isset($_POST['makeSubformInterface']) AND $_POST['makeSubformInterface'] AND !$isSnapshot) {
 					if(makeSubformInterface($linkedSource['fid'], $element->getVar('fid'), $element->getVar('ele_id'))) {
 						$_POST['reload_option_page'] = true;
 					}
@@ -628,6 +634,13 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 			if($ele_value[ELE_VALUE_SELECT_AUTOCOMPLETE] == 1 && is_array($ele_value[ELE_VALUE_SELECT_OPTIONS]) &&
 				(isset($ele_value[ELE_VALUE_SELECT_OPTIONS]['{USERNAMES}']) || isset($ele_value[ELE_VALUE_SELECT_OPTIONS]['{FULLNAMES}']))) {
 				$ele_value[ELE_VALUE_SELECT_AUTOCOMPLETEALLOWSNEW]=0;
+			}
+
+			// the screen for filling in new entries has to be one of the source form's, which it won't be if the source was just changed
+			if($elementProperties->isLinked AND $elementProperties->adminCanAllowNewValues) {
+				$sourceFid = intval(formulize_linkedSourceParts((string) $ele_value[ELE_VALUE_SELECT_OPTIONS])[0]);
+				$newEntryScreenId = intval($ele_value[ELE_VALUE_SELECT_LINK_NEWENTRYSCREEN] ?? 0);
+				$ele_value[ELE_VALUE_SELECT_LINK_NEWENTRYSCREEN] = ($sourceFid AND array_key_exists($newEntryScreenId, self::getNewEntryScreenOptions($sourceFid))) ? $newEntryScreenId : 0;
 			}
 
 			if(isset($_POST['changeuservalues']) AND $_POST['changeuservalues']==1) {
@@ -952,16 +965,7 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 				$sortOrderClause = " ORDER BY t1.`$sortHandle` $sortOrder";
 			}
 
-			// if no extra elements are selected for display as a form element, then display the linked element
-			$linked_columns = array();
-			if (formulize_altColumnsAreInEffect($ele_value[ELE_VALUE_SELECT_LINK_ALTFORMELEMENTS] ?? null)) {
-				$linked_columns = convertElementIdsToElementHandles($ele_value[ELE_VALUE_SELECT_LINK_ALTFORMELEMENTS], $sourceFormObject->getVar('id_form'));
-				// remove empty entries, which can happen if an element referenced here no longer exists, and reindex, because the columns are read back positionally when the options are gathered below
-				$linked_columns = array_values(array_filter($linked_columns));
-			}
-			if (empty($linked_columns)) {
-				$linked_columns = array($boxproperties[1]); // no alternate columns are in effect, or none of the ones that are still exist, so display the linked element's own source column
-			}
+			$linked_columns = $this->getLinkedColumnsForForm($ele_value, $sourceFormObject);
 			// decrypted if they're encrypted, since prepvalues() takes values as people typed them. The columns are read back by position.
 			$select_column = implode(", ", array_map(function($linkedColumn) { return formulize_fieldValueSQL($linkedColumn, 't1'); }, (array) $linked_columns));
 
@@ -1024,42 +1028,14 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 				$linkedOptionFiles = array(); // only has the options where there's a file
 				$reslinkedvaluesq = $xoopsDB->query($sourceValuesQ);
 				if($reslinkedvaluesq) {
-					$linked_column_count = count((array) $linked_columns);
 					// an option is plain text, so a column that stores HTML gives its text without the tags
 					$linkedColumnsStoreHtml = array_map('formulize_elementStoresHtml', (array) $linked_columns);
 					// images are shown as thumbnails beside the text, and other files by name. A snapshot is matched by its text, so that has to stay as it is.
 					$linkedFileElements = $ele_value[ELE_VALUE_SELECT_LINK_SNAPSHOT] ? array() : $this->fileUploadElementsFromHandles($linked_columns);
-					$fileUploadHandler = xoops_getmodulehandler('fileUploadElement', 'formulize');
 					while($rowlinkedvaluesq = $xoopsDB->fetchRow($reslinkedvaluesq)) {
-						$linked_column_values = array();
-						foreach (range(1, $linked_column_count) as $linked_column_index) {
-							$linked_value = '';
-							if(isset($linkedFileElements[$linked_columns[$linked_column_index - 1]])) {
-								$linkedFile = $fileUploadHandler->getFileForLinkedOption($linkedFileElements[$linked_columns[$linked_column_index - 1]], $rowlinkedvaluesq[0], $rowlinkedvaluesq[$linked_column_index]);
-								if($linkedFile['isFile'] AND !isset($linkedOptionFiles[$rowlinkedvaluesq[0]])) {
-									$linkedOptionFiles[$rowlinkedvaluesq[0]] = array('thumbnails' => array(), 'names' => array());
-								}
-								if($linkedFile['thumbnail']) {
-									$linkedOptionFiles[$rowlinkedvaluesq[0]]['thumbnails'][] = $linkedFile['thumbnail'];
-									$linkedOptionFiles[$rowlinkedvaluesq[0]]['names'][] = $linkedFile['name'];
-								} else {
-									$linked_value = $linkedFile['name'];
-								}
-							} elseif ($rowlinkedvaluesq[$linked_column_index] !== "") {
-								$linked_value = prepvalues($rowlinkedvaluesq[$linked_column_index], $linked_columns[$linked_column_index - 1], $rowlinkedvaluesq[0]);
-								$linked_value = (is_array($linked_value) AND isset($linked_value[0])) ? $linked_value[0] : null;
-							}
-							if(!empty($linkedColumnsStoreHtml[$linked_column_index - 1]) AND is_string($linked_value)) {
-								$linked_value = strip_tags(undoAllHTMLChars($linked_value));
-							}
-							if($linked_value != '' OR is_numeric($linked_value)) {
-								$linked_column_values[] = $linked_value;
-							}
-						}
-						if(count($linked_column_values) == 0 AND !empty($linkedOptionFiles[$rowlinkedvaluesq[0]]['names'])) {
-							// there are only images, so their names have to be the text
-							$linked_column_values = $linkedOptionFiles[$rowlinkedvaluesq[0]]['names'];
-							$linkedOptionFiles[$rowlinkedvaluesq[0]]['names'] = array();
+						list($linked_column_values, $linkedFiles) = $this->readLinkedOption($rowlinkedvaluesq, $linked_columns, $linkedColumnsStoreHtml, $linkedFileElements);
+						if($linkedFiles) {
+							$linkedOptionFiles[$rowlinkedvaluesq[0]] = $linkedFiles;
 						}
 						if(count((array) $linked_column_values)>0) {
 							$leoIndex = $ele_value[ELE_VALUE_SELECT_LINK_SNAPSHOT] ? implode(" | ", $linked_column_values) : $rowlinkedvaluesq[0];
@@ -1125,7 +1101,12 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 				foreach($default_value as $dv) {
 					$default_value_user[$dv] = count((array) $snapshotValues) > 0 ? $dv : $cachedSourceValuesQ[intval($ele_value[ELE_VALUE_SELECT_LINK_SNAPSHOT])][$sourceValuesQ][$dv]; // take the literal or the reference, depending if we snapshot or not
 				}
-				$renderedComboBox = $this->formulize_renderQuickSelect($markupName, $cachedSourceValuesAutocompleteFile[intval($ele_value[ELE_VALUE_SELECT_LINK_SNAPSHOT])][$sourceValuesQ], $default_value, $default_value_user, $ele_value[ELE_VALUE_SELECT_MULTIPLE], (isset($ele_value[ELE_VALUE_SELECT_AUTOCOMPLETEALLOWSNEW]) ? $ele_value[ELE_VALUE_SELECT_AUTOCOMPLETEALLOWSNEW] : 0), $linkedOptionThumbnails);
+				$allowNewValues = isset($ele_value[ELE_VALUE_SELECT_AUTOCOMPLETEALLOWSNEW]) ? intval($ele_value[ELE_VALUE_SELECT_AUTOCOMPLETEALLOWSNEW]) : 0;
+				$newEntryForm = $this->getNewEntryFormSettings($element, $entry_id);
+				if($allowNewValues == 2 AND !$newEntryForm) {
+					$allowNewValues = 1; // this user can't be shown the form, so the value they type is saved on its own
+				}
+				$renderedComboBox = $this->formulize_renderQuickSelect($markupName, $cachedSourceValuesAutocompleteFile[intval($ele_value[ELE_VALUE_SELECT_LINK_SNAPSHOT])][$sourceValuesQ], $default_value, $default_value_user, $ele_value[ELE_VALUE_SELECT_MULTIPLE], $allowNewValues, $linkedOptionThumbnails, $newEntryForm);
 				$form_ele = new xoopsFormLabel($caption, $renderedComboBox, $markupName);
 
 			// if we're rendering a disabled autocomplete box
@@ -1377,9 +1358,11 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 	}
 
 	// $thumbnails has the URLs of the images that go with the options, as arrays, with the option values as the keys
-	function formulize_renderQuickSelect($markupName, $cachedLinkedOptionsFilename, $default_value, $default_value_user, $multiple = 0, $allow_new_values = 0, $thumbnails = array()) {
+	// $newEntryForm is what getNewEntryFormSettings() returns. It's needed when $allow_new_values is 2.
+	function formulize_renderQuickSelect($markupName, $cachedLinkedOptionsFilename, $default_value, $default_value_user, $multiple = 0, $allow_new_values = 0, $thumbnails = array(), $newEntryForm = false) {
 
 		$output = self::autocompleteLanguageJavascript();
+		$multiple = $multiple ? 1 : 0; // it's written into the script below, where nothing at all would be a syntax error
 
 		if($multiple) {
 			global $easiestml_lang;
@@ -1460,10 +1443,14 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 				delay: 0,
 				select: function(event, ui) {
 					event.preventDefault();
-					if(ui.item.partialMatchesLink) {
-						// keep what the user typed, and search again with it
+					if(ui.item.link) {
+						// not an option, so keep what the user typed, and do what the link says
 						setAutocompleteValue('".$markupName."', 'none', 0, ".$multiple.");
-						formulizeShowPartialAutocompleteMatches('".$markupName."');
+						if(ui.item.link.action == 'newEntry') {
+							formulizeOpenNewAutocompleteEntry('".$markupName."', ".$multiple.", ".json_encode($newEntryForm, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS).");
+						} else {
+							formulizeShowPartialAutocompleteMatches('".$markupName."');
+						}
 					} else if(ui.item.value != 'none') {
 						jQuery('#".$markupName."_user').val(ui.item.label.replace('"._formulize_NEW_VALUE."', ''));
 						setAutocompleteValue('".$markupName."', ui.item.value, 1, ".$multiple.");
@@ -1520,24 +1507,7 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 							// the user erased what they typed, which closes the menu without a search
 							jQuery('#last_selected_".$markupName."').val('');
 						} else if(value != 'none' && (value || value === 0)) {
-							if(isNaN(value)) {
-								value = String(value).replace(/'/g,\"&#039;\");
-								i = value;
-							} else {
-								// next number after the highest one in use, ignoring last_selected and any new-value inputs, which have no numeric target
-								i = 0;
-								jQuery('#".$markupName."_defaults input[name=\"".$markupName."[]\"]').each(function() {
-									var target = parseInt(jQuery(this).attr('target'), 10);
-									if(!isNaN(target) && target >= i) {
-										i = target + 1;
-									}
-								});
-							}
-							jQuery('#".$markupName."_defaults').append(\"<input type='hidden' name='".$markupName."[]' jquerytag='".$markupName."' id='".$markupName."_\"+i+\"' target='\"+i+\"' value='\"+value+\"' />\");
-							formulizeBuildAutocompleteChip('".$markupName."', value, label).appendTo('#".$markupName."_formulize_autocomplete_selections');
-							jQuery('#".$markupName."_user').val('');
-							jQuery('#last_selected_".$markupName."').val('');
-							triggerChangeOnMultiValueAutocomplete('".$markupName."');
+							formulizeAddMultiAutocompleteValue('".$markupName."', value, label);
 						}
 					}";
 				}
@@ -1611,6 +1581,263 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 		return $validationCode;
 	}
 
+	/**
+	 * Get the values for a new entry in a linked element's source form that come from the element's mapping settings: values from other elements in the
+	 * form it's in, and literal values.
+	 * @param object $element The linked element
+	 * @param int|string $entry_id The entry the element is in, or 'new'
+	 * @param array $submittedValues The values on the page for the entry the element is in, with the names of the form fields as the keys. If a value isn't here, the one saved in the entry is used.
+	 * @return array The values, ready for the database, with the handles of the source form's elements as the keys
+	 * @formulizeElement $element one
+	 */
+	private function getMappedSourceValues($element, $entry_id, $submittedValues) {
+		$mappedValues = array();
+		$ele_value = $element->getVar('ele_value');
+		if($otherMappings = $ele_value[ELE_VALUE_SELECT_LINK_SOURCEMAPPINGS]) {
+			foreach($otherMappings as $thisMapping) {
+				$otherElementToWrite = _getElementObject($thisMapping['sourceForm']);
+				$valueToPrep = '';
+				if(is_numeric($thisMapping['thisForm'])) {
+					if(!$mappingThisFormElement = _getElementObject($thisMapping['thisForm'])) {
+						print 'Error: could not determine the element for mapping a new value. '.strip_tags(htmlspecialchars($thisMapping['thisForm'],ENT_QUOTES)).' is not a valid element reference. Please update the mapping settings in element '.$element->getVar('ele_id');
+					}
+					if(isset($GLOBALS['formulize_asynchronousFormDataInDatabaseReadyFormat'][$entry_id][$mappingThisFormElement->getVar('ele_handle')])) {
+						$newValue = $GLOBALS['formulize_asynchronousFormDataInDatabaseReadyFormat'][$entry_id][$mappingThisFormElement->getVar('ele_handle')];
+					} else {
+						$mappedFieldName = 'de_'.$element->getVar('id_form').'_'.$entry_id.'_'.$thisMapping['thisForm'];
+						$valueToPrep = isset($submittedValues[$mappedFieldName]) ? $submittedValues[$mappedFieldName] : '';
+						if($valueToPrep OR $valueToPrep === 0) {
+							$newValue = prepDataForWrite($otherElementToWrite, $valueToPrep, $entry_id);
+						} else {
+							$thisElementDataHandler = new formulizeDataHandler($element->getVar('id_form'));
+							$newValue = $thisElementDataHandler->getElementValueInEntry($entry_id, $thisMapping['thisForm']); // lookup the value if we couldn't get it out of POST
+						}
+					}
+				} else {
+					$newValue = $thisMapping['thisForm']; // literal mapping value instead of an element reference
+				}
+				$otherElementEleValue = $otherElementToWrite->getVar('ele_value');
+				if($otherElementToWrite->isLinked AND !$otherElementEleValue[ELE_VALUE_SELECT_LINK_SNAPSHOT] AND !$valueToPrep AND $valueToPrep !== 0) {
+					// if the field we're mapping to is linked, and we didn't find a value to prep in POST or GET, then we need to convert the literal value to the correct foreign key
+					// UNLESS the two fields are both linked and pointing to the same source, then we can use the value we've got right now, which will be the foreign key
+					// OR if the element is two links from the same source at the other, then we need 'newvalue' to be not the value we have deduced at this point, but the value in the DB in that intermediate form, so we write a foreign key to the correct source to the other element
+					$thisFormMappingElementLinkProperties = false;
+					$linkProperties = false;
+					$linkToLinkProperties = false;
+					$thisFormMappingElement = _getElementObject($thisMapping['thisForm']);
+					if($thisFormMappingElement->isLinked) {
+							$thisFormMappingElementEleValue = $thisFormMappingElement->getVar('ele_value');
+							$thisFormMappingElementLinkProperties = formulize_linkedSourceParts($thisFormMappingElementEleValue[ELE_VALUE_SELECT_OPTIONS]); // returns array, first key is form id we're linked to, second key is element we're linked to
+							// and now go figure out if there's a second level link and we'll use that foreign key instead if the other element links directly there
+							if($linkToLinkElement = _getElementObject($thisFormMappingElementLinkProperties[1])) {
+								if($linkToLinkElement->isLinked) {
+									$linkToLinkEleValue = $linkToLinkElement->getVar('ele_value');
+									$linkToLinkProperties = formulize_linkedSourceParts($linkToLinkEleValue[ELE_VALUE_SELECT_OPTIONS]);
+								}
+							}
+					}
+					$linkProperties = formulize_linkedSourceParts($otherElementEleValue[ELE_VALUE_SELECT_OPTIONS]); // returns array, first key is form id we're linked to, second key is element we're linked to
+					// check what we're supposed to do...use the value we have, lookup the linktolink value, or lookup the value in the source of the other form, based on the value we have
+					if($element->isLinked AND $linkProperties[0] == $thisFormMappingElementLinkProperties[0]) {
+						// two fields are pointing to the same source, so use the value we have...redundant but captured here for readability
+						$newValue = $newValue;
+					} elseif($element->isLinked AND $linkToLinkElement AND $linkToLinkElement->isLinked AND $linkProperties[0] == $linkToLinkProperties[0]) {
+						// the starting field is linked to an element, that is linked to the same source as the other element, so lookup the value of newvalue in that second form....and we should somehow make this all recursive, right???
+						$linkToLinkDataHandler = new formulizeDataHandler($linkToLinkProperties[0]);
+						$newValue = $linkToLinkDataHandler->findFirstEntryWithValue($linkToLinkProperties[1], $newValue);
+					} else {
+						$linkDataHandler = new formulizeDataHandler($linkProperties[0]);
+						$newValue = $linkDataHandler->findFirstEntryWithValue($linkProperties[1], $newValue);
+					}
+				}
+				$mappedValues[$otherElementToWrite->getVar('ele_handle')] = $newValue;
+			}
+		}
+		return $mappedValues;
+	}
+
+	/**
+	 * When users fill in the whole entry for a new value, work out what the autocomplete box's script needs to open the form
+	 * @param object $element The linked element
+	 * @param int|string $entry_id The entry the element is in, or 'new'
+	 * @return array|bool False if users can't be shown the form, because the element isn't set to do this, or this user can't add an entry to the source form. Otherwise an array:
+	 *   elementId and entryId - the element, and the entry it's in
+	 *   fid and sid - the source form, and the screen to show it in. sid is 0 for the form's default screen.
+	 *   mappedFields - the names of the form fields that have values to send along, because the element's mapping settings use them
+	 *   optionUrl - where to ask for the option for the new entry, once it's saved
+	 * @formulizeElement $element one
+	 */
+	function getNewEntryFormSettings($element, $entry_id) {
+		global $xoopsUser;
+		$ele_value = $element->getVar('ele_value');
+		if(!$element->isLinked OR intval($ele_value[ELE_VALUE_SELECT_AUTOCOMPLETEALLOWSNEW] ?? 0) !== 2) {
+			return false;
+		}
+		$sourceFid = intval(formulize_linkedSourceParts($ele_value[ELE_VALUE_SELECT_OPTIONS])[0]);
+		$uid = $xoopsUser ? intval($xoopsUser->getVar('uid')) : 0;
+		if(!$sourceFid OR !formulizePermHandler::user_can_edit_entry($sourceFid, $uid, 'new')) {
+			return false;
+		}
+		// when people can only have one entry, the form shows the entry they have, so it can't be used to add another
+		$single = getSingle($sourceFid, $uid, $xoopsUser ? $xoopsUser->getGroups() : array(XOOPS_GROUP_ANONYMOUS));
+		if($single['flag'] AND $single['entry']) {
+			return false;
+		}
+		$mappedFields = array();
+		foreach((array) ($ele_value[ELE_VALUE_SELECT_LINK_SOURCEMAPPINGS] ?? array()) as $thisMapping) {
+			if(is_numeric($thisMapping['thisForm'])) {
+				$mappedFields[] = 'de_'.$element->getVar('id_form').'_'.$entry_id.'_'.$thisMapping['thisForm'];
+			}
+		}
+		$sid = intval($ele_value[ELE_VALUE_SELECT_LINK_NEWENTRYSCREEN] ?? 0);
+		return array(
+			'elementId' => intval($element->getVar('ele_id')),
+			'entryId' => $entry_id,
+			'fid' => $sourceFid,
+			'sid' => array_key_exists($sid, self::getNewEntryScreenOptions($sourceFid)) ? $sid : 0, // the screen could have been deleted
+			'mappedFields' => $mappedFields,
+			'optionUrl' => XOOPS_URL."/modules/formulize/formulize_xhr_responder.php?op=get_linked_option&uid=".$uid."&elementId=".intval($element->getVar('ele_id'))
+		);
+	}
+
+	/**
+	 * Get the screens that users could fill in a new entry with
+	 * @param int $fid The form
+	 * @return array The titles of the form screens, with the screen ids as the keys. The first one is 0, for the form's default screen.
+	 */
+	static function getNewEntryScreenOptions($fid) {
+		$screens = array(0 => _AM_ELE_NEWVALUES_DEFAULT_SCREEN);
+		$screen_handler = xoops_getmodulehandler('screen', 'formulize');
+		foreach($screen_handler->getScreensForForm($fid) as $sid => $screen) {
+			if(in_array($screen->getVar('type'), array('multiPage', 'form'))) {
+				$screens[$sid] = $screen->getVar('title');
+			}
+		}
+		return $screens;
+	}
+
+	/**
+	 * Get the values that the form for a new entry starts with, when a user is filling in the whole entry for a new value: what they typed in the
+	 * autocomplete box, and any values that the element's mapping settings give the new entry
+	 * @param object $element The linked element
+	 * @param int|string $entry_id The entry the element is in, or 'new'
+	 * @param string $typedText What the user typed
+	 * @param array $submittedValues The values on the page for the entry the element is in, with the names of the form fields as the keys
+	 * @return array The values, ready for the database, with the handles of the source form's elements as the keys
+	 * @formulizeElement $element one
+	 */
+	function getStartingValuesForNewEntry($element, $entry_id, $typedText, $submittedValues) {
+		// Preparing a new value for the database saves it as an entry of its own, and nothing should be saved until the user saves the form.
+		// So a new value in another autocomplete can't be mapped until the entry it's in is saved.
+		foreach($submittedValues as $key => $value) {
+			$submittedValues[$key] = is_array($value)
+				? array_values(array_filter($value, function($oneValue) { return !formulize_hasNewValueToken($oneValue); }))
+				: (formulize_hasNewValueToken($value) ? '' : $value);
+		}
+		$ele_value = $element->getVar('ele_value');
+		$sourceHandle = formulize_linkedSourceParts($ele_value[ELE_VALUE_SELECT_OPTIONS])[1];
+		return array($sourceHandle => $typedText) + $this->getMappedSourceValues($element, $entry_id, $submittedValues);
+	}
+
+	/**
+	 * Work out which of the source form's elements make up the text of a linked element's options in the form
+	 * @param array $ele_value The linked element's settings
+	 * @param object $sourceFormObject The source form
+	 * @return array The handles of the elements, numbered from 0
+	 */
+	private function getLinkedColumnsForForm($ele_value, $sourceFormObject) {
+		// if no extra elements are selected for display as a form element, then display the linked element
+		$linked_columns = array();
+		if (formulize_altColumnsAreInEffect($ele_value[ELE_VALUE_SELECT_LINK_ALTFORMELEMENTS] ?? null)) {
+			$linked_columns = convertElementIdsToElementHandles($ele_value[ELE_VALUE_SELECT_LINK_ALTFORMELEMENTS], $sourceFormObject->getVar('id_form'));
+			// remove empty entries, which can happen if an element referenced here no longer exists, and reindex, because the columns are read back positionally when the options are gathered
+			$linked_columns = array_values(array_filter($linked_columns));
+		}
+		if (empty($linked_columns)) {
+			$linked_columns = array(formulize_linkedSourceParts($ele_value[ELE_VALUE_SELECT_OPTIONS])[1]); // no alternate columns are in effect, or none of the ones that are still exist, so display the linked element's own source column
+		}
+		return $linked_columns;
+	}
+
+	/**
+	 * Work out the text, and the files, of one linked option, from its entry in the source form
+	 * @param array $row The entry id, and then the entry's value for each of the columns
+	 * @param array $linked_columns The handles of the elements that make up the text, from getLinkedColumnsForForm()
+	 * @param array $linkedColumnsStoreHtml Whether each of the columns stores HTML
+	 * @param array $linkedFileElements The file upload elements among the columns, from fileUploadElementsFromHandles()
+	 * @return array Two items: the values that make up the text, which aren't escaped, and the files, which is null when there are none, or an array with the thumbnails and names of the images
+	 */
+	private function readLinkedOption($row, $linked_columns, $linkedColumnsStoreHtml, $linkedFileElements) {
+		$linked_column_values = array();
+		$files = null;
+		foreach($linked_columns as $i => $linked_column) {
+			$linked_value = '';
+			$rowValue = $row[$i + 1];
+			if(isset($linkedFileElements[$linked_column])) {
+				$fileUploadHandler = xoops_getmodulehandler('fileUploadElement', 'formulize');
+				$linkedFile = $fileUploadHandler->getFileForLinkedOption($linkedFileElements[$linked_column], $row[0], $rowValue);
+				if($linkedFile['isFile'] AND $files === null) {
+					$files = array('thumbnails' => array(), 'names' => array());
+				}
+				if($linkedFile['thumbnail']) {
+					$files['thumbnails'][] = $linkedFile['thumbnail'];
+					$files['names'][] = $linkedFile['name'];
+				} else {
+					$linked_value = $linkedFile['name'];
+				}
+			} elseif ($rowValue !== "") {
+				$linked_value = prepvalues($rowValue, $linked_column, $row[0]);
+				$linked_value = (is_array($linked_value) AND isset($linked_value[0])) ? $linked_value[0] : null;
+			}
+			if(!empty($linkedColumnsStoreHtml[$i]) AND is_string($linked_value)) {
+				$linked_value = strip_tags(undoAllHTMLChars($linked_value));
+			}
+			if($linked_value != '' OR is_numeric($linked_value)) {
+				$linked_column_values[] = $linked_value;
+			}
+		}
+		if(count($linked_column_values) == 0 AND !empty($files['names'])) {
+			// there are only images, so their names have to be the text
+			$linked_column_values = $files['names'];
+			$files['names'] = array();
+		}
+		return array($linked_column_values, $files);
+	}
+
+	/**
+	 * Get the option for one entry in the source form, as an autocomplete box would have it if the page were loaded again.
+	 * For selecting an entry that was made after the page was loaded. Check that the user can see the entry first.
+	 * @param object $element The linked element
+	 * @param int $sourceEntryId The entry in the source form
+	 * @return array|bool The option's value, label, and thumbnails if there are any, or false if there's no such entry, or it has no text
+	 * @formulizeElement $element one
+	 */
+	function getLinkedOption($element, $sourceEntryId) {
+		global $xoopsDB;
+		$ele_value = $element->getVar('ele_value');
+		$isSnapshot = !empty($ele_value[ELE_VALUE_SELECT_LINK_SNAPSHOT]);
+		$form_handler = xoops_getmodulehandler('forms', 'formulize');
+		if(!$sourceFormObject = $form_handler->get(formulize_linkedSourceParts($ele_value[ELE_VALUE_SELECT_OPTIONS])[0])) {
+			return false;
+		}
+		$linked_columns = $this->getLinkedColumnsForForm($ele_value, $sourceFormObject);
+		$select_column = implode(", ", array_map(function($linkedColumn) { return formulize_fieldValueSQL($linkedColumn, 't1'); }, $linked_columns));
+		$result = $xoopsDB->query("SELECT t1.entry_id, $select_column FROM ".$xoopsDB->prefix("formulize_".$sourceFormObject->getVar('form_handle'))." AS t1 WHERE t1.entry_id = ".intval($sourceEntryId));
+		if(!$result OR !$row = $xoopsDB->fetchRow($result)) {
+			return false;
+		}
+		list($values, $files) = $this->readLinkedOption($row, $linked_columns, array_map('formulize_elementStoresHtml', $linked_columns), $isSnapshot ? array() : $this->fileUploadElementsFromHandles($linked_columns));
+		if(count($values) == 0) {
+			return false;
+		}
+		$text = implode(" | ", $values);
+		$option = array('value' => $isSnapshot ? $text : (string) $row[0], 'label' => undoAllHTMLChars(trans($text)));
+		if(!empty($files['thumbnails'])) {
+			$option['thumbnails'] = $files['thumbnails'];
+		}
+		return $option;
+	}
+
 	// this method will read what the user submitted, and package it up however we want for insertion into the form's datatable
 	// You can return null to cause a null value to be saved in the database
 	// $value is what the user submitted
@@ -1650,67 +1877,10 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 
 					// add any mapped values to the data we're going to write
 					// get other seed values passed from the form if we're making a new entry
-					if($otherMappings = $ele_value[ELE_VALUE_SELECT_LINK_SOURCEMAPPINGS]) {
-						foreach($otherMappings as $thisMapping) {
-							$otherElementToWrite = _getElementObject($thisMapping['sourceForm']);
-							$valueToPrep = '';
-							if(is_numeric($thisMapping['thisForm'])) {
-								if(!$mappingThisFormElement = _getElementObject($thisMapping['thisForm'])) {
-									print 'Error: could not determine the element for mapping a new value. '.strip_tags(htmlspecialchars($thisMapping['thisForm'],ENT_QUOTES)).' is not a valid element reference. Please update the mapping settings in element '.$ele_id;
-								}
-								if(isset($GLOBALS['formulize_asynchronousFormDataInDatabaseReadyFormat'][$entry_id][$mappingThisFormElement->getVar('ele_handle')])) {
-									$newValue = $GLOBALS['formulize_asynchronousFormDataInDatabaseReadyFormat'][$entry_id][$mappingThisFormElement->getVar('ele_handle')];
-								} else {
-									$mappedFieldName = 'de_'.$element->getVar('id_form').'_'.$entry_id.'_'.$thisMapping['thisForm'];
-									$valueToPrep = isset($_POST[$mappedFieldName]) ? $_POST[$mappedFieldName] : '';
-									if($valueToPrep OR $valueToPrep === 0) {
-										$newValue = prepDataForWrite($otherElementToWrite, $valueToPrep, $entry_id);
-									} else {
-										$thisElementDataHandler = new formulizeDataHandler($element->getVar('id_form'));
-										$newValue = $thisElementDataHandler->getElementValueInEntry($entry_id, $thisMapping['thisForm']); // lookup the value if we couldn't get it out of POST
-									}
-								}
-							} else {
-								$newValue = $thisMapping['thisForm']; // literal mapping value instead of an element reference
-							}
-							$otherElementEleValue = $otherElementToWrite->getVar('ele_value');
-							if($otherElementToWrite->isLinked AND !$otherElementEleValue[ELE_VALUE_SELECT_LINK_SNAPSHOT] AND !$valueToPrep AND $valueToPrep !== 0) {
-								// if the field we're mapping to is linked, and we didn't find a value to prep in POST or GET, then we need to convert the literal value to the correct foreign key
-								// UNLESS the two fields are both linked and pointing to the same source, then we can use the value we've got right now, which will be the foreign key
-								// OR if the element is two links from the same source at the other, then we need 'newvalue' to be not the value we have deduced at this point, but the value in the DB in that intermediate form, so we write a foreign key to the correct source to the other element
-								$thisFormMappingElementLinkProperties = false;
-								$linkProperties = false;
-								$linkToLinkProperties = false;
-								$thisFormMappingElement = _getElementObject($thisMapping['thisForm']);
-								if($thisFormMappingElement->isLinked) {
-										$thisFormMappingElementEleValue = $thisFormMappingElement->getVar('ele_value');
-										$thisFormMappingElementLinkProperties = formulize_linkedSourceParts($thisFormMappingElementEleValue[ELE_VALUE_SELECT_OPTIONS]); // returns array, first key is form id we're linked to, second key is element we're linked to
-										// and now go figure out if there's a second level link and we'll use that foreign key instead if the other element links directly there
-										if($linkToLinkElement = _getElementObject($thisFormMappingElementLinkProperties[1])) {
-											if($linkToLinkElement->isLinked) {
-												$linkToLinkEleValue = $linkToLinkElement->getVar('ele_value');
-												$linkToLinkProperties = formulize_linkedSourceParts($linkToLinkEleValue[ELE_VALUE_SELECT_OPTIONS]);
-											}
-										}
-								}
-								$linkProperties = formulize_linkedSourceParts($otherElementEleValue[ELE_VALUE_SELECT_OPTIONS]); // returns array, first key is form id we're linked to, second key is element we're linked to
-								// check what we're supposed to do...use the value we have, lookup the linktolink value, or lookup the value in the source of the other form, based on the value we have
-								if($element->isLinked AND $linkProperties[0] == $thisFormMappingElementLinkProperties[0]) {
-									// two fields are pointing to the same source, so use the value we have...redundant but captured here for readability
-									$newValue = $newValue;
-								} elseif($element->isLinked AND $linkToLinkElement AND $linkToLinkElement->isLinked AND $linkProperties[0] == $linkToLinkProperties[0]) {
-									// the starting field is linked to an element, that is linked to the same source as the other element, so lookup the value of newvalue in that second form....and we should somehow make this all recursive, right???
-									$linkToLinkDataHandler = new formulizeDataHandler($linkToLinkProperties[0]);
-									$newValue = $linkToLinkDataHandler->findFirstEntryWithValue($linkToLinkProperties[1], $newValue);
-								} else {
-									$linkDataHandler = new formulizeDataHandler($linkProperties[0]);
-									$newValue = $linkDataHandler->findFirstEntryWithValue($linkProperties[1], $newValue);
-								}
-							}
-							$dataArrayToWrite[$otherElementToWrite->getVar('ele_handle')] = $newValue;
-							if($newValue !== '') {
-								$needToWriteEntry = true;
-							}
+					foreach($this->getMappedSourceValues($element, $entry_id, $_POST) as $mappedHandle=>$mappedValue) {
+						$dataArrayToWrite[$mappedHandle] = $mappedValue;
+						if($mappedValue !== '') {
+							$needToWriteEntry = true;
 						}
 					}
 

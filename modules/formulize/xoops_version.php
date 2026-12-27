@@ -39,7 +39,7 @@ $modversion = array(
 	'license' => "GPL-2.0",
 	'image' => "images/formulize.gif",
 	'dirname' => "formulize",
-	'dbversion' => 40,
+	'dbversion' => 42,
 	'onUpdate' => "include/on_update.php"
 );
 

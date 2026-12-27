@@ -6,7 +6,8 @@
  *   cache - the name of the file with the element's options. The element writes it to the cache folder when it's drawn.
  *   term - what the user typed
  *   current - the values already chosen, separated by commas, when the element allows more than one
- *   allow_new_values - 1 if the user can add a value that isn't one of the options
+ *   allow_new_values - 1 if the user can add a value that isn't one of the options, or 2 if they fill in the whole entry
+ *     for it, in the drawer
  *   partial - 1 if the user clicked the link to show partial matches
  *
  * mainfile.php takes much longer to load than a search takes to run, so it's only loaded when the menu needs words
@@ -56,18 +57,24 @@ if ($offerNewValue OR $offerPartialMatches OR $sayNoMatchFound) {
 }
 
 if ($offerNewValue) {
-    // The newvalue: prefix is how the code that saves the entry knows to add this as a new option.
-    // useByDefault tells the browser to use the new value if the user leaves the box without choosing anything. That's not
-    // done when an option contains what they typed, because they may have been typing the start of that option.
-    // See the response function in formulize_renderQuickSelect().
-    array_unshift($found, array('label'=>_formulize_NEW_VALUE.$term, 'value'=>"newvalue:".$term, 'useByDefault'=>!$matches['termIsInAnOption']));
+    if (intval($_GET['allow_new_values']) == 2) {
+        // Choosing this opens the form. See formulizeOpenNewAutocompleteEntry() in js/autocomplete.js. Nothing is used if the
+        // user leaves the box without choosing, because an entry with only what they typed isn't what this setting is for.
+        array_unshift($found, array('label'=>sprintf(_formulize_NEW_VALUE_FORM, $term, _formulize_NEW_VALUE_FORM_LINK), 'value'=>"none", 'link'=>array('text'=>_formulize_NEW_VALUE_FORM_LINK, 'action'=>'newEntry')));
+    } else {
+        // The newvalue: prefix is how the code that saves the entry knows to add this as a new option.
+        // useByDefault tells the browser to use the new value if the user leaves the box without choosing anything. That's not
+        // done when an option contains what they typed, because they may have been typing the start of that option.
+        // See the response function in formulize_renderQuickSelect().
+        array_unshift($found, array('label'=>_formulize_NEW_VALUE.$term, 'value'=>"newvalue:".$term, 'useByDefault'=>!$matches['termIsInAnOption']));
+    }
 }
 
-// the value 'none' tells the browser that an item isn't an option, so there's nothing to choose
+// The value 'none' tells the browser that an item isn't an option, so there's nothing to choose. An item can have a link, and then
+// choosing it does something else: 'text' is the part of the label to draw as a link, and 'action' is what it does.
 if ($offerPartialMatches) {
-    // clicking this searches again, with partial=1. See formulizeShowPartialAutocompleteMatches() in js/autocomplete.js.
-    // partialMatchesLink is the part of the label to draw as a link
-    $found[] = array('label'=>sprintf(_formulize_NO_MATCH_FOUND_PARTIAL, _formulize_SHOW_PARTIAL_MATCHES), 'value'=>"none", 'partialMatchesLink'=>_formulize_SHOW_PARTIAL_MATCHES);
+    // choosing this searches again, with partial=1. See formulizeShowPartialAutocompleteMatches() in js/autocomplete.js.
+    $found[] = array('label'=>sprintf(_formulize_NO_MATCH_FOUND_PARTIAL, _formulize_SHOW_PARTIAL_MATCHES), 'value'=>"none", 'link'=>array('text'=>_formulize_SHOW_PARTIAL_MATCHES, 'action'=>'partialMatches'));
 } elseif ($sayNoMatchFound) {
     $found[] = array('label'=>_formulize_NO_MATCH_FOUND, 'value'=>"none");
 }
