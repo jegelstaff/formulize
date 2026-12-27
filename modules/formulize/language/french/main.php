@@ -810,5 +810,7 @@ define("_formulize_AUTOCOMPLETE_REMOVE_ITEM", "Retirer %s");
 define("_formulize_AUTOCOMPLETE_CONFIRM_MESSAGE", "Retirer %s des éléments sélectionnés ?");
 define("_formulize_AUTOCOMPLETE_CONFIRM_MESSAGE_GENERIC", "Retirer cet élément des éléments sélectionnés ?");
 define("_formulize_AUTOCOMPLETE_NEW_ENTRY_NOT_SELECTED", "La nouvelle entrée a été enregistrée, mais elle n'a pas pu être sélectionnée ici. Réessayer ?\n\nSi vous choisissez Annuler, vous pourrez la sélectionner une fois ce formulaire enregistré.");
+// the link in a map pin's popup that opens the entry
+define("_formulize_MAP_VIEW_ENTRY", "Voir l'entrée");
 
 include_once XOOPS_ROOT_PATH.'/modules/formulize/language/english/main.php';
