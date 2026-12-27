@@ -10,8 +10,8 @@
  * same way, through the hidden settings the form carries.
  *
  * Adding an entry: the Add button puts the map into placing mode, a click on the map marks the spot,
- * and the new entry opens with that latitude and longitude filled in. displayMap(), and the drawer's
- * endpoint, check the point and put it in the form with formulize_setNewEntryPrefill().
+ * and the new entry opens with that latitude and longitude filled in. The point is sent as the new
+ * entry's starting values, which formulize_mapScreenStartingValues() in mapdisplay.php checks.
  */
 (function () {
 	'use strict';
@@ -161,14 +161,21 @@
 
 	function openNewEntry(state, lat, lng) {
 		var config = state.config;
+		// where the new entry's starting values come from. See formulize_startingValuesForNewEntry() in functions.php.
+		var startingValues = { source: 'map', id: config.mapScreen, lat: lat, lng: lng };
 		if (config.openInDrawer && window.formulize && window.formulize.drawer) {
-			window.formulize.onEntrySaved = function () { submitForm(state); };
-			window.formulize.onDrawerClosed = function () { removePending(state); };
-			window.formulize.drawer.openEntry({
+			// a new entry that was saved is shown on the map, by loading it again
+			window.formulize.drawer.openNewEntry({
 				fid: config.fid,
 				sid: config.addEntryScreen || '',
-				entryId: '',
-				prefill: { map: config.mapScreen, lat: lat, lng: lng }
+				startingValues: startingValues,
+				onClosed: function (newEntryId) {
+					if (newEntryId) {
+						submitForm(state);
+					} else {
+						removePending(state);
+					}
+				}
 			});
 			return;
 		}
@@ -176,9 +183,17 @@
 			return;
 		}
 		state.form.querySelector('.formulize-map-ventry').value = 'addnew';
-		state.form.querySelector('.formulize-map-prefill-lat').value = lat;
-		state.form.querySelector('.formulize-map-prefill-lng').value = lng;
+		setStartingValues(state, startingValues);
 		state.form.submit();
+	}
+
+	// the hidden fields that send a new entry's starting values with the map's form, for full screen
+	function setStartingValues(state, startingValues) {
+		var names = ['source', 'id', 'lat', 'lng'];
+		for (var i = 0; i < names.length; i++) {
+			var value = startingValues[names[i]];
+			state.form.querySelector('.formulize-map-start-' + names[i]).value = (value === undefined || value === null) ? '' : value;
+		}
 	}
 
 	// seven decimal places is about a centimetre, which is as close as anyone can click
@@ -229,8 +244,7 @@
 			return;
 		}
 		state.form.querySelector('.formulize-map-ventry').value = '';
-		state.form.querySelector('.formulize-map-prefill-lat').value = '';
-		state.form.querySelector('.formulize-map-prefill-lng').value = '';
+		setStartingValues(state, {});
 		state.form.submit();
 	}
 

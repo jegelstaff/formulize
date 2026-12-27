@@ -299,7 +299,7 @@ foreach($formulize_elementData as $elementFid=>$entryData) { // for every form w
 										$creation_user = $userIdsForUserAccountElements[$elementFid][$currentEntry];
 									}
 
-										// an entry being made for a new value in an autocomplete gets the values it started with, for any elements that weren't on the form the user filled in
+										// a new entry that started with values, such as one for a new value in an autocomplete, or one added where a map was clicked, gets them for any elements that weren't on the form the user filled in (see formulize_startingValuesForNewEntry())
 										if($subformBlankCounter === null) {
 											foreach(formulize_startingValuesForNewEntry($elementFid) as $startingHandle => $startingValue) {
 												$startingElementObject = $element_handler->get($startingHandle);

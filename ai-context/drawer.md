@@ -21,6 +21,7 @@ The drawer belongs to Formulize, not to a theme. It builds its markup the first 
 - **A list.** The list screen's `editdestination` setting is `screen` or `drawer`. With `drawer`, `entriesdisplay.php` calls `initListView()`, which replaces `goDetails()` and `addNew()`, so the edit icon and Add button open the drawer with no change to the list's markup. The default, `screen`, adds nothing.
 - **A subform.** `goSubModal()` in `formdisplay.php` opens a sub entry with `openEntry()`. The subform element's settings say when: `ele_value[3]` of 2 or 3 for viewing entries, and `new_entry_mode` of `drawer` for new ones.
 - **A new value in a linked autocomplete,** when the element is set to have users fill in the whole entry for it. See [A new entry over another form](#a-new-entry-over-another-form).
+- **A map screen,** when its "Where should entries open?" setting is the drawer: the View Entry link in a pin's popup, like a list, and the Add button, for a new entry where the map was clicked, like an autocomplete.
 - **The AI assistant.** A link with the `js-open-ai` class and a real `href` to `/ai/`.
 
 An entry opens in the same screen it would open in full screen.
@@ -34,7 +35,10 @@ A list's popups, such as Change columns, are pages of their own that send what w
 
 ## A new entry over another form
 
-`openNewEntry()` shows the form for a new entry over whatever is showing, on the page or in the drawer, and then goes back to that exactly as it was. A linked autocomplete uses it, when `ele_value[16]` is 2, to have users fill in the whole entry for a new value, and selects the entry when the drawer closes. `formulizeOpenNewAutocompleteEntry()` in `autocomplete.js` is where that starts.
+`openNewEntry()` shows the form for a new entry over whatever is showing, on the page or in the drawer, and then goes back to that exactly as it was. Its `onClosed` gets the new entry's id, or nothing if it wasn't saved.
+
+- A linked autocomplete uses it, when `ele_value[16]` is 2, to have users fill in the whole entry for a new value, and selects the entry when the drawer closes. `formulizeOpenNewAutocompleteEntry()` in `autocomplete.js` is where that starts.
+- A map screen's Add button uses it for an entry where the map was clicked, and loads the map again if the entry was saved. `openNewEntry()` in `mapscreen.js` is where that starts.
 
 It isn't like going into a sub entry, which saves the parent and loads it again afterwards. The form underneath may not be finished, and the autocomplete may be a required element that's still empty, so it can't be saved first. Instead it's covered:
 
@@ -42,9 +46,15 @@ It isn't like going into a sub entry, which saves the parent and loads it again 
 - **Two new entries in the same form have fields with the same names,** which happens when an autocomplete is linked to its own form. The drawer's covered form is out of the page meanwhile. A form on the page can't be, so its fields go by other names until the drawer closes.
 - **The covered form keeps its entry locks,** so nothing may call its `removeDrawerEntryLocks()`.
 
-The new entry starts with values: what was typed, and the element's mapped values. The drawer sends them with each load of the form until it's saved, and the form carries them as hidden fields. `formulize_startingValuesForNewEntry()` reads them, for drawing the form and for saving it. `readelements.php` uses it to save mapped values for elements that aren't on the form. They count as a change, so Save and validation work when nothing else was touched.
-
 `readelements.php` says which entry it made in the `X-Formulize-New-Entry` header, for the same reason that it uses a header to say whether data changed.
+
+## Starting values
+
+A new entry can start with values: what was typed in an autocomplete, and the element's mapped values, or the point clicked on a map. The page doesn't send the values. It sends where they come from, `formulize_startingValues[source]` and `[id]` and what that source needs, and `formulize_startingValuesForNewEntry()` works the values out from the element's or the map screen's settings, and checks that the user may make the entry. To add another source, add a branch there, with a function that checks the request and returns values by element handle.
+
+- **They go with every request until the entry is saved.** The drawer sends them with each load of the form, and `displayForm()` adds hidden fields that carry them to the save, in the drawer and full screen. A map screen that opens entries full screen posts them with its own form.
+- **The form shows them, and saves those it doesn't show.** `getEntryValues()` puts them in place of the defaults, and `readelements.php` saves them for elements that aren't on the form. In the drawer, conditional elements go by them too.
+- **They count as a change,** so Save and validation work when nothing else was touched, and closing without saving doesn't ask about values the user didn't enter.
 
 ## Saving
 

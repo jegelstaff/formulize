@@ -132,8 +132,8 @@ function formulize_printLeafletAssets() {
 
 /**
  * Can the current user add entries from this map screen? Only when the screen has an Add button, the user can add
- * entries to the form (webmasters always can), and their groups can see the elements the new entry's position goes
- * into, since otherwise the form could not show or save it.
+ * entries to the form (webmasters always can), and their groups can see and change the elements the new entry's
+ * position goes into, since otherwise the form could not show or save it.
  *
  * @param formulizeMapScreen $screen The map screen.
  * @param int $fid The screen's form.
@@ -149,9 +149,11 @@ function formulize_mapScreenCanAdd($screen, $fid) {
     if (!$gperm_handler->checkRight('add_own_entry', $fid, $groups, getFormulizeModId())) {
         return false;
     }
+    $element_handler = xoops_getmodulehandler('elements', 'formulize');
     foreach (array('lat_element', 'lng_element') as $setting) {
         $elementObject = _getElementObject($screen->getVar($setting));
-        if (!$elementObject OR $elementObject->getVar('id_form') != $fid OR !formulize_elementShownToGroups($elementObject, $groups)) {
+        if (!$elementObject OR $elementObject->getVar('id_form') != $fid OR !formulize_elementShownToGroups($elementObject, $groups)
+            OR $element_handler->isElementDisabledForUser($elementObject, $xoopsUser)) {
             return false;
         }
     }
@@ -159,18 +161,23 @@ function formulize_mapScreenCanAdd($screen, $fid) {
 }
 
 /**
- * The values a new entry added from a map screen starts out with: the latitude and longitude of the point that was
- * clicked, for the elements the screen is drawn from, ready for formulize_setNewEntryPrefill(). Only numbers in range
- * are accepted, so nothing else from the request can reach the form. Longitudes beyond the date line, which Leaflet
- * gives for a map that has been panned round the world, are brought back into -180 to 180.
+ * The values a new entry added from a map screen starts with: the latitude and longitude of the point that was clicked,
+ * for the elements the screen is drawn from. See formulize_startingValuesForNewEntry(). Only for someone who can add
+ * from the map, and only numbers in range are accepted, so nothing else from the request can reach the form.
+ * Longitudes beyond the date line, which Leaflet gives for a map that has been panned round the world, are brought
+ * back into -180 to 180.
  *
- * @param formulizeMapScreen $screen The map screen.
- * @param array $source Where the point comes from: $_POST for full screen, $_GET for the drawer. Reads prefill_lat and prefill_lng.
- * @return array The values, keyed by element handle, or an empty array if there is no valid point.
+ * @param int $fid The form that the new entry is in.
+ * @param array $request What the request says, from $_POST['formulize_startingValues']: id, the map screen, and lat and lng, the point.
+ * @return array The values, keyed by element handle, or an empty array if the map isn't on this form or there is no valid point.
  */
-function formulize_mapScreenNewEntryPrefill($screen, $source) {
-    $lat = isset($source['prefill_lat']) ? $source['prefill_lat'] : null;
-    $lng = isset($source['prefill_lng']) ? $source['prefill_lng'] : null;
+function formulize_mapScreenStartingValues($fid, $request) {
+    $screen = xoops_getmodulehandler('mapScreen', 'formulize')->get(intval($request['id']));
+    if (!$screen OR $screen->getVar('type') != 'map' OR $screen->getVar('fid') != $fid OR !formulize_mapScreenCanAdd($screen, $fid)) {
+        return array();
+    }
+    $lat = isset($request['lat']) ? $request['lat'] : null;
+    $lng = isset($request['lng']) ? $request['lng'] : null;
     if (!is_numeric($lat) OR !is_numeric($lng)) {
         return array();
     }
@@ -181,7 +188,6 @@ function formulize_mapScreenNewEntryPrefill($screen, $source) {
     }
     $lng = fmod($lng + 180, 360);
     $lng = ($lng < 0 ? $lng + 360 : $lng) - 180;
-    $fid = $screen->getVar('fid');
     $values = array();
     foreach (array('lat_element' => $lat, 'lng_element' => $lng) as $setting => $value) {
         $elementObject = _getElementObject($screen->getVar($setting));
@@ -300,8 +306,8 @@ function displayMap($frid = 0, $fid = 0, $screen = null) {
 
     // --- 6. Show an entry full screen: one picked from a popup, or a new one added where the map was clicked ---
     // A new entry posts 'addnew', and its form posts back 'new' while it stays open (displayFormPages() turns one into
-    // the other), so after a Save it shows the entry just saved, as a list does. The point clicked comes only with the
-    // first request.
+    // the other), so after a Save it shows the entry just saved, as a list does. The point clicked comes with the first
+    // request, and the form carries it from there (see formulize_startingValuesForNewEntry()).
     $ventry = isset($_POST['ventry']) ? $_POST['ventry'] : '';
     $addingEntry = (in_array($ventry, array('addnew', 'new'), true) AND $canAdd);
     if ($addingEntry OR (is_numeric($ventry) AND intval($ventry) > 0)) {
@@ -309,7 +315,6 @@ function displayMap($frid = 0, $fid = 0, $screen = null) {
         $entryScreenId = $addentryscreen;
         if ($addingEntry) {
             $settings['ventry'] = 'addnew';
-            formulize_setNewEntryPrefill($fid, formulize_mapScreenNewEntryPrefill($screen, $_POST));
         } else {
             $entryToShow = intval($ventry);
             $entryScreenId = $viewentryscreen;
@@ -448,8 +453,10 @@ function displayMap($frid = 0, $fid = 0, $screen = null) {
 <input type="hidden" name="map_lng"  class="formulize-map-lng"  value="$lng_val">
 <input type="hidden" name="map_zoom" class="formulize-map-zoom" value="$zoom_val">
 <input type="hidden" name="ventry"   class="formulize-map-ventry" value="">
-<input type="hidden" name="prefill_lat" class="formulize-map-prefill-lat" value="">
-<input type="hidden" name="prefill_lng" class="formulize-map-prefill-lng" value="">
+<input type="hidden" name="formulize_startingValues[source]" class="formulize-map-start-source" value="">
+<input type="hidden" name="formulize_startingValues[id]" class="formulize-map-start-id" value="">
+<input type="hidden" name="formulize_startingValues[lat]" class="formulize-map-start-lat" value="">
+<input type="hidden" name="formulize_startingValues[lng]" class="formulize-map-start-lng" value="">
 HTML;
     formulize_screenMapTemplate($screen, 'top', array(
         'title'              => $title,

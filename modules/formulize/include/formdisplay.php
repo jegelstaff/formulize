@@ -712,42 +712,6 @@ function getDynamicDefaultValue($elementIdentifier, $currentEntryId = 'new' ) {
 }
 
 /**
- * Hidden fields for the values this request filled in for a new entry (see formulize_setNewEntryPrefill) whose elements
- * are not drawn on this page of the form, such as a form screen that leaves out the latitude and longitude a map filled
- * in. The fields are the ones the element would post, so readelements.php writes the value with the entry's first save.
- *
- * Only for elements the person's groups can see and can change, since those are the only ones they could have filled
- * in themselves. Call it after the form's elements have been compiled, because that is what records which are drawn.
- *
- * @param int $fid The form.
- * @param int|string $entryId The entry being drawn. Nothing is written unless it is a new entry.
- * @param array $groups The person's groups.
- * @return array XoopsFormHidden elements to add to the form.
- */
-function formulize_hiddenFieldsForPrefilledElementsNotDrawn($fid, $entryId, $groups) {
-	global $xoopsUser;
-	$hiddenFields = array();
-	if(($entryId AND $entryId != 'new') OR !$prefill = formulize_newEntryPrefill($fid)) {
-		return $hiddenFields;
-	}
-	$drawnHandles = isset($GLOBALS['formulize_renderedElementsForForm'][$fid]['new']) ? $GLOBALS['formulize_renderedElementsForForm'][$fid]['new'] : array();
-	$element_handler = xoops_getmodulehandler('elements', 'formulize');
-	foreach($prefill as $handle => $value) {
-		if(in_array($handle, $drawnHandles) OR !$elementObject = $element_handler->get($handle)) {
-			continue;
-		}
-		if($elementObject->getVar('id_form') != $fid OR !formulize_elementShownToGroups($elementObject, $groups)
-			OR $element_handler->isElementDisabledForUser($elementObject, $xoopsUser)) {
-			continue;
-		}
-		$markupName = 'de_'.$fid.'_new_'.$elementObject->getVar('ele_id');
-		$hiddenFields[] = new XoopsFormHidden('decue_'.$fid.'_new_'.$elementObject->getVar('ele_id'), 1);
-		$hiddenFields[] = new XoopsFormHidden($markupName, (string) $value); // escaped when it renders
-	}
-	return $hiddenFields;
-}
-
-/**
  * This function returns the values that are in the DB for an existing entry, and for new entries, includes dynamic defaults based on other entries
  * These values are used by the loadValue function/methods to replace the canonical default values for an element (as specified in its ele_value property)
  * So that the display of existing entries is accurate and shows the current values from the database.
@@ -848,7 +812,8 @@ function getEntryValues($entryId, $fid, $elements = array(), $groupEntryWithUpda
 				}
 			}
 
-			// an entry being made for a new value in an autocomplete starts with what the user typed, and any mapped values, ahead of any defaults
+			// and the values the request says the new entry starts with, such as what was typed in an autocomplete, or the point
+			// clicked on a map (see formulize_startingValuesForNewEntry()), which take the place of any defaults
 			foreach(formulize_startingValuesForNewEntry($fid) as $handle=>$startingValue) {
 				if(!in_array($handle, $allowedhandles)) {
 					continue;
@@ -859,21 +824,6 @@ function getEntryValues($entryId, $fid, $elements = array(), $groupEntryWithUpda
 					$prevEntry['values'][] = $startingValue;
 				} else {
 					$prevEntry['values'][$key] = $startingValue;
-				}
-			}
-
-			// and the values this request said the new entry starts out with, such as the point clicked on a map
-			// (see formulize_setNewEntryPrefill), which take the place of any dynamic default
-			foreach(formulize_newEntryPrefill($fid) as $handle => $value) {
-				if(!in_array($handle, $allowedhandles)) {
-					continue;
-				}
-				$existingKey = isset($prevEntry['handles']) ? array_search($handle, $prevEntry['handles']) : false;
-				if($existingKey !== false) {
-					$prevEntry['values'][$existingKey] = $value;
-				} else {
-					$prevEntry['handles'][] = $handle;
-					$prevEntry['values'][] = $value;
 				}
 			}
 
@@ -1599,9 +1549,16 @@ function displayForm($formframe, $entry="", $mainform="", $done_dest="", $button
 				}
 			}
 		}
-		// values filled in for a new entry, whose elements are not on this page, go with the first save in hidden fields
-		foreach($fids as $thisFid) {
-			$newHiddenElements = array_merge($newHiddenElements, formulize_hiddenFieldsForPrefilledElementsNotDrawn($thisFid, isset($entries[$thisFid][0]) ? $entries[$thisFid][0] : '', $groups));
+		// a new entry that starts with values carries what they're worked out from to the request that saves it, so the values of
+		// elements that aren't on the form are saved too (see formulize_startingValuesForNewEntry()). Only the form being shown carries
+		// them, not a subform entry drawn inside it.
+		if(!$formulize_displayingSubform) {
+			foreach($fids as $thisFid) {
+				if((!isset($entries[$thisFid][0]) OR !$entries[$thisFid][0] OR $entries[$thisFid][0] == 'new') AND formulize_startingValuesForNewEntry($thisFid)) {
+					$newHiddenElements = array_merge($newHiddenElements, formulize_startingValuesHiddenFields());
+					break;
+				}
+			}
 		}
 		if(isset($_POST['parent_form']) AND $_POST['parent_form']) { // if we just came back from a parent form, then set this flag so we'll know on the next pageload... legacy but has one key use?
 			$newHiddenElements[] = new XoopsFormHidden ('back_from_sub', 1);

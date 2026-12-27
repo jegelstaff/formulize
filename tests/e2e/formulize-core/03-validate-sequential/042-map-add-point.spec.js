@@ -200,7 +200,6 @@ test.describe('Adding entries from a map', () => {
 		await addAtAPoint(page, { x: -60, y: 120 });
 		await expect(page.locator('.formulize-drawer')).toBeVisible();
 		await expect(entryArea(page).locator('.formulize-label-' + LAT)).toHaveCount(0);
-		await expect(newEntryField(page, elementId(LAT))).toHaveAttribute('type', 'hidden');
 		await nameAndSave(page, 'Hidden fields place');
 		const stored = storedPlace('Hidden fields place');
 		expect(stored.lat).toBeLessThan(43.6487);
@@ -213,10 +212,13 @@ test.describe('Adding entries from a map', () => {
 		await openMap(page);
 		await expect(page.locator('img.leaflet-marker-icon[title="CN Tower"]')).toHaveCount(1);
 		await expect(page.locator('.formulize-map-add')).toHaveCount(0);
-		// and the drawer doesn't fill in a point for them, whatever is asked for. The form screen has no latitude since the
-		// last test, so a point it took would be in a hidden field.
-		const response = await page.request.get(`/modules/formulize/include/formdisplay-elementsonly.php?fid=${fid}&sid=${formScreenId}&entry_id=&formname=formulize_drawer&prefill_map=${sid}&prefill_lat=43.6&prefill_lng=-79.4`);
-		expect(await response.text()).not.toContain(`decue_${fid}_new_${elementId(LAT)}`);
+		// and the drawer doesn't fill in a point for them, whatever is asked for. A form that took the point would carry
+		// where it came from to the save, in hidden fields.
+		const response = await page.request.post(`/modules/formulize/include/formdisplay-elementsonly.php?fid=${fid}&sid=${formScreenId}&entry_id=&formname=formulize_drawer`, {
+			form: { 'formulize_startingValues[source]': 'map', 'formulize_startingValues[id]': String(sid), 'formulize_startingValues[lat]': '43.6', 'formulize_startingValues[lng]': '-79.4' }
+		});
+		expect(response.ok()).toBe(true);
+		expect(await response.text()).not.toContain('formulize_startingValues');
 		await callToolOk(request, 'set_form_permissions', { form_id: fid, groups: [{ group_id: auditorsId, preset: 'none' }] });
 	});
 

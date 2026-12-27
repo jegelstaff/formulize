@@ -23,13 +23,15 @@
  *
  * Public API (window.formulize.drawer):
  *   open({ title, html, footerHtml })  - show arbitrary content
- *   openEntry({ fid, frid, sid, entryId, title, prefill }) - load a Formulize entry form. prefill
- *                                        is what a new entry starts out with, such as the
- *                                        point a map screen's Add button was given
+ *   openEntry({ fid, frid, sid, entryId, title }) - load a Formulize entry form
  *   openNewEntry({ fid, sid, startingValues, onClosed })
  *                                      - show the form for a new entry over whatever is showing, on the page or
- *                                        in the drawer, and then go back to that as it was. onClosed is called
- *                                        with the id of the new entry, or nothing if it wasn't saved.
+ *                                        in the drawer, and then go back to that as it was. startingValues say
+ *                                        where the values the entry starts with come from, such as
+ *                                        { source: 'map', id: <map screen>, lat, lng }, and the server works the
+ *                                        values out (see formulize_startingValuesForNewEntry() in functions.php).
+ *                                        onClosed is called with the id of the new entry, or nothing if it
+ *                                        wasn't saved.
  *   openAI()                           - show the embedded AI assistant
  *   openPopup(url)                     - show a list's popup page, such as Change columns, where there
  *                                        are no popup windows (see formulizeOpenWindow in formulize-app.js)
@@ -743,7 +745,7 @@
     }
 
     // Load a Formulize form/entry into the drawer as an editable, elements-only form.
-    // opts: { fid, frid, entryId, sid, entryFid, entryFrid, prefill }. The form submits in the standard Formulize
+    // opts: { fid, frid, entryId, sid, entryFid, entryFrid }. The form submits in the standard Formulize
     // manner (POST to readelements.php) rather than navigating a full page.
     function openEntryInDrawer(opts) {
         if (typeof jQuery === 'undefined') { return; }
@@ -760,30 +762,16 @@
         openDrawer({ title: opts.title || '' });
         layoutHeader(entryHeaderTemplate);
         updateBackButton();
-        fetchIntoDrawer(buildEntryUrl(currentFrame.params) + prefillQuery(opts.prefill));
-    }
-
-    // What a new entry starts out with, sent as prefill_<name> with the first load only, so a save or a page change
-    // never sends it again. The endpoint decides what it accepts: a map screen's Add button sends
-    // { map: <screen id>, lat, lng }, which the endpoint checks against that screen (see formulize_mapScreenNewEntryPrefill).
-    function prefillQuery(prefill) {
-        var params = [];
-        if (prefill) {
-            for (var name in prefill) {
-                if (prefill.hasOwnProperty(name) && prefill[name] !== null && prefill[name] !== undefined) {
-                    params.push('prefill_' + encodeURIComponent(name) + '=' + encodeURIComponent(prefill[name]));
-                }
-            }
-        }
-        return params.length ? '&' + params.join('&') : '';
+        fetchIntoDrawer(buildEntryUrl(currentFrame.params));
     }
 
     // ---- A new entry, over whatever is showing ---------------------------------
 
     // An autocomplete can open the form for a new entry in the form its options come from, and
-    // select that entry when the drawer closes. The form the autocomplete is in has to be left
-    // exactly as it is meanwhile. It can't be saved first, the way a parent is before going into
-    // a sub entry, because it may not be finished, and the autocomplete itself may be required.
+    // select that entry when the drawer closes, and a map's Add button can open one for the point
+    // that was clicked, and show it on the map. Whatever is underneath has to be left exactly as it
+    // is meanwhile. A form there can't be saved first, the way a parent is before going into a sub
+    // entry, because it may not be finished, and the autocomplete itself may be required.
     //
     // So it's covered: whatever belongs to it and is shared with the drawer's next form is put
     // aside here, and put back when the new entry closes. If the drawer was showing a form, that
@@ -825,7 +813,26 @@
         window.CKEditors = {};
         covered.renamed = renameNewEntryFields(opts.fid);
         coveredForms.push(covered);
-        openEntryInDrawer({ fid: opts.fid, sid: opts.sid, startingValues: opts.startingValues });
+        openEntryInDrawer({ fid: opts.fid, sid: opts.sid, startingValues: startingValuePairs(opts.startingValues) });
+    }
+
+    // The names and values that say where a new entry's starting values come from, as the form fields that send
+    // them: formulize_startingValues[source], formulize_startingValues[id], and so on. A list of values is sent as
+    // name[], once for each.
+    function startingValuePairs(startingValues) {
+        var pairs = [];
+        var add = function (name, value) {
+            if (value === null || value === undefined) { return; }
+            if (Array.isArray(value)) {
+                value.forEach(function (item) { pairs.push([name + '[]', String(item)]); });
+            } else if (typeof value === 'object') {
+                Object.keys(value).forEach(function (key) { add(name + '[' + key + ']', value[key]); });
+            } else {
+                pairs.push([name, String(value)]);
+            }
+        };
+        add('formulize_startingValues', startingValues || {});
+        return pairs;
     }
 
     // Put everything about the form in the drawer aside. The fields are moved, not copied, so they
