@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 import { E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD } from '../config';
-import { login, leavePage, saveFormulizeForm, dbQuery, dbPrefix } from '../../utils';
+import { login, leavePage, saveFormulizeForm, copyPermissions, dbQuery, dbPrefix } from '../../utils';
 
 // Copy Group Permissions, on the Permissions page of the admin UI's Users tab (admin/managepermissions.php), when a group being
 // copied to is a template group. Entry groups have the same settings as their template group, so they have to follow it. See
@@ -38,19 +38,6 @@ function settingsOf(name) {
 }
 
 const settingsOfAll = () => Object.fromEntries([TEMPLATE_GROUP, ...ENTRY_GROUPS].map(name => [name, settingsOf(name)]));
-
-/** Copy one group's permissions to others, the way a webmaster does */
-async function copyPermissions(page, from, to) {
-	await page.goto('/modules/formulize/admin/ui.php?page=users&view=permissions');
-	await page.getByRole('combobox').selectOption({ label: from });
-	for (const name of to) {
-		await page.getByRole('checkbox', { name, exact: true }).check();
-	}
-	page.once('dialog', dialog => dialog.accept());
-	await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Copy' }).click()]);
-	await expect(page.getByRole('heading', { name: 'Copy Group Permissions' })).toBeVisible();
-	await expect(page.getByText('Error: could not')).toHaveCount(0);
-}
 
 /** The words of the links in someone's menu */
 async function menuOf(browser, username) {

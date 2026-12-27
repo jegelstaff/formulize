@@ -760,6 +760,24 @@ export async function showPermissionsFor(page, groups) {
 }
 
 /**
+ * Copy one group's permissions to others, on the Permissions page of the admin UI's Users tab, the way a webmaster does.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} from - The name of the group to copy from
+ * @param {string[]} to - The names of the groups to copy to
+ */
+export async function copyPermissions(page, from, to) {
+	await page.goto('/modules/formulize/admin/ui.php?page=users&view=permissions');
+	await page.getByRole('combobox').selectOption({ label: from });
+	for (const name of to) {
+		await page.getByRole('checkbox', { name, exact: true }).check();
+	}
+	page.once('dialog', dialog => dialog.accept());
+	await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Copy' }).click()]);
+	await expect(page.getByRole('heading', { name: 'Copy Group Permissions' })).toBeVisible();
+	await expect(page.getByText('Error: could not')).toHaveCount(0);
+}
+
+/**
  * Show one user's permissions on a form's Permissions tab. "Show permissions for the user" saves the page first, and
  * the reload only comes once the save is done, so until then the page being left is still there, with the panels of
  * whatever groups it showed. This waits for the reload, and for the user's panel.

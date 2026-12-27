@@ -97,6 +97,13 @@ class formulizeSelectUsersElementHandler extends formulizeSelectElementHandler {
 			if(count($groupIds) != $foundGroupIds) {
 				throw new Exception("You must provide a valid sourceGroups property for the linked dropdown list element. One or more of the group ids you provided do not exist.");
 			}
+			// Entry groups are only kept in the setting along with their template group, so without it they would be dropped when the element is saved
+			foreach(formulizeHandler::getTemplateToEntryGroupMap() as $templateGroupId => $entryGroupIds) {
+				$entryGroupsOnTheirOwn = in_array($templateGroupId, $groupIds) ? [] : array_intersect(array_map('intval', $groupIds), $entryGroupIds);
+				if(count($entryGroupsOnTheirOwn) > 0) {
+					throw new Exception("You cannot use these groups in the sourceGroups property on their own: ".implode(', ', $entryGroupsOnTheirOwn).". They are entry groups that belong to the form-based template group $templateGroupId. Use group $templateGroupId instead, which draws the users from all of its entry groups.");
+				}
+			}
 		}
 		if(is_array($groupIds) AND count($groupIds) > 0) {
 			$ele_value[ELE_VALUE_SELECT_LINK_LIMITGROUPS] = implode(',', array_map('intval', $groupIds));

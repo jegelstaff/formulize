@@ -444,14 +444,14 @@ class SyncCompareCatalog {
                         /*print "selectbox $groupFieldName switch: ";
                         print $usRecord[3];
                         print "<br>";*/
-                        $usRecord[3] = $this->stripGroupsFromCommaList($usRecord[3]);
+                        $usRecord[3] = $this->stripGroupsFromElementScope($usRecord[3]);
                         /*print $usRecord[3];
                         print "<br>";*/
                     } elseif(isset($data['ele_type']) AND anyCheckboxElementType($data['ele_type']) AND isset($usRecord['formlink_scope']) AND is_string($usRecord['formlink_scope']) AND preg_replace("/[^,0-9]/", "", $usRecord['formlink_scope']) === $usRecord['formlink_scope']) {
                         /*print "checkbox $groupFieldName switch: ";
                         print $usRecord['formlink_scope'];
                         print "<br>";*/
-                        $usRecord['formlink_scope'] = $this->stripGroupsFromCommaList($usRecord['formlink_scope']);
+                        $usRecord['formlink_scope'] = $this->stripGroupsFromElementScope($usRecord['formlink_scope']);
                         /*print $usRecord['formlink_scope'];
                         print "<br>";*/
                     }
@@ -482,6 +482,12 @@ class SyncCompareCatalog {
             $commaSeparatedList = ','.$commaSeparatedList.',';
         }
         return $commaSeparatedList;
+    }
+
+    // an element with an empty scope has no limit on its options, so if none of its groups are left, the scope is "none" instead
+    private function stripGroupsFromElementScope($scope) {
+        $strippedScope = $this->stripGroupsFromCommaList($scope);
+        return ($strippedScope === '' AND $scope !== '') ? 'none' : $strippedScope;
     }
 
     private function tableExists($tableName) {

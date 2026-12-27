@@ -11987,7 +11987,7 @@ function formulize_validatePHPCode($theCode) {
  * t2 is the entry_owner_groups table
  *
  * @param int $sourceFid - The Form ID of the form that is the source of values
- * @param string $groupSelections - A comma separated set of group ids that should be used to limit the values retrieved. Can include 'all' in which case all groups are used (or all the user's groups are used if the useOnlyUsersGroups parameter is true)
+ * @param string $groupSelections - A comma separated set of group ids that should be used to limit the values retrieved. Can include 'all' in which case all groups are used (or all the user's groups are used if the useOnlyUsersGroups parameter is true). 'none' means no groups, so no values. An empty string means there is no limit.
  * @param bool $useOnlyUsersGroups - A flag to indicate whether groups should be used only if the active user is a member of them.
  * @param bool $userMustBeInAllGroups - A flag to indicate if the user must be in all specified groups for values to be included
  * @param bool $useOnlyUsersEntries - A flag to indicate whether we should only use the user's own entries (created by them)
@@ -12009,7 +12009,7 @@ function prepareLinkedElementGroupFilter($sourceFid, $groupSelections, $useOnlyU
 
     $pgroups = array();
     if($groupSelections) {
-        $scopegroups = explode(",",$groupSelections);
+        $scopegroups = array_diff(explode(",",$groupSelections), array("none"));
         if(!in_array("all", $scopegroups)) {
             if($useOnlyUsersGroups) { // limit by user's groups
                 foreach($groups as $gid) { // want to loop so we can get rid of reg users group simply
@@ -12263,7 +12263,10 @@ function formulize_userListNames($ele_value, $nametype, $declaredUsersGroups) {
     include_once XOOPS_ROOT_PATH . "/modules/formulize/class/selectElement.php"; // the ELE_VALUE_SELECT_ constants
     $groups = $declaredUsersGroups;
     if($ele_value[ELE_VALUE_SELECT_LINK_LIMITGROUPS]) {
-        $scopegroups = explode(",", $ele_value[ELE_VALUE_SELECT_LINK_LIMITGROUPS]);
+        $scopegroups = array_diff(explode(",", $ele_value[ELE_VALUE_SELECT_LINK_LIMITGROUPS]), array("none"));
+        if(!$scopegroups) {
+            return array(); // no groups, so nobody
+        }
         if(!in_array("all", $scopegroups)) {
             $groups = $scopegroups;
         } elseif(!$ele_value[ELE_VALUE_SELECT_LINK_USERSGROUPS]) {

@@ -851,6 +851,7 @@ class formulizePermHandler {
 		};
 
 		// Synchronize a plain comma-separated list like "5,12,15"
+		// An empty list means there's no limit, so when the last group is taken out, "none" is stored instead
 		$syncCommaSeparated = function($value) use ($groupMap) {
 			if (!is_string($value) || $value === "") {
 				return array($value, false);
@@ -870,7 +871,7 @@ class formulizePermHandler {
 					}
 				}
 			}
-			return array(implode(",", $groups), $changed);
+			return array(($groups ? implode(",", $groups) : "none"), $changed);
 		};
 
 		// Sync ele_display

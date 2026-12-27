@@ -16,6 +16,9 @@ import { dbQuery, dbPrefix, sqlEscape, getSystemConfig, setSystemConfig, getUser
 // none has it, and a name that more than one application has is refused, so a client that names an application
 // it means to use doesn't make another one alongside it.
 //
+// A list of users can be limited to groups. An entry group on its own is refused, because saving the element would drop it from
+// the setting, and the list would offer nobody. Its template group is what to use.
+//
 // The forms made here are deleted through the admin UI at the end, which also makes this the place that
 // checks form deletion: that it removes everything attached to a form (permissions, groupscope settings,
 // group filters, saved views, advanced calculations, notification settings, permission inheritance), and
@@ -494,6 +497,33 @@ test.describe('MCP subform tools connect the forms they join', () => {
 		expect(rowsAttachedToForm(childFid)).toEqual(childRowsBefore);
 		// The inheriting form keeps its own copy of the permissions, and stops pointing at a form that is gone
 		expect(dbQuery(`SELECT parent_perm_fid FROM ${dbPrefix()}_formulize_id WHERE id_form = ${childFid}`)).toEqual([['0']]);
+	});
+});
+
+test.describe('MCP user list tools take template groups, not entry groups', () => {
+
+	const TEMPLATE_GROUP = 'Departments - Staff';
+	const ENTRY_GROUP = 'Ancient History - Staff';
+	const groupId = name => parseInt(dbQuery(`SELECT groupid FROM ${dbPrefix()}_groups WHERE name = '${sqlEscape(name)}'`)[0][0], 10);
+	const userListsIn = fid => dbQuery(`SELECT ele_id FROM ${dbPrefix()}_formulize WHERE id_form = ${fid} AND ele_type = 'selectUsers'`);
+
+	test('an entry group on its own is refused, and its template group is accepted with or without it', async ({ request }) => {
+		const { fid } = await makeFormWithTextBox(request, 'User Lists', true);
+		const userList = sourceGroups => ({ form_id: fid, type: 'selectUsers', caption: 'Person', properties: { sourceGroups } });
+		const template = groupId(TEMPLATE_GROUP);
+		const entryGroup = groupId(ENTRY_GROUP);
+
+		const { error } = await callTool(request, 'create_user_list_element', userList([entryGroup]));
+		expect(error, 'the entry group should be refused').not.toBeNull();
+		expect(error.message).toContain(`Use group ${template} instead`);
+		expect(userListsIn(fid), 'nothing should be made').toEqual([]);
+
+		for (const sourceGroups of [[template], [template, entryGroup]]) {
+			const element = await callToolOk(request, 'create_user_list_element', userList(sourceGroups));
+			const [[stored]] = dbQuery(`SELECT ele_value FROM ${dbPrefix()}_formulize WHERE ele_id = ${parseInt(element.element_id, 10)}`);
+			const scope = stored.match(/i:3;s:\d+:"([^"]*)"/)[1].split(',').map(Number);
+			expect(scope, 'the scope should have the template group and its entry groups').toEqual(expect.arrayContaining([template, entryGroup, groupId('Modern History - Staff')]));
+		}
 	});
 });
 

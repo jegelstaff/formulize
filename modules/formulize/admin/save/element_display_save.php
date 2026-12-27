@@ -79,15 +79,16 @@ if($element->isSystemElement == false OR $element->isUserAccountElement == true)
 		$elementObjectProperties[$property] = $value;
 	}
 
-	if($_POST['elements_ele_display'][0] == "all") {
-		$elementObjectProperties['ele_display'] = 1;
-	} else if($_POST['elements_ele_display'][0] == "none") {
+	// nothing selected is the same as none. Copying permissions can take the last group out, and then nothing is selected when the page opens
+	if(empty($_POST['elements_ele_display']) OR $_POST['elements_ele_display'][0] == "none") {
 		$elementObjectProperties['ele_display'] = 0;
+	} else if($_POST['elements_ele_display'][0] == "all") {
+		$elementObjectProperties['ele_display'] = 1;
 	} else {
 		$elementObjectProperties['ele_display'] = "," . implode(",", $_POST['elements_ele_display']) . ",";
 	}
 
-	if($_POST['elements_ele_disabled'][0] == "none") {
+	if(empty($_POST['elements_ele_disabled']) OR $_POST['elements_ele_disabled'][0] == "none") {
 		$elementObjectProperties['ele_disabled'] = 0;
 	} else if($_POST['elements_ele_disabled'][0] == "all"){
 		$elementObjectProperties['ele_disabled'] = 1;

@@ -333,6 +333,7 @@ define("_AM_ELE_FORMLINK_SCOPEFILTER_REFRESHHINT","(Si la première liste est vi
 define("_AM_ELE_FORMLINK_SCOPELIMIT_NO", "Utiliser tous ces groupes");
 define("_AM_ELE_FORMLINK_SCOPELIMIT_YES", "Utiliser seulement les groupes dont l'utilisateur est actuellement membre");
 define("_AM_ELE_FORMLINK_SCOPE_ALL", "Utiliser tous les groupes");
+define("_AM_ELE_FORMLINK_SCOPE_NONE", "Aucun groupe (rien n'est inclus)");
 define("_AM_ELE_FORMLINK_SCOPE_DESC", "Les groupes que vous avez sélectionnés définissent le total des options possibles à utiliser...  De façon optionnelle, vous pouvez choisir d'avoir le groupe des membres de l'utilisateur actuel pour limiter les options plus en avant.  Dans ce cas, les groupes que vous avez sélectionnés seront ignorés si l'utilisateur en cours n'est pas aussi un membre de ce groupe.");
 define("_AM_ELE_FORMLINK_TEXTBOX", "Associer les valeurs avec un autre élément du formulaire");
 define("_AM_ELE_GRAS","Gras");

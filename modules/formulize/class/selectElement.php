@@ -36,7 +36,7 @@ require_once XOOPS_ROOT_PATH . "/modules/formulize/class/baseClassForLists.php";
 define('ELE_VALUE_SELECT_NUMROWS', 0); // number of rows in list box, set 1 when multiple is disabled or when autocomplete, or when dropdown list
 define('ELE_VALUE_SELECT_MULTIPLE', 1); // set to 1 if multiple selections allowed in listbox or autocomplete
 define('ELE_VALUE_SELECT_OPTIONS', 2); // array of options for the select element, or if a user list its an array with first key {USERNAMES}, or if linked then its a string in format "formid#*=:*elementhandle" (a number and a string, separated by #*=:*)
-define('ELE_VALUE_SELECT_LINK_LIMITGROUPS', 3); // a comma separated list of group IDs used to limit the users in a user list, or the options in a linked list based on group ownership of linked form entries
+define('ELE_VALUE_SELECT_LINK_LIMITGROUPS', 3); // a comma separated list of group IDs used to limit the users in a user list, or the options in a linked list based on group ownership of linked form entries. Or 'all' for all groups, or 'none' for no groups, so nothing is offered. Empty means no limit
 define('ELE_VALUE_SELECT_LINK_USERSGROUPS', 4); // a 1/0 indicating if the groups in key 3 should be only groups the user is a member of
 define('ELE_VALUE_SELECT_LINK_FILTERS', 5); // a standard conditions array of the conditions used to filter the linked entries (could/should be applied to a profile form for user lists, if/when we have a profile form attached to users)
 define('ELE_VALUE_SELECT_LINK_ALLGROUPS', 6); // a 1/0 indicating if the user needs to be a member of all the groups in scope or any one of them. Groups in scope is first determined based on keys 3 and 4 above. Complex interaction effects when 4 and 6 are both set (only groups the user is a member of will count, but user must be a member of all those groups)
@@ -452,7 +452,9 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 		}
 
 		// setup group list. Entry groups are left out, because saving the element adds them for each template group that is selected
-		$options['formlink_scope_options'] = array('all'=>_AM_ELE_FORMLINK_SCOPE_ALL) + formulizeHandler::getGroupOptionsForAdminLists();
+		$options['formlink_scope_options'] = array('all'=>_AM_ELE_FORMLINK_SCOPE_ALL)
+			+ (in_array('none', $options['formlink_scope']) ? array('none'=>_AM_ELE_FORMLINK_SCOPE_NONE) : array()) // offered only when it's the setting, so that saving the element keeps it
+			+ formulizeHandler::getGroupOptionsForAdminLists();
 
 		// setup conditions:
 		// not using old profile form feature presently, but could/should soon when revamped to use a form for user management
