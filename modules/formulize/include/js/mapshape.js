@@ -82,7 +82,8 @@
 		var clearButton = document.getElementById(config.id + '-clear');
 		var text = formulizeText(config.text || {});
 		var colour = accentColour(container);
-		var map = L.map(container, { scrollWheelZoom: false });
+		// tap: false so Safari doesn't count each click twice, see drawMap() in mapscreen.js
+		var map = L.map(container, { scrollWheelZoom: false, tap: false });
 		L.tileLayer(config.tiles.url, { attribution: config.tiles.attribution, maxZoom: config.tiles.maxZoom }).addTo(map);
 		var shape = null;
 		var drawing = false;

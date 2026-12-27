@@ -429,6 +429,10 @@ class formulizeMapShapeElementHandler extends formulizeElementsHandler {
 		);
 		$id = htmlspecialchars($markupName);
 		$html = formulize_mapAssetsMarkup(!$isDisabled);
+		// A theme can put this in a column that's only as wide as its contents. The map has no width of its own, and the hint
+		// that shows while someone draws is a long line, so the theme gives this wrapper a width, as Anari does. Otherwise
+		// the map changes size as drawing starts, and clicks on it land in the wrong places.
+		$html .= '<div class="formulize-map-shape-field">';
 		$html .= '<div class="formulize-map-shape" id="' . $id . '-map" style="height:' . intval($ele_value['height']) . 'px;width:100%;" aria-describedby="' . $id . '-help-text"></div>';
 		if (!$isDisabled) {
 			$html .= '<div class="fz-callout fz-callout--info fz-mt-2 formulize-map-shape-hint" id="' . $id . '-hint" role="status" style="display:none;"></div>';
@@ -438,6 +442,7 @@ class formulizeMapShapeElementHandler extends formulizeElementsHandler {
 			$html .= '</div>';
 			$html .= '<input type="hidden" name="' . $id . '" id="' . $id . '" value="' . htmlspecialchars($corners ? self::normalizePolygon($shape) : '') . '">';
 		}
+		$html .= '</div>';
 		$html .= '<script>formulizeMapShape.init(' . json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ');</script>';
 		return new XoopsFormLabel($caption, $html);
 	}
