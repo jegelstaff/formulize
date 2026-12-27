@@ -1353,6 +1353,7 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 			'removeItem'            => _formulize_AUTOCOMPLETE_REMOVE_ITEM,
 			'confirmMessage'        => _formulize_AUTOCOMPLETE_CONFIRM_MESSAGE,
 			'confirmMessageGeneric' => _formulize_AUTOCOMPLETE_CONFIRM_MESSAGE_GENERIC,
+			'newEntryNotSelected'   => _formulize_AUTOCOMPLETE_NEW_ENTRY_NOT_SELECTED,
 		);
 		return "<script type='text/javascript'>window.formulizeAutocompleteLang = ".json_encode($lang).";</script>\n";
 	}

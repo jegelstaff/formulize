@@ -805,5 +805,10 @@ define("_formulize_SHOW_PARTIAL_MATCHES", "afficher les résultats partiels");
 define("_formulize_NEW_VALUE", "Nouvelle valeur : ");
 define("_formulize_NEW_VALUE_FORM", "Nouvelle valeur : %1\$s - %2\$s"); // %1$s est ce que la personne a tapé, et %2$s est _formulize_NEW_VALUE_FORM_LINK, sous forme de lien
 define("_formulize_NEW_VALUE_FORM_LINK", "remplir les détails");
+define("_formulize_AUTOCOMPLETE_REMOVE", "Retirer");
+define("_formulize_AUTOCOMPLETE_REMOVE_ITEM", "Retirer %s");
+define("_formulize_AUTOCOMPLETE_CONFIRM_MESSAGE", "Retirer %s des éléments sélectionnés ?");
+define("_formulize_AUTOCOMPLETE_CONFIRM_MESSAGE_GENERIC", "Retirer cet élément des éléments sélectionnés ?");
+define("_formulize_AUTOCOMPLETE_NEW_ENTRY_NOT_SELECTED", "La nouvelle entrée a été enregistrée, mais elle n'a pas pu être sélectionnée ici. Réessayer ?\n\nSi vous choisissez Annuler, vous pourrez la sélectionner une fois ce formulaire enregistré.");
 
 include_once XOOPS_ROOT_PATH.'/modules/formulize/language/english/main.php';
