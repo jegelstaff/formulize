@@ -558,6 +558,8 @@ HTML;
         'addEntryScreen'  => $addentryscreen,
         'openInDrawer'    => $openInDrawer,
         'plotBy'          => $plotShapes ? 'shapes' : 'points',
+        // the most corners an area can have, which drawing one stops at, since a bigger one couldn't be saved
+        'maxCorners'      => $plotShapes ? formulizeMapShapeElementHandler::MAX_CORNERS : 0,
         'canAdd'          => $canAdd,
         'text'            => formulize_scriptText('_formulize_MAP_JS_'),
     );

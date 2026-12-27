@@ -26,8 +26,6 @@
 
 	var maps = {};
 	var firstMapId = null;
-	// an area drawn to add an entry stops at this many corners, so it fits in the address the drawer loads it with
-	var MAX_DRAWN_CORNERS = 300;
 	// an area that would be smaller than this on screen, across its longer side, is shown as a pin instead, so it can
 	// still be seen and clicked when the map is zoomed out
 	var SMALLEST_AREA_PIXELS = 20;
@@ -147,7 +145,8 @@
 				}
 			});
 			map.on('pm:vertexadded', function (event) {
-				if (state.placing && event.workingLayer && event.workingLayer.getLatLngs().length >= MAX_DRAWN_CORNERS) {
+				// an area stops at the most corners one can have (config.maxCorners), since a bigger one couldn't be saved
+				if (state.placing && event.workingLayer && event.workingLayer.getLatLngs().length >= state.config.maxCorners) {
 					finishArea(state);
 				}
 			});
