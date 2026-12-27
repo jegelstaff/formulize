@@ -27,9 +27,6 @@ $sourceGroupId = intval($_POST['managepermissions-source']);
 $targetGroupIds = array_diff($targetGroupIds, array($sourceGroupId));
 $allOrFormulizeOnly = $_POST['formulize-or-all'] == 'formulize-perms' ? 'formulize' : 'all';
 
-// TODO: LIST OF ENTRIES CUSTOMACTIONS FIELD
-// AND SAVED VIEWS PUBGROUPS FIELD
-
 if($sourceGroupId AND count($targetGroupIds)>0 AND $allOrFormulizeOnly) {
 
     include_once XOOPS_ROOT_PATH . '/modules/formulize/class/usersGroupsPerms.php';
@@ -85,6 +82,11 @@ if($sourceGroupId AND count($targetGroupIds)>0 AND $allOrFormulizeOnly) {
                 }
             }
         }
+    }
+
+    // Synchronize the groups that see custom buttons, and the groups that saved views are published to
+    if(!formulizePermHandler::synchronizeGroupReferencesInScreensAndViews($groupMap)) {
+        print "<p>Error: could not update the groups for all the custom buttons and saved views!</p>";
     }
 }
 

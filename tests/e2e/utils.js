@@ -2822,6 +2822,34 @@ export async function expectArtifactOriginsMap(page) {
 }
 
 /**
+ * Save the list as it is as a new view, the way a person does: "Save view" opens a window that asks for a name in a
+ * dialog, then closes itself and has the list save the view.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} name
+ * @param {string[]} publishTo - The names of the groups to publish it to, if any
+ */
+export async function saveCurrentViewAs(page, name, publishTo = []) {
+	const popupPromise = page.context().waitForEvent('page');
+	await clickListAction(page, 'Save view');
+	const popup = await popupPromise;
+	await popup.waitForLoadState();
+	if (publishTo.length) {
+		await popup.locator('select[name="pubgrouplist[]"]').selectOption(publishTo.map(label => ({ label })));
+	}
+	popup.once('dialog', dialog => dialog.accept(name));
+	const closed = popup.waitForEvent('close');
+	closed.catch(() => {});
+	try {
+		await popup.getByRole('button', { name: 'Save the current view settings with these options' }).click({ noWaitAfter: true });
+	} catch (error) {
+		if (!popup.isClosed()) throw error;
+	}
+	await closed;
+	// the view is saved when the list reloads, which it then shows the view in
+	await expect(currentViewName(page)).toHaveText(new RegExp(name));
+}
+
+/**
  * Load one of the current user's saved views from the list's view menu, which reloads the list with it.
  * @param {import('@playwright/test').Page} page
  * @param {string} name

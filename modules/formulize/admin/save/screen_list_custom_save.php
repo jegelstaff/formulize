@@ -86,6 +86,11 @@ foreach($_POST as $k=>$v) {
     $buttonData[$buttonId]['appearinline'] = $_POST['appearinline_'.$buttonId];
     $buttonData[$buttonId]['applyto'] = $_POST['applyto_'.$buttonId];
     $buttonData[$buttonId]['groups'] = $_POST['groups_'.$buttonId];
+    // A button with no groups setting is shown to everyone, but one with an empty list of groups is shown to nobody, such as when copying
+    // permissions took its last group out. Nothing is selected on the page for either of them, so if it was empty, keep it that way.
+    if($buttonData[$buttonId]['groups'] === null AND isset($currentCustomActionData[$buttonId]['groups']) AND $currentCustomActionData[$buttonId]['groups'] === array()) {
+      $buttonData[$buttonId]['groups'] = array();
+    }
     if(isset($_POST['code_'.$buttonId])) {
       foreach($_POST['code_'.$buttonId] as $effectId=>$code) {
         if((string)$effectId === (string)$removeEffect[1] AND (string)$buttonId === (string)$removeEffect[0]) { continue; }

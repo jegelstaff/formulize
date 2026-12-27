@@ -2449,7 +2449,15 @@ class formulizeHandler {
 		}
 		formulizePermHandler::refreshEntryGroupsInScopes($templateGroupsOfNewGroups);
 
-		// c) Synchronize element display/disabled/filter settings across all elements
+		// c) Add the new entry groups to the custom buttons and saved views that have their template groups. Only the new ones,
+		// because entry groups can be chosen without their template group in those settings, and should stay chosen
+		$newEntryGroupMap = array();
+		foreach (array_intersect($templateToEntryGroupMap, $newGroupIds) as $templateGroupId => $entryGroupId) {
+			$newEntryGroupMap[$templateGroupId] = array($entryGroupId);
+		}
+		formulizePermHandler::synchronizeGroupReferencesInScreensAndViews($newEntryGroupMap);
+
+		// d) Synchronize element display/disabled/filter settings across all elements
 		// Uses the same logic as individual element saves - ensures entry groups mirror template groups
 		$allForms = $form_handler->getAllForms(true);
 		foreach ($allForms as $thisForm) {

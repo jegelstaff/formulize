@@ -1,0 +1,148 @@
+const { test, expect } = require('@playwright/test');
+import {
+	login, leavePage, saveFormulizeForm, saveAdminForm, waitForAdminPageReady, waitForJQueryAnimations, createMuseumForm, deleteMuseumFormsTitled,
+	copyPermissions, saveCurrentViewAs, dbQuery, dbPrefix,
+} from '../../utils';
+import { museumAppId } from '../01-setup/museum-forms';
+
+// Copy Group Permissions, and the settings that name groups on a list: which groups see each custom button, and which groups a saved
+// view is published to. The target group ends up seeing the buttons and views that the source group sees, and no others.
+//
+// A button whose only group is taken out is seen by nobody. That's not the same as a button that never had groups chosen, which
+// everyone sees, though the list of groups on its page has nothing selected either way. So saving the page has to keep them apart.
+//
+// The form and the group being copied on to are made for this, and deleted at the end.
+
+test.describe.configure({ mode: 'serial' });
+
+const FORM_TITLE = 'Copied Buttons Test';
+const TARGET_GROUP = 'Copied buttons group';
+const SOURCE_GROUP = 'Auditors';
+const OTHER_GROUP = 'All Curators';
+
+// each button and view, by the groups chosen for it
+const BUTTONS = [
+	{ handle: 'for_the_source', groups: [SOURCE_GROUP, OTHER_GROUP] },
+	{ handle: 'for_the_target', groups: [TARGET_GROUP] },
+	{ handle: 'for_everyone', groups: [] },
+];
+const VIEWS = [
+	{ name: 'View for the source', groups: [SOURCE_GROUP, OTHER_GROUP] },
+	{ name: 'View for the target', groups: [TARGET_GROUP] },
+	{ name: 'View for the target and others', groups: [TARGET_GROUP, OTHER_GROUP] },
+];
+
+let fid = 0;
+let sid = 0;
+
+const groupExists = name => dbQuery(`SELECT groupid FROM ${dbPrefix()}_groups WHERE name = '${name}'`).length > 0;
+const groupName = id => dbQuery(`SELECT name FROM ${dbPrefix()}_groups WHERE groupid = ${id}`)[0][0];
+const groupsList = (page, index) => page.locator(`select[name="groups_${index}[]"]`);
+
+async function openButtons(page) {
+	await page.goto(`/modules/formulize/admin/ui.php?page=screen&aid=${museumAppId(fid)}&fid=${fid}&sid=${sid}`);
+	await waitForAdminPageReady(page);
+	await page.getByRole('link', { name: 'Custom buttons' }).click();
+	await waitForJQueryAnimations(page);
+}
+
+/** Open a button's settings, unless they're open already */
+async function openButton(page, index) {
+	await waitForJQueryAnimations(page);
+	const handleBox = page.locator(`input[name="handle_${index}"]`);
+	if (!(await handleBox.isVisible())) {
+		await page.locator('h3', { hasText: await handleBox.inputValue() }).first().click();
+		await waitForJQueryAnimations(page);
+	}
+	await expect(handleBox).toBeVisible();
+}
+
+/** Check which groups are selected for each button, in the order of BUTTONS */
+async function expectButtonGroups(page, expected) {
+	await openButtons(page);
+	for (const [index, groups] of expected.entries()) {
+		const selected = await groupsList(page, index).locator('option:checked').allTextContents();
+		expect(selected.sort(), BUTTONS[index].handle).toEqual([...groups].sort());
+	}
+}
+
+/** Whether each button has a list of groups: an empty one is for nobody, and none at all is for everyone */
+function buttonsWithGroupLists() {
+	const [[stored]] = dbQuery(`SELECT customactions FROM ${dbPrefix()}_formulize_screen_listofentries WHERE sid = ${sid}`);
+	return [...stored.matchAll(/"groups";([Na])/g)].map(match => match[1] === 'a');
+}
+
+function viewGroups(name) {
+	const [[, stored]] = dbQuery(`SELECT sv_name, sv_pubgroups FROM ${dbPrefix()}_formulize_saved_views WHERE sv_name = '${name}'`);
+	return stored ? stored.split(',').map(groupName).sort() : [];
+}
+
+test.beforeEach(async ({ page }) => {
+	await login(page, 'admin');
+});
+
+test.afterAll(async ({ browser }) => {
+	const page = await browser.newPage();
+	await login(page, 'admin');
+	await deleteMuseumFormsTitled(page, [FORM_TITLE]);
+	if (groupExists(TARGET_GROUP)) {
+		await page.goto('/modules/formulize/groups.php');
+		const row = page.getByRole('row').filter({ hasText: TARGET_GROUP });
+		await row.getByRole('checkbox').check();
+		page.once('dialog', dialog => dialog.accept());
+		await page.getByRole('button', { name: 'Delete' }).click();
+		await expect(row).toHaveCount(0);
+	}
+	await page.close();
+});
+
+test('a list has custom buttons for different groups', async ({ page }) => {
+	await deleteMuseumFormsTitled(page, [FORM_TITLE]);
+	if (!groupExists(TARGET_GROUP)) {
+		await page.goto('/modules/formulize/groups.php');
+		await page.locator('#formulize_addButton').click();
+		await page.getByRole('textbox', { name: 'Group Name' }).fill(TARGET_GROUP);
+		await saveFormulizeForm(page, 'Save');
+		await leavePage(page, '/modules/formulize/groups.php');
+	}
+	fid = await createMuseumForm(page, FORM_TITLE, 'Name');
+	sid = dbQuery(`SELECT sid FROM ${dbPrefix()}_formulize_screen WHERE fid = ${fid} AND type = 'listOfEntries'`)[0][0];
+	await openButtons(page);
+	for (const [index, { handle, groups }] of BUTTONS.entries()) {
+		// it saves the page, which then reloads with the new button on it
+		await saveAdminForm(page, page.getByRole('link', { name: 'Add a custom button' }));
+		await openButton(page, index);
+		await page.locator(`input[name="handle_${index}"]`).fill(handle);
+		await page.locator(`input[name="buttontext_${index}"]`).fill(handle);
+		await groupsList(page, index).selectOption(groups.map(label => ({ label })));
+		await saveAdminForm(page);
+	}
+	await expectButtonGroups(page, BUTTONS.map(button => button.groups));
+	expect(buttonsWithGroupLists()).toEqual([true, true, false]);
+});
+
+test('and saved views published to different groups', async ({ page }) => {
+	for (const { name, groups } of VIEWS) {
+		await page.goto(`/modules/formulize/index.php?sid=${sid}`); // a view that's loaded would be replaced
+		await saveCurrentViewAs(page, name, groups);
+	}
+	for (const { name, groups } of VIEWS) {
+		expect(viewGroups(name), name).toEqual([...groups].sort());
+	}
+});
+
+test('a group copied on to gets the buttons and views of the source, and loses the others', async ({ page }) => {
+	await copyPermissions(page, SOURCE_GROUP, [TARGET_GROUP]);
+	await expectButtonGroups(page, [[SOURCE_GROUP, OTHER_GROUP, TARGET_GROUP], [], []]);
+	expect(viewGroups('View for the source')).toEqual([SOURCE_GROUP, OTHER_GROUP, TARGET_GROUP].sort());
+	expect(viewGroups('View for the target')).toEqual([]);
+	expect(viewGroups('View for the target and others')).toEqual([OTHER_GROUP]);
+});
+
+test('a button with no groups left stays hidden from everyone when the page is saved', async ({ page }) => {
+	expect(buttonsWithGroupLists(), 'the second button is for nobody, and the third is for everyone').toEqual([true, true, false]);
+	await openButtons(page);
+	await saveAdminForm(page);
+	await expectButtonGroups(page, [[SOURCE_GROUP, OTHER_GROUP, TARGET_GROUP], [], []]);
+	expect(buttonsWithGroupLists()).toEqual([true, true, false]);
+});

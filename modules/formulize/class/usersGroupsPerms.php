@@ -826,4 +826,27 @@ class formulizePermHandler {
 			return formulizeGroupReferences::matchTargetsToSources($groups, $groupMap);
 		});
 	}
+
+	/**
+	 * Synchronize group references in the settings that aren't elements', the same way as synchronizeGroupReferencesInElement:
+	 * which groups see each custom button, and which groups each saved view is published to. The changes are saved.
+	 *
+	 * @param array $groupMap Maps source group IDs to arrays of target group IDs
+	 * @return bool False if anything couldn't be saved
+	 */
+	static function synchronizeGroupReferencesInScreensAndViews($groupMap) {
+		if (empty($groupMap)) {
+			return true;
+		}
+		include_once XOOPS_ROOT_PATH . '/modules/formulize/class/elements.php';
+		$success = true;
+		foreach (array_keys(formulizeGroupReferences::declaration()) as $table) {
+			if ($table != 'formulize') { // the elements table
+				$success = formulizeGroupReferences::changeGroupsInTable($table, function($groups) use ($groupMap) {
+					return formulizeGroupReferences::matchTargetsToSources($groups, $groupMap);
+				}) AND $success;
+			}
+		}
+		return $success;
+	}
 }
