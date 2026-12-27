@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 import { E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD } from '../config';
-import { dbQuery, dbPrefix, sqlEscape, login, deleteMuseumForm, entryArea, saveAndCloseEntry, saveAdminForm, waitForAdminPageReady, openElementAccordion, conditionalElementReady } from '../../utils';
+import { dbQuery, dbPrefix, sqlEscape, login, deleteMuseumForm, entryArea, saveAndCloseEntry, saveAdminForm, waitForAdminPageReady, openElementAccordion, conditionalElementReady, conditionalChecksFinished } from '../../utils';
 
 // Areas on maps: the Map Shape element, which holds an area drawn on a small map in the form, and map screens that
 // show a form's entries as areas, by that element. A new area is drawn on the map screen by clicking at its corners,
@@ -325,12 +325,14 @@ test.describe('Areas on maps', () => {
 		await name.click();
 		await name.fill('Drawn in the form');
 		await page.waitForTimeout(500); // the form's security token is filled in a moment after the first click
-		// with no area, the save is refused
+		// with no area, the save is refused. The click isn't over until the alert it raises is answered, so it's only
+		// waited for after that
 		const refusal = page.waitForEvent('dialog');
-		await page.getByRole('button', { name: 'Save', exact: true }).first().click();
+		const click = page.getByRole('button', { name: 'Save', exact: true }).first().click();
 		const dialog = await refusal;
 		expect(dialog.message()).toContain('Area');
 		await dialog.accept();
+		await click;
 		// draw one, clear it, and draw it again. The size is worked out from the area each time, before the entry is saved
 		await expect(rowOf(page, SIZE)).toContainText(NOT_WORKED_OUT_YET);
 		const middle = await visibleMiddleOf(page, map);
@@ -340,10 +342,11 @@ test.describe('Areas on maps', () => {
 		await expect.poll(() => shapeInForm(page)).not.toBe('');
 		const sizeDrawn = await sizeShown(page);
 		expect(sizeDrawn).not.toBeNull();
-		await conditionalElementReady(page, SIZE, () => page.getByRole('button', { name: 'Clear', exact: true }).click());
+		// with no area there's no size, and a read-only element with no value isn't shown, so its row fades away
+		await page.getByRole('button', { name: 'Clear', exact: true }).click();
+		await expect(rowOf(page, SIZE)).toHaveCount(0);
+		await conditionalChecksFinished(page);
 		expect(await shapeInForm(page)).toBe('');
-		expect(await sizeShown(page)).toBeNull();
-		await expect(rowOf(page, SIZE)).not.toContainText(NOT_WORKED_OUT_YET);
 		await page.getByRole('button', { name: 'Draw the area' }).click();
 		await conditionalElementReady(page, SIZE, () => clickCorners(page, middle, [...corners, corners[0]]));
 		await expect.poll(() => shapeInForm(page)).not.toBe('');
