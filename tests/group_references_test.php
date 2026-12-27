@@ -5,9 +5,12 @@
  * there are no groups left. That last one matters most, since an empty scope means there's no limit, and a custom
  * button with no groups setting is shown to everyone.
  *
+ * It covers the two things that change groups: copying them, and syncing two sites with only the groups they have in common,
+ * which takes the other groups out of what's brought in.
+ *
  * It boots the application, because the declarations are read from the installed module and the element types' handlers,
  * but it reads no settings and writes nothing. Copying permissions in the admin UI is covered by the Playwright specs
- * 103, 104 and 105 in 03-validate-sequential. Syncing two sites isn't covered by any test.
+ * 103, 104 and 105 in 03-validate-sequential. A whole sync from one site to another isn't covered by any test.
  *
  * Usage:
  *   docker exec formulize-web-1 php /var/www/html/tests/group_references_test.php
@@ -102,6 +105,55 @@ check('custom buttons', unserialize($row['customactions']), $want);
 // the targets of one group can be the sources of another: this is a template group passing on what it gets to its entry groups
 check('a target passing on what it gets', formulizeGroupReferences::matchTargetsToSources(array(1), array(1 => array(4), 4 => array(7, 10))), array(1, 4, 7, 10));
 check('a target passing on what it loses', formulizeGroupReferences::matchTargetsToSources(array(2, 4, 7, 10), array(1 => array(4), 4 => array(7, 10))), array(2));
+
+// Syncing two sites, when 5 and 12 are the groups they have in common. This is the step that each record brought in goes
+// through. It's a private method, on a class that connects to the database for a sync when it's made, so it's called by itself.
+chdir(XOOPS_ROOT_PATH . '/modules/formulize/include'); // what the sync code includes is relative to here
+include_once XOOPS_ROOT_PATH . '/modules/formulize/include/synchronization.php';
+include_once XOOPS_ROOT_PATH . '/modules/formulize/include/synccompare.php';
+$syncClass = new ReflectionClass('SyncCompareCatalog');
+$sync = $syncClass->newInstanceWithoutConstructor();
+$property = $syncClass->getProperty('groupsToSync');
+$property->setAccessible(true);
+$method = $syncClass->getMethod('dataFailsGroupsInCommon');
+$method->setAccessible(true);
+$bringIn = function($table, $record) use ($sync, $property, $method) {
+    $property->setValue($sync, array(5 => 'In common', 12 => 'Also in common'));
+    return $method->invoke($sync, $record, $table);
+};
+
+foreach (array('1' => '1', '0' => '0', ',5,' => ',5,', ',5,8,12,' => ',5,12,', ',8,' => '0') as $stored => $want) {
+    $record = $bringIn('formulize', array('ele_type' => 'text', 'ele_value' => serialize(array(3 => '8')), 'ele_display' => (string) $stored, 'ele_disabled' => (string) $stored));
+    check("syncing ele_display and ele_disabled holding $stored", $record, array('ele_type' => 'text', 'ele_value' => serialize(array(3 => '8')), 'ele_display' => (string) $want, 'ele_disabled' => (string) $want));
+}
+foreach ($scopeKeys as $type => $key) {
+    foreach (array('all' => 'all', 'none' => 'none', '' => '', '5' => '5', '8,12' => '12', '8' => 'none') as $stored => $want) {
+        $record = $bringIn('formulize', array('ele_type' => $type, 'ele_value' => serialize(array($key => (string) $stored)), 'ele_display' => '1', 'ele_disabled' => '0'));
+        check("syncing a $type scope holding $stored", unserialize($record['ele_value']), array($key => (string) $want));
+    }
+}
+foreach (array('' => '', '5' => '5', '5,8' => '5', '8,9' => '', '8' => '') as $stored => $want) {
+    $record = $bringIn('formulize_saved_views', array('sv_pubgroups' => (string) $stored));
+    check("syncing a view published to '$stored'", $record['sv_pubgroups'], (string) $want);
+}
+// each button's groups are dealt with by themselves, whatever the first button has, and whether there is a first button
+$buttonLists = array(
+    'a button for everyone after one with groups' => array(array(array('5', '8'), null), array(array(5), null)),
+    'a button with groups after one for everyone' => array(array(null, array('5', '8')), array(null, array(5))),
+    'a button left when the first was deleted' => array(array(1 => array('5', '8')), array(1 => array(5))),
+    'a button with none of its groups in common' => array(array(array('8', '9')), array(array())),
+    'a button for nobody' => array(array(array()), array(array())),
+);
+foreach ($buttonLists as $label => list($stored, $want)) {
+    $asButtons = function($groupLists) {
+        return array_map(function($groups) { return array('handle' => 'a_button', 'buttontext' => 'A button', 'applyto' => 'inline', 'groups' => $groups); }, $groupLists);
+    };
+    $record = $bringIn('formulize_screen_listofentries', array('customactions' => serialize($asButtons($stored))));
+    check("syncing $label", unserialize($record['customactions']), $asButtons($want));
+}
+// a record about a group that isn't in common isn't brought in at all
+check('syncing a permission of a group in common', $bringIn('formulize_group_filters', array('groupid' => 5)), array('groupid' => 5));
+check('syncing a permission of another group', $bringIn('formulize_group_filters', array('groupid' => 8)), true);
 
 printf("%d passed, %d failed\n", $pass, $fail);
 exit($fail ? 1 : 0);

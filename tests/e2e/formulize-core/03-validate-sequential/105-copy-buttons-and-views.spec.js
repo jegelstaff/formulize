@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 import {
 	login, leavePage, saveFormulizeForm, saveAdminForm, waitForAdminPageReady, waitForJQueryAnimations, createMuseumForm, deleteMuseumFormsTitled,
-	copyPermissions, saveCurrentViewAs, dbQuery, dbPrefix,
+	copyPermissions, saveCurrentViewAs, enableEntriesAreGroups, openEntry, entryArea, saveAndCloseEntry, dbQuery, dbPrefix,
 } from '../../utils';
 import { museumAppId } from '../01-setup/museum-forms';
 
@@ -11,7 +11,9 @@ import { museumAppId } from '../01-setup/museum-forms';
 // A button whose only group is taken out is seen by nobody. That's not the same as a button that never had groups chosen, which
 // everyone sees, though the list of groups on its page has nothing selected either way. So saving the page has to keep them apart.
 //
-// The form and the group being copied on to are made for this, and deleted at the end.
+// When an entry makes a new group, the group joins the buttons and views that its template group was chosen for.
+//
+// The form, which makes a group for each entry, and the group being copied on to are made for this, and deleted at the end.
 
 test.describe.configure({ mode: 'serial' });
 
@@ -19,6 +21,8 @@ const FORM_TITLE = 'Copied Buttons Test';
 const TARGET_GROUP = 'Copied buttons group';
 const SOURCE_GROUP = 'Auditors';
 const OTHER_GROUP = 'All Curators';
+const ENTRY = 'Copied buttons entry';
+const ENTRY_GROUP = `${ENTRY} - All Users`;
 
 // each button and view, by the groups chosen for it
 const BUTTONS = [
@@ -36,6 +40,8 @@ let fid = 0;
 let sid = 0;
 
 const groupExists = name => dbQuery(`SELECT groupid FROM ${dbPrefix()}_groups WHERE name = '${name}'`).length > 0;
+// the groups the form and its entry make are named after them
+const groupsOfTheForm = () => dbQuery(`SELECT groupid FROM ${dbPrefix()}_groups WHERE name LIKE '${FORM_TITLE}%' OR name = '${ENTRY_GROUP}'`).map(row => row[0]);
 const groupName = id => dbQuery(`SELECT name FROM ${dbPrefix()}_groups WHERE groupid = ${id}`)[0][0];
 const groupsList = (page, index) => page.locator(`select[name="groups_${index}[]"]`);
 
@@ -77,6 +83,16 @@ function viewGroups(name) {
 	return stored ? stored.split(',').map(groupName).sort() : [];
 }
 
+/** Delete the form, and the groups it made, which stay when a form is deleted. The Groups page doesn't delete those, but the system's does. */
+async function deleteFormAndItsGroups(page) {
+	await deleteMuseumFormsTitled(page, [FORM_TITLE]);
+	for (const id of groupsOfTheForm()) {
+		await page.goto(`/modules/system/admin.php?fct=groups&op=del&g_id=${id}`);
+		await page.locator(`form:has(input[name="g_id"][value="${id}"]) input[type="submit"]`).first().click();
+		await expect.poll(() => groupsOfTheForm()).not.toContain(id);
+	}
+}
+
 test.beforeEach(async ({ page }) => {
 	await login(page, 'admin');
 });
@@ -84,7 +100,7 @@ test.beforeEach(async ({ page }) => {
 test.afterAll(async ({ browser }) => {
 	const page = await browser.newPage();
 	await login(page, 'admin');
-	await deleteMuseumFormsTitled(page, [FORM_TITLE]);
+	await deleteFormAndItsGroups(page);
 	if (groupExists(TARGET_GROUP)) {
 		await page.goto('/modules/formulize/groups.php');
 		const row = page.getByRole('row').filter({ hasText: TARGET_GROUP });
@@ -97,7 +113,7 @@ test.afterAll(async ({ browser }) => {
 });
 
 test('a list has custom buttons for different groups', async ({ page }) => {
-	await deleteMuseumFormsTitled(page, [FORM_TITLE]);
+	await deleteFormAndItsGroups(page);
 	if (!groupExists(TARGET_GROUP)) {
 		await page.goto('/modules/formulize/groups.php');
 		await page.locator('#formulize_addButton').click();
@@ -106,6 +122,8 @@ test('a list has custom buttons for different groups', async ({ page }) => {
 		await leavePage(page, '/modules/formulize/groups.php');
 	}
 	fid = await createMuseumForm(page, FORM_TITLE, 'Name');
+	await enableEntriesAreGroups(page);
+	await saveAdminForm(page);
 	sid = dbQuery(`SELECT sid FROM ${dbPrefix()}_formulize_screen WHERE fid = ${fid} AND type = 'listOfEntries'`)[0][0];
 	await openButtons(page);
 	for (const [index, { handle, groups }] of BUTTONS.entries()) {
@@ -144,5 +162,24 @@ test('a button with no groups left stays hidden from everyone when the page is s
 	await openButtons(page);
 	await saveAdminForm(page);
 	await expectButtonGroups(page, [[SOURCE_GROUP, OTHER_GROUP, TARGET_GROUP], [], []]);
+	expect(buttonsWithGroupLists()).toEqual([true, true, false]);
+});
+
+test('a group made by a new entry joins the button and view its template group was chosen for', async ({ page }) => {
+	const [[templateGroup]] = dbQuery(`SELECT name FROM ${dbPrefix()}_groups WHERE is_group_template = 1 AND form_id = ${fid}`);
+	await openButtons(page);
+	await openButton(page, 1);
+	await groupsList(page, 1).selectOption([{ label: templateGroup }, { label: OTHER_GROUP }]);
+	await saveAdminForm(page);
+	await page.goto(`/modules/formulize/index.php?sid=${sid}`);
+	await saveCurrentViewAs(page, 'View for the template group', [templateGroup]);
+
+	await openEntry(page, page.getByRole('button', { name: `Add ${FORM_TITLE}`, exact: true }));
+	await entryArea(page).getByRole('textbox', { name: 'Name' }).fill(ENTRY);
+	await saveAndCloseEntry(page);
+
+	await expectButtonGroups(page, [[SOURCE_GROUP, OTHER_GROUP, TARGET_GROUP], [templateGroup, OTHER_GROUP, ENTRY_GROUP], []]);
+	expect(viewGroups('View for the template group')).toEqual([templateGroup, ENTRY_GROUP].sort());
+	expect(viewGroups('View for the source')).toEqual([SOURCE_GROUP, OTHER_GROUP, TARGET_GROUP].sort());
 	expect(buttonsWithGroupLists()).toEqual([true, true, false]);
 });
