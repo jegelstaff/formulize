@@ -76,6 +76,10 @@
   "calendar": {
     "caltype": "month"
   },
+  "photoGallery": {
+    "thumbnail_size": "standard",
+    "viewer_source": "cdn"
+  },
   "map": {
     "tileset": "osm",
     "show_view_entry_link": 1,

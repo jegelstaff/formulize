@@ -75,6 +75,8 @@ if($screens['type'] == 'multiPage') {
   $screen_handler = xoops_getmodulehandler('templateScreen', 'formulize');
 } else if($screens['type'] == 'map') {
   $screen_handler = xoops_getmodulehandler('mapScreen', 'formulize');
+} else if($screens['type'] == 'photoGallery') {
+  $screen_handler = xoops_getmodulehandler('photoGalleryScreen', 'formulize');
 }
 
 if ("new" != $sid) {

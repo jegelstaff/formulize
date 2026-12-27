@@ -13,7 +13,9 @@
 // reads it. An address has the shape /address/entry/page/:
 //
 //  - address: the alternate address the administrator gave the screen, or the screen's id
-//  - entry: optional, the entry's value in the screen's identifying element (rewriteruleElement), or its id
+//  - entry: optional, the entry's value in the screen's identifying element (rewriteruleElement), or its id. When
+//    the screen uses short addresses (rewriteruleSimple), a readable form of that value, such as jane-doe. See
+//    class/urlAddresses.php
 //  - page: optional, the title of a page in a multipage screen
 //
 // A form screen with no address of its own is reached at the address of the list it shows entries for, with the
@@ -26,6 +28,8 @@
 //         'entryId' => the entry id, or 0, 'page' => the page number in a multipage screen, or null)
 //
 // Old addresses keep working: index.php?sid= always does, and so does every alternate address that has been typed.
+// On a screen with short addresses, an address that names an entry by its full value, its id or an earlier short
+// address is redirected to the current one.
 //
 // Part of functions.php, which requires this file at its end. It is a file of its own only to keep functions.php
 // to a size that can be worked with: the functions are global, and are available wherever functions.php is.
@@ -198,6 +202,9 @@ function formulize_alternateURLAddressScreen($parts) {
  * @return string The identifier, not yet encoded for a URL
  */
 function formulize_alternateURLEntryIdentifier($screen, $entryId) {
+	if($screen->getVar('rewriteruleSimple') AND $shortAddress = xoops_getmodulehandler('urlAddresses', 'formulize')->getAddress($screen, $entryId)) {
+		return $shortAddress;
+	}
 	$identifier = '';
 	if($elementId = $screen->getVar('rewriteruleElement')) {
 		include_once XOOPS_ROOT_PATH . "/modules/formulize/include/extract.php"; // prepvalues
@@ -281,7 +288,7 @@ function formulize_buildAlternateURL($parts) {
 	}
 	$url = XOOPS_URL.'/'.rawurlencode($address);
 	if($parts['entryId']) {
-		$identifier = (isset($parts['entryIdentifier']) AND strlen((string) $parts['entryIdentifier'])) ? (string) $parts['entryIdentifier'] : formulize_alternateURLEntryIdentifier($addressScreen, $parts['entryId']);
+		$identifier = (!$addressScreen->getVar('rewriteruleSimple') AND isset($parts['entryIdentifier']) AND strlen((string) $parts['entryIdentifier'])) ? (string) $parts['entryIdentifier'] : formulize_alternateURLEntryIdentifier($addressScreen, $parts['entryId']);
 		$url .= '/'.rawurlencode($identifier).'/';
 		if($page = formulize_alternateURLPageSegment($parts['screen'], $parts['page'])) {
 			$url .= rawurlencode($page).'/';
@@ -357,6 +364,10 @@ function formulize_handleHtaccessRewriteRule() {
 					}
 				}
 				if($ve AND (!$screenObject OR security_check($screenObject->getVar('fid'), $ve))) {
+					// only once it is known that this visitor may see the entry, so that a redirect tells them nothing new
+					if($screenObject AND $screenObject->getVar('rewriteruleSimple')) {
+						formulize_redirectToCurrentShortAddress($screenObject, $ve, $address, $entryIdentifier, $pageIdentifier);
+					}
 					$queryString = "sid=$sid&ve=$ve";
 					$_GET['ve'] = $ve;
 					$_REQUEST['ve'] = $ve;
@@ -397,6 +408,61 @@ function formulize_handleHtaccessRewriteRule() {
 }
 
 /**
+ * When a page was asked for at an address that names its entry some other way than by the entry's current short
+ * address, redirect to the current one for good, and do not return. A form being submitted is left alone.
+ *
+ * @param object $screen The screen whose address was used
+ * @param int $entryId The entry, which the visitor has already been found to be allowed to see
+ * @param string $address The screen's part of the address
+ * @param string $entryIdentifier The entry's part of the address
+ * @param string|null $pageIdentifier The page's part of the address, if any
+ */
+function formulize_redirectToCurrentShortAddress($screen, $entryId, $address, $entryIdentifier, $pageIdentifier = null) {
+	if(!isset($_SERVER['REQUEST_METHOD']) OR !in_array($_SERVER['REQUEST_METHOD'], array('GET', 'HEAD'))) {
+		return;
+	}
+	$current = xoops_getmodulehandler('urlAddresses', 'formulize')->getAddress($screen, $entryId);
+	if($current === '' OR $current === urldecode($entryIdentifier)) {
+		return;
+	}
+	$url = XOOPS_URL.'/'.rawurlencode($address).'/'.rawurlencode($current).'/';
+	if($pageIdentifier) {
+		$url .= rawurlencode(urldecode($pageIdentifier)).'/';
+	}
+	$query = $_GET;
+	unset($query['formulizeRewriteRuleAddress']);
+	if($query) {
+		$url .= '?'.http_build_query($query);
+	}
+	icms::$logger->disableLogger();
+	while(ob_get_level()) {
+		ob_end_clean();
+	}
+	header('Cache-Control: max-age=3600'); // so a browser asks again after a while, if the entry is renamed back
+	header('Location: '.$url, true, 301);
+	exit();
+}
+
+/**
+ * The part of an address that names an entry, for code that builds links from the entry's value in the screen's
+ * identifying element: the entry's short address if the screen uses them, and otherwise the value itself. Either
+ * way it is ready to be put into a URL.
+ *
+ * @param object|int $screen The screen whose address the link uses
+ * @param string $value The entry's value in the identifying element
+ * @return string
+ */
+function formulize_alternateURLSegmentForValue($screen, $value) {
+	if($screen = formulize_alternateURLScreenObject($screen) AND $screen->getVar('rewriteruleSimple')) {
+		$addresses = xoops_getmodulehandler('urlAddresses', 'formulize');
+		if($entryId = $addresses->getEntryIdForValue($screen, $value) AND $shortAddress = $addresses->getAddress($screen, $entryId)) {
+			return rawurlencode($shortAddress);
+		}
+	}
+	return rawurlencode((string) $value);
+}
+
+/**
  * Determine the entry ID that matches a given rewrite rule entry identifier, for the given screen
  *
  * @param mixed $screenObjectOrIdentifier The screen object, or an identifier
@@ -413,6 +479,11 @@ function formulize_getEntryIdFromRewriteruleElement($screenObjectOrIdentifier, $
 	if($screenObject AND $entryIdentifier AND $rewriteruleElement = $screenObject->getVar('rewriteruleElement')) {
 		$element_handler = xoops_getmodulehandler('elements', 'formulize');
 		if($rewriteruleElementObject = $element_handler->get($rewriteruleElement)) {
+			$addresses = xoops_getmodulehandler('urlAddresses', 'formulize');
+			$shortAddresses = $screenObject->getVar('rewriteruleSimple');
+			if($shortAddresses AND $found = $addresses->getEntryId($screenObject, urldecode($entryIdentifier))) {
+				return $found;
+			}
 			$ele_type = $rewriteruleElementObject->getVar('ele_type');
 			// re-get the element handler based on the specific type, because it will have the proper prepareLiteralTextForDB logic in it (generic handler has nothing specific)
 			$element_handler = xoops_getmodulehandler($ele_type."Element", 'formulize');
@@ -423,6 +494,11 @@ function formulize_getEntryIdFromRewriteruleElement($screenObjectOrIdentifier, $
 			// an entry with no value in the element is identified by its id instead (see formulize_alternateURLEntryIdentifier)
 			if(!$entryId AND ctype_digit((string) $entryIdentifier)) {
 				$entryId = $entryIdentifier;
+			}
+			if(!$entryId) {
+				// a short address that has not been given out yet, or one from before the screen stopped using them
+				$addresses->makeMissingAddresses($screenObject);
+				$entryId = $addresses->getEntryId($screenObject, urldecode($entryIdentifier));
 			}
 		}
 	}

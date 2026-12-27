@@ -1,0 +1,48 @@
+/* Photo Gallery screens. The page is built with Formulize UI classes (see formulize-ui.css). This file holds only
+   what it has no class for: the grid of rows of equal height with uncropped photos, and the viewer's own styles.
+   --r on each item is the photo's width divided by its height. */
+.formulize-photogallery-grid {
+	--row: calc(var(--fz-spacing) * 42.5);
+	display: flex; flex-wrap: wrap; gap: calc(var(--fz-spacing) * 1.5);
+}
+.formulize-photogallery-grid.formulize-photogallery-large { --row: calc(var(--fz-spacing) * 67.5); }
+.formulize-photogallery-grid > li {
+	flex-grow: var(--r); flex-basis: calc(var(--r) * var(--row));
+	max-width: calc(var(--r) * var(--row) * 1.6); /* stops a short last row from becoming huge */
+}
+.formulize-photogallery-grid a { display: block; aspect-ratio: var(--r); background: var(--fz-color-surface-2); }
+.formulize-photogallery-grid img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; margin: 0; }
+.formulize-photogallery-grid a:focus-visible { outline: none; box-shadow: var(--fz-focus-ring); }
+
+/* A theme that gives every <button> a background with !important (as some themes do) would paint over
+   fz-btn, so give the size buttons their Formulize UI backgrounds back. The proper fix is in the theme: see
+   "Keeping theme rules out of the way" in the Formulize UI reference. */
+.formulize-photogallery .fz-btn { background-color: var(--fz-button-bg) !important; }
+.formulize-photogallery .fz-btn:hover { background-color: var(--fz-color-surface-3) !important; }
+.formulize-photogallery .fz-btn--primary { background-color: var(--fz-button-primary-bg) !important; }
+.formulize-photogallery .fz-btn--primary:hover { background-color: var(--fz-button-primary-hover) !important; }
+
+/* Viewer: the theme styles every button, so put the viewer's own buttons back. The viewer is dark in every theme. */
+.lightbox3-overlay button.lightbox3-arrow, .lightbox3-overlay button.lightbox3-close {
+	margin: 0 !important; padding: 0 !important; min-width: 0 !important; border: 0 !important;
+	border-radius: var(--fz-radius-full) !important; background: rgba(255, 255, 255, 0.14) !important; color: #fff !important;
+}
+.lightbox3-overlay button.lightbox3-close { width: calc(var(--fz-spacing) * 9) !important; height: calc(var(--fz-spacing) * 9) !important; }
+.lightbox3-overlay button.lightbox3-arrow { width: calc(var(--fz-spacing) * 12) !important; height: calc(var(--fz-spacing) * 12) !important; }
+
+/* Viewer: a caption can run to several lines */
+.lightbox3-overlay .lightbox3-chrome { border-radius: var(--fz-radius-xl); }
+.lightbox3-overlay .lightbox3-counter { white-space: nowrap; flex-shrink: 0; }
+.lightbox3-caption { user-select: text; }
+.lightbox3-caption small { font-size: var(--fz-text-xs); opacity: 0.75; }
+.lightbox3-caption strong { font-weight: var(--fz-font-weight-semibold); }
+.lightbox3-overlay .lightbox3-caption a { color: #fff !important; text-decoration: underline !important; }
+
+@media (max-width: 600px) {
+	/* phone: two small photos to a row, or one full width */
+	.formulize-photogallery-grid { --row: calc(var(--fz-spacing) * 21); gap: var(--fz-spacing); }
+	.formulize-photogallery-grid.formulize-photogallery-large > li { flex-basis: 100%; max-width: 100%; }
+	/* caption bar across the whole phone screen */
+	.lightbox3-overlay .lightbox3-chrome { left: calc(var(--fz-spacing) * 2) !important; right: calc(var(--fz-spacing) * 2) !important; width: auto !important; max-width: none !important; transform: none !important; }
+	.lightbox3-overlay .lightbox3-caption { flex: 1 1 auto; }
+}

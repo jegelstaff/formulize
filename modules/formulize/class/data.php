@@ -538,6 +538,30 @@ class formulizeDataHandler {
 		return true;
 	}
 
+	/**
+	 * The stored value of one field in every entry of the form, read fresh each time
+	 *
+	 * @param string $handle The element handle
+	 * @return array The values, keyed by entry id
+	 * @formulizeElement $handle one
+	 */
+	function findRawValuesByEntry($handle) {
+		global $xoopsDB;
+		$values = array();
+		$form_handler = xoops_getmodulehandler('forms', 'formulize');
+		if(!$formObject = $form_handler->get($this->fid)) {
+			return $values;
+		}
+		$column = formulize_fieldValueSQL($handle, 'f');
+		$sql = "SELECT f.`entry_id`, $column AS `value` FROM ".$xoopsDB->prefix("formulize_".$formObject->getVar('form_handle'))." AS f ORDER BY f.`entry_id`";
+		if($res = $xoopsDB->query($sql)) {
+			while($row = $xoopsDB->fetchRow($res)) {
+				$values[$row[0]] = $row[1];
+			}
+		}
+		return $values;
+	}
+
 	// this function checks to see if a given entry exists
 	function entryExists($id) {
 		static $cachedEntryExists = array();

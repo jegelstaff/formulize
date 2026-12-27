@@ -95,6 +95,8 @@ if ($screen_id == "new") {
         // the address the screen is reached at: the one saved for it, or otherwise its id
         $settings['rewriteruleAddress'] = htmlspecialchars(formulize_alternateURLAddressForScreen($screen));
         $settings['rewriteruleElement'] = $screen->getVar('rewriteruleElement');
+        $settings['rewriteruleSimple'] = $screen->getVar('rewriteruleSimple');
+        $settings['rewriteruleShortElement'] = $screen->getVar('rewriteruleShortElement');
         $formObject = $form_handler->get($form_id);
         $elementColheads = $formObject->getVar('elementColheads');
         $settings['rewriteruleElements'][0] = 'Entry ID';
@@ -102,6 +104,7 @@ if ($screen_id == "new") {
             $elementLabel = $elementColheads[$elementId] ? $elementColheads[$elementId] : $elementLabel;
             $settings['rewriteruleElements'][$elementId] = $elementLabel;
         }
+        $settings['rewriteruleShortElements'] = array(0 => _AM_SCREEN_SETTINGS_URL_SHORT_ELEMENT_NONE) + array_diff_key($settings['rewriteruleElements'], array(0 => ''));
     }
 
     if ($settings['type'] == 'listOfEntries') {
@@ -116,6 +119,8 @@ if ($screen_id == "new") {
         $screen_handler = xoops_getmodulehandler('calendarScreen', 'formulize');
     } else if ($settings['type'] == 'map') {
         $screen_handler = xoops_getmodulehandler('mapScreen', 'formulize');
+    } else if ($settings['type'] == 'photoGallery') {
+        $screen_handler = xoops_getmodulehandler('photoGalleryScreen', 'formulize');
     }
     $screen = $screen_handler->get($screen_id);
 
@@ -589,6 +594,50 @@ if ($screen_id != "new" && $settings['type'] == 'calendar') {
     $templates['variabletemplatehelp'] = $listTemplateHelp;
 }
 
+if ($screen_id != "new" && $settings['type'] == 'photoGallery') {
+    $screen = $screen_handler->get($screen_id);
+    $form_id = $screen->getVar('fid');
+    $selectedFramework = $screen->getVar('frid');
+    include XOOPS_ROOT_PATH.'/modules/formulize/admin/generateTemplateElementHandleHelp.php';
+    $photoGallerySettings = array();
+    $photoGallerySettings['elementoptions'] = $elementOptionsById;
+    foreach (array('photo_element', 'caption_element', 'credit_element', 'sort_element', 'gallery_title', 'thumbnail_size', 'viewer_source',
+            'details_form', 'details_entry', 'date_element', 'description_element', 'link_element', 'link_screen', 'link_label', 'show_credit_line') as $photoGallerySetting) {
+        $photoGallerySettings[$photoGallerySetting] = $screen->getVar($photoGallerySetting);
+    }
+    // the choices for what is printed around the photos: forms, the chosen form's elements, and the screens that
+    // can show the entry the link element points at
+    $formsHandlerForGallery = xoops_getmodulehandler('forms', 'formulize');
+    $photoGallerySettings['formoptions'] = array();
+    foreach ($formsHandlerForGallery->getAllForms() as $galleryFormObject) {
+        $photoGallerySettings['formoptions'][$galleryFormObject->getVar('id_form')] = $galleryFormObject->getVar('title');
+    }
+    $photoGallerySettings['detailselementoptions'] = array();
+    if ($screen->getVar('details_form') AND $detailsFormObject = $formsHandlerForGallery->get($screen->getVar('details_form'))) {
+        $detailsColheads = $detailsFormObject->getVar('elementColheads');
+        foreach ($detailsFormObject->getVar('elementCaptions') as $elementId => $caption) {
+            $photoGallerySettings['detailselementoptions'][$elementId] = strip_tags($detailsColheads[$elementId] ? $detailsColheads[$elementId] : $caption);
+        }
+    }
+    $photoGallerySettings['linkscreenoptions'] = array();
+    if ($screen->getVar('link_element') AND $linkElementObject = _getElementObject($screen->getVar('link_element'))) {
+        $linkSource = formulize_linkedSourceParts($linkElementObject);
+        if (!empty($linkSource[0])) {
+            $sql = "SELECT sid, title FROM " . $xoopsDB->prefix('formulize_screen') . " WHERE fid = " . intval($linkSource[0]) . " ORDER BY title";
+            $res = $xoopsDB->query($sql);
+            while ($res AND $row = $xoopsDB->fetchArray($res)) {
+                $photoGallerySettings['linkscreenoptions'][$row['sid']] = $row['title'];
+            }
+        }
+    }
+    $photoGallerySettings['link_label'] = htmlspecialchars((string) $screen->getVar('link_label', 'n'));
+    $photoGallerySettings['picked_entries'] = htmlspecialchars((string) $screen->getVar('picked_entries', 'n'));
+    $photoGallerySettings['fundamentalfilters'] = formulize_createFilterUI($screen->getVar('fundamental_filters'), "fundamentalfilters", $form_id, "form-3", $screen->getVar('frid'));
+    $photoGallerySettings['fid'] = $form_id;
+    $photoGallerySettings['frid'] = $screen->getVar('frid');
+    $photoGallerySettings['sid'] = $screen_id;
+}
+
 if ($screen_id != "new" && $settings['type'] == 'map') {
     $screen = $screen_handler->get($screen_id);
     $form_id = $screen->getVar('fid');
@@ -895,6 +944,15 @@ if ($screen_id != "new" && $settings['type'] == 'calendar') {
         'name'      => _AM_CAL_SCREEN_DATA,
         'template'  => "db:admin/screen_calendar_data.html",
         'content'   => $data + $common
+    );
+
+}
+
+if ($screen_id != "new" && $settings['type'] == 'photoGallery') {
+    $adminPage['tabs'][] = array(
+        'name'      => _AM_SCREEN_SETTINGS_KIND_PHOTOGALLERY,
+        'template'  => "db:admin/screen_photogallery.html",
+        'content'   => $photoGallerySettings + $common
     );
 
 }

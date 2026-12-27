@@ -240,7 +240,7 @@ if ($screen) {
 				}
 
 			// calendar screen... or map screen...
-			} elseif($screen->getVar('type') == 'calendar' OR $screen->getVar('type') == 'map') {
+			} elseif($screen->getVar('type') == 'calendar' OR $screen->getVar('type') == 'map' OR $screen->getVar('type') == 'photoGallery') {
 					$screen_handler->render($screen);
 
 			// all other types (form, multiPage form, template, etc)... loading up a specific entry
