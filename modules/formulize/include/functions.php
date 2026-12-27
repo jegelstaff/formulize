@@ -15940,7 +15940,7 @@ function getSortTitleAndIcon($elementHandle) {
 	$sortPos = array_search($elementHandle, $sortList);
 	if ($sortPos !== false) {
 		$sfOrder = isset($orderList[$sortPos]) ? $orderList[$sortPos] : '';
-		$iconClass = $sfOrder == "SORT_DESC" ? "fas fa-sort-amount-down" : "fas fa-sort-amount-up";
+		$iconClass = $sfOrder == "SORT_DESC" ? "fa-solid fa-arrow-down-wide-short" : "fa-solid fa-arrow-up-wide-short"; // Font Awesome 6
 		$sortPos = ($sortPos + 1);
 		// append st, nd, rd, th to the sort position number for the badge
 		if ($sortPos == 1) {

@@ -60,7 +60,7 @@
     <link rel="icon" type="image/png" href="<{$icms_imageurl}>icons/icon.png" />
     <{/if}>
 
-    <script defer src="https://use.fontawesome.com/releases/v5.3.1/js/all.js"></script>
+    <script defer src="https://use.fontawesome.com/releases/v6.7.2/js/all.js"></script>
 
 </head>
 
@@ -140,7 +140,7 @@ if($xoopsUser) {
             <{if $show_inbox_link}>
             <li class="main-menu__item">
               <a class="main-menu__item-link" href="<{$icms_url}>/viewpmsg.php">
-                <i class="fas fa-envelope main-menu__item-link-icon" aria-hidden="true"></i>Inbox
+                <i class="fa-solid fa-envelope main-menu__item-link-icon" aria-hidden="true"></i>Inbox
                 <{if $unread_pm_count > 0}><span class="fz-badge fz-badge--danger fz-ms-auto"><{$unread_pm_count}><span class="fz-sr-only"> unread</span></span><{/if}>
               </a>
             </li>
@@ -206,9 +206,9 @@ if($xoopsUser) {
                   <{if $show_inbox_link}>
                   <a class="user-actions__link inbox-link" href="<{$icms_url}>/viewpmsg.php" title="Inbox<{if $unread_pm_count > 0}> (<{$unread_pm_count}> unread)<{/if}>">
                       <{if $unread_pm_count > 0}>
-                      <i class="fas fa-envelope inbox-link__icon inbox-link__icon--unread"></i><span class="inbox-link__badge">●</span>
+                      <i class="fa-solid fa-envelope inbox-link__icon inbox-link__icon--unread"></i><span class="inbox-link__badge">●</span>
                       <{else}>
-                      <i class="fas fa-envelope inbox-link__icon"></i>
+                      <i class="fa-solid fa-envelope inbox-link__icon"></i>
                       <{/if}>
                   </a>
                   <{/if}>
