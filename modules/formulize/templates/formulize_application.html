@@ -1,3 +1,7 @@
+<{if $activityLists}>
+<{* recent activity in this user's forms, see include/functions/activity_lists.php *}>
+<div class="formulize-app-activity fz-mb-6"><{$activityLists}></div>
+<{/if}>
 <{if $allAppData}>
 <{* every section's card is the same height; one with more links than fit opens over the cards below it (fz-expand-card) *}>
 <div class="formulize-app-links fz-auto-grid fz-auto-grid--wide">

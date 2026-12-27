@@ -80,14 +80,17 @@ foreach($sections as $section) {
     }
 }
 
+// the activity lists this user gets, above the whole menu
+$activityLists = (isset($_GET['id']) AND $_GET['id'] === "all") ? formulize_activityLists() : '';
+
 // only one link in the entire menu, so go to that page
-if(count($allNavData) == 1) {
+if(count($allNavData) == 1 AND !$activityLists) {
     header("location: ".$allNavData[0]['url']);
     exit();
 }
 // no links in the entire menu, boot the user to the homepage. Anons will be able to login there.
 global $xoopsUser;
-if(count($allAppData)==0 AND !$xoopsUser) {
+if(count($allAppData)==0 AND !$xoopsUser AND !$activityLists) {
 	header("location: ".XOOPS_URL);
 	exit();
 }
@@ -97,6 +100,7 @@ formulize_uiAddToTheme();
 $xoTheme->addStylesheet("/modules/formulize/templates/css/formulize.css?v=".$cssVersion);
 
 $xoopsTpl->assign("allAppData", $allAppData);
+$xoopsTpl->assign("activityLists", $activityLists);
 
 require(XOOPS_ROOT_PATH."/footer.php");
 

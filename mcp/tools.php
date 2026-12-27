@@ -670,6 +670,10 @@ This tool takes two calls. Call it first with just the element, and it will NOT 
 				]
 			];
 
+			// There are no tools for template screens yet. When there are, their descriptions need to explain how to put an activity list in one,
+			// which get_activity_list_details can then point to: a line of PHP in the screen's custom code, and a tag in its template, with the same
+			// name in both. Each list in a screen needs a name of its own, or the last one replaces the others. The Activity Lists tab of a form has
+			// an example for each list (form_activity_sections.html). See docs/activity_lists.md
 			$this->tools['create_form_screen'] = [
 				'name' => 'create_form_screen',
 				'description' => 'Create a new form screen for an existing form. Forms are created with the create_form tool. Each form can have one or more form screens, which are different versions of the form that users interact with to create and edit entries. Form screens are organized into one or more pages of elements, with optional tabs, navigation buttons, and per-page display conditions. Use this tool to create a new form screen that presents form elements in a certain way. Use get_form_details to find the element handles to specify for the pages. The order of elements on the page is not controlled here; you must control element order using the \'placement\' parameter of the create element and update element tools. To modify an existing screen use update_form_screen (which can add/remove individual elements on a page without redefining the whole screen). Use get_screen_details or list_screens to inspect screens.',

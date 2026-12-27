@@ -16530,6 +16530,7 @@ require_once XOOPS_ROOT_PATH . '/modules/formulize/include/functions/linked_sour
 require_once XOOPS_ROOT_PATH . '/modules/formulize/include/functions/alternate_urls.php';
 require_once XOOPS_ROOT_PATH . '/modules/formulize/include/functions/site_themes.php';
 require_once XOOPS_ROOT_PATH . '/modules/formulize/include/functions/element_scripts.php';
+require_once XOOPS_ROOT_PATH . '/modules/formulize/include/functions/activity_lists.php';
 // not in include/functions, because formulize_deleteEntryLock.php requires it too, without the rest of Formulize
 require_once XOOPS_ROOT_PATH . '/modules/formulize/include/entryLocks.php';
 // other necessary files with functions

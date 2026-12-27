@@ -896,6 +896,12 @@ define("_AM_GROUPS_FORM_BASED", "Groupes basés sur un formulaire");
 define("_AM_PERMISSIONS_GROUPSCOPE_TEMPLATE_GROUP", "%s (%s groupes)");
 define("_AM_PERMISSIONS_GROUPSCOPE_TEMPLATE_GROUP_ONE", "%s (1 groupe)");
 define("_AM_SITEMENU_LIST_TITLE", "Le contenu du menu");
+define("_AM_SITEMENU_HOME_DESC", "Le lien en haut du menu. Il peut mener à la page qui montre les listes d'activité et tous les liens du menu pour chaque application, ou au formulaire ou à l'écran de votre choix.");
+define("_AM_SITEMENU_HOME_ALL_APPLICATIONS", "Toutes les applications (avec les listes d'activité)"); // the page the link goes to unless another is chosen, in a list of forms and screens
+define("_AM_SITEMENU_HOME_TARGET_HELP", "C'est aussi là que les gens arrivent quand ils se connectent, sauf si l'un de leurs groupes a sa propre page de démarrage. Les personnes qui ne peuvent pas voir le formulaire ou l'écran choisi vont à Toutes les applications.");
+define("_AM_SITEMENU_HOME_SHOW", "Montrer ce lien dans le menu");
+define("_AM_SITEMENU_HOME_HIDDEN", "Masqué, il n'apparaît donc pas dans le menu");
+define("_AM_SITEMENU_HOME_NOT_SAVED", "Les changements au premier lien du menu n'ont pas pu être enregistrés.");
 define("_AM_SITEMENU_MOVE", "Déplacer %s"); // %s est le nom d'une application ou d'un lien
 define("_AM_SITEMENU_MOVED", "%1\$s déplacé en position %2\$s sur %3\$s"); // %1$s est son nom, %2$s sa nouvelle position, %3$s le nombre d'éléments
 define("_AM_SITEMENU_KIND_APP", "Application");
@@ -1176,5 +1182,53 @@ define("_AM_ELE_MAPSHAPEAREA_UPDATE", "Mettre à jour les superficies");
 define("_AM_ELE_MAPSHAPEAREA_UPDATING", "Mise à jour des superficies...");
 define("_AM_ELE_MAPSHAPEAREA_UPDATED", "Les superficies sont à jour.");
 define("_AM_ELE_MAPSHAPEAREA_UPDATE_DESC", "La superficie de chaque entrée est calculée quand l'entrée est enregistrée. Après avoir changé l'unité ou les décimales, ou ajouté cet élément à un formulaire qui a déjà des zones, cliquez sur Mettre à jour les superficies pour toutes les recalculer. Sur un formulaire qui a beaucoup d'entrées, cela peut prendre un moment.");
+
+// Onglet Listes d'activité d'un formulaire
+define("_AM_APP_ACTIVITY", "Listes d'activité");
+define("_AM_ELE_USAGE_SECTION_ACTIVITY_LISTS","Dans ces listes d'activité");
+define("_AM_ACTIVITY_NONE", "Ce formulaire n'a aucune liste d'activité.");
+define("_AM_ACTIVITY_ADD", "Ajouter une liste d'activité");
+define("_AM_ACTIVITY_NEW_TITLE", "Nouvelle liste d'activité");
+define("_AM_ACTIVITY_DELETE", "Supprimer cette liste d'activité");
+define("_AM_ACTIVITY_DELETE_CONFIRM", "Supprimer cette liste d'activité ? Aucune entrée ne sera supprimée. Les autres modifications de cette page seront enregistrées.");
+define("_AM_ACTIVITY_TITLE", "Titre");
+define("_AM_ACTIVITY_HANDLE", "Identifiant");
+define("_AM_ACTIVITY_HANDLE_DESC", "Le nom qui désigne cette liste dans les écrans de type template. Si vous le changez, changez-le aussi dans les écrans de type template qui l'utilisent.");
+define("_AM_ACTIVITY_GROUPS", "Quels groupes voient cette liste ?");
+define("_AM_ACTIVITY_GROUPS_DESC", "Personne ne voit la liste tant que vous n'avez pas choisi de groupe. Chacun ne voit que les entrées qu'il a la permission de voir dans le formulaire. Les webmestres ne voient la liste que si l'un de leurs groupes est choisi.");
+define("_AM_ACTIVITY_ENTRIES", "Quelles entrées sont dans la liste ?");
+define("_AM_ACTIVITY_SHOW_NEW", "Nouvelles entrées");
+define("_AM_ACTIVITY_SHOW_UPDATED", "Entrées modifiées");
+define("_AM_ACTIVITY_SHOW_DELETED", "Entrées supprimées");
+define("_AM_ACTIVITY_NEEDS_REVISIONS", "Activez l'historique des révisions de ce formulaire pour montrer les suppressions dans une liste d'activité.");
+define("_AM_ACTIVITY_SECONDS_TO_CREATE", "Traiter plusieurs modifications d'une entrée comme une seule si elles ont lieu à moins de ce nombre de secondes les unes des autres :");
+define("_AM_ACTIVITY_SECONDS_TO_CREATE_DESC", "Par exemple, quand une procédure modifie une entrée juste après sa création, la liste la montre toujours comme Nouveau, et non comme Modifié. Utilisez un nombre plus élevé si ce formulaire a des procédures qui prennent plus de temps.");
+define("_AM_ACTIVITY_SCOPE", "Les entrées de qui ?");
+define("_AM_ACTIVITY_SCOPE_ALL", "Toutes les entrées que la personne peut voir");
+define("_AM_ACTIVITY_SCOPE_GROUP", "Les entrées des groupes de la personne");
+define("_AM_ACTIVITY_SCOPE_MINE", "Les entrées de la personne elle-même");
+define("_AM_ACTIVITY_CONDITIONS", "Les entrées doivent-elles remplir des conditions ?");
+define("_AM_ACTIVITY_UNSEEN_ONLY", "Ne montrer que les entrées que l'utilisateur n'a pas encore vues");
+define("_AM_ACTIVITY_UNSEEN_ONLY_DESC", "Un utilisateur a vu une entrée quand il l'ouvre, ou quand il marque la liste comme vue. Si quelqu'un d'autre modifie l'entrée, elle est de nouveau non vue. Les modifications qu'un utilisateur fait lui-même comptent comme vues.");
+define("_AM_ACTIVITY_CONDITIONS_DESC", "Utilisez {USER} pour la personne qui regarde la liste, par exemple quand le superviseur est {USER}.");
+define("_AM_ACTIVITY_COLUMNS", "Quels éléments sont montrés dans la liste ?");
+define("_AM_ACTIVITY_COLUMNS_DESC", "Chaque entrée est nommée par l'identifiant principal du formulaire. Les éléments que vous choisissez ici sont montrés sous le nom, sauf aux personnes qui ne peuvent pas les voir dans le formulaire. Le nom d'un élément est son en-tête de colonne, ou son libellé s'il n'a pas d'en-tête de colonne.");
+define("_AM_ACTIVITY_SHOW_VALUE", "Montrer seulement la valeur de l'élément"); // heads a column of checkboxes, one for each element
+define("_AM_ACTIVITY_SHOW_NAME_AND_VALUE", "Montrer le nom et la valeur de l'élément");
+define("_AM_ACTIVITY_DISPLAY", "Comment fonctionne la liste ?");
+define("_AM_ACTIVITY_ENTRY_LIMIT", "Nombre maximum d'entrées à montrer");
+define("_AM_ACTIVITY_DAY_LIMIT", "Ne montrer que les entrées de ce nombre de jours");
+define("_AM_ACTIVITY_DAY_LIMIT_DESC", "Laissez ce champ vide pour montrer les entrées quel que soit leur âge, par exemple dans une liste de ce qui doit être approuvé.");
+define("_AM_ACTIVITY_ENTRY_SCREEN", "Les entrées s'ouvrent dans");
+define("_AM_ACTIVITY_LIST_SCREEN", "« Tout voir » mène à");
+define("_AM_ACTIVITY_LIST_SCREEN_DESC", "« Tout voir » ouvre l'écran tel quel, sans les conditions ci-dessus. Si cette liste a des conditions, choisissez un écran qui a les mêmes.");
+define("_AM_ACTIVITY_DEFAULT_FORM_SCREEN", "L'écran de formulaire par défaut du formulaire");
+define("_AM_ACTIVITY_DEFAULT_LIST_SCREEN", "L'écran de liste par défaut du formulaire");
+define("_AM_ACTIVITY_ON_HOMEPAGE", "Montrer cette liste sur la page Toutes les applications");
+define("_AM_ACTIVITY_TEMPLATE_CODE", "Pour montrer cette liste dans un écran de type template, mettez ce code PHP dans la section Custom code de l'écran :");
+define("_AM_ACTIVITY_TEMPLATE_VARIABLE", "Mettez ensuite ceci dans la section Template, à l'endroit où la liste doit apparaître :");
+define("_AM_ACTIVITY_TEMPLATE_SAME_NAME", 'Le nom qui suit le $ doit être le même aux deux endroits.');
+define("_AM_ACTIVITY_ERROR_SAVE", "Erreur : la liste d'activité « %s » n'a pas pu être enregistrée.");
+define("_AM_ACTIVITY_ERROR_DELETE", "Erreur : la liste d'activité « %s » n'a pas pu être supprimée.");
 
 include_once XOOPS_ROOT_PATH.'/modules/formulize/language/english/admin.php'; // just to catch whatever constants might be missing

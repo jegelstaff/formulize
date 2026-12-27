@@ -771,6 +771,7 @@ export const GROUP_ROW_TABLES = {
 	formulize_group_filters: ['groupid'],
 	formulize_menu_permissions: ['group_id'],
 	formulize_notification_conditions: ['not_cons_groupid'],
+	formulize_activity_list_groups: ['groupid'],
 };
 
 /**
@@ -920,7 +921,7 @@ export async function conditionalChecksFinished(page) {
 export async function addElementForm(page, type) {
 	const { tab, heading } = elementToContentMapping[type]
 	await page.getByRole('link', { name: 'Add an element' }).first().click();
- 	await page.getByRole('link', { name: tab }).click();
+ 	await page.getByRole('link', { name: tab, exact: true }).click(); // exact, because the form has an Activity Lists tab too
 	await page.getByTestId(type).click();
 	await expect(page.getByRole('heading')).toContainText(heading);
 }

@@ -1,0 +1,107 @@
+<{* the activity lists of a form, see ai-context/activity-lists.md. No element names have hyphens, since that tells the saving system that this is a property of an object to update *}>
+
+<form id="form-<{$number}>" class="formulize-admin-form">
+<{php}>print $GLOBALS['xoopsSecurity']->getTokenHTML()<{/php}>
+<input type="hidden" name="formulize_admin_handler" value="form_activity">
+<input type="hidden" name="formulize_admin_key" value="<{$content.fid}>">
+<input type="hidden" name="activity_new" value="">
+<input type="hidden" name="activity_delete" value="">
+<input type="hidden" name="activity_order" value="">
+<input type="hidden" name="activity_conditionsdelete" value="">
+
+<div class="panel-content content">
+	<p style="margin-bottom: 1.5em;"><a href="" class="new-activity-list"><img src="../images/filenew2.png" alt=""> <{$smarty.const._AM_ACTIVITY_ADD}></a></p>
+	<{if !$content.activityLists}>
+		<p><{$smarty.const._AM_ACTIVITY_NONE}></p>
+	<{/if}>
+</div>
+
+<div>
+<{include file="db:admin/ui-accordion.html" sectionTemplate="db:admin/form_activity_sections.html" sections=$content.activityLists reorderable=true}>
+</div>
+
+</form>
+
+<script type="text/javascript">
+(function() {
+	var activityForm = $("#form-<{$number}>");
+	var accordion = $("#accordion-<{$number}>");
+
+	$(".savebutton").click(function() {
+		// the drawers are named for the ids of the lists
+		var order = [];
+		accordion.children("div").each(function() {
+			order.push($(this).attr('id').split('-').pop());
+		});
+		activityForm.find("[name=activity_order]").val(order.join(','));
+	});
+
+	// The handle follows the title as it's typed, the way a new form's does, until the list is saved with one or someone types their own
+	function showHandleInCode(listId, handle) {
+		// as it will be once it's saved. See formulizeActivityListsHandler::makeHandleUnique()
+		handle = handle.replace(/[ -]/g, '_').replace(/[^a-zA-Z0-9_]/g, '').toLowerCase().replace(/^_+|_+$/g, '');
+		handle = /^[0-9]+$/.test(handle) ? 'list_' + handle : handle;
+		activityForm.find(".activity-variable-" + listId).text(handle ? handle : listId);
+		activityForm.find(".activity-code-" + listId).text(handle ? "'" + handle + "'" : listId);
+	}
+	activityForm.find(".activity-title").bind('keyup change', function() {
+		var listId = $(this).attr('data-list');
+		var handleBox = $("#activity_handle_" + listId);
+		if(handleBox.attr('data-follows-title') == '1') {
+			var handle = $(this).val().toLowerCase().replace(/[^a-z0-9]/g, '_').replace(/_{2,}/g, '_').substring(0, 40).replace(/^_+|_+$/g, '');
+			handleBox.val(handle);
+			showHandleInCode(listId, handle);
+		}
+	});
+	activityForm.find(".activity-handle").bind('keyup change', function() {
+		$(this).attr('data-follows-title', '0');
+		showHandleInCode($(this).attr('data-list'), $(this).val());
+	});
+
+	// The value of an element is shown alone or with its name, so ticking one box unticks the other. A click with Shift can tick several,
+	// so go through every row once it's done.
+	activityForm.find("[id^=activity_columns_]").bind('click', function(e) {
+		var list = $(this);
+		var clicked = $(e.target).closest('label').find('input').get(0);
+		if(!clicked) { return; }
+		setTimeout(function() {
+			list.find(".activity-element-row").each(function() {
+				var ticked = $(this).find('input:checked');
+				if(ticked.length == 2) {
+					ticked.each(function() { this.checked = (this.name == clicked.name); });
+				}
+			});
+		}, 0);
+	});
+
+	accordion.bind("sortupdate", function() {
+		setDisplay('savewarning', 'block');
+	});
+
+	activityForm.find(".new-activity-list").click(function() {
+		activityForm.find("[name=activity_new]").val(1);
+		$(".savebutton").click();
+		return false;
+	});
+
+	activityForm.find(".delete-activity-list").click(function() {
+		if(confirm($(this).attr('data-confirm'))) {
+			activityForm.find("[name=activity_delete]").val($(this).attr('target'));
+			$(".savebutton").click();
+		}
+		return false;
+	});
+
+	// saving is what adds the condition that's been typed in, and draws boxes for another
+	activityForm.find("[name=addcon]").click(function() {
+		$(".savebutton").click();
+		return false;
+	});
+
+	activityForm.find("a.conditionsdelete").click(function() {
+		activityForm.find("[name=activity_conditionsdelete]").val($(this).attr('target'));
+		$(".savebutton").click();
+		return false;
+	});
+}());
+</script>

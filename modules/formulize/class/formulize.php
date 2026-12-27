@@ -100,6 +100,11 @@ class FormulizeObject extends XoopsObject {
 			'formulize_group_filters' => [
 				'filter'
 			],
+			'formulize_activity_lists' => [
+				'conditions',
+				'columns',
+				'named_columns'
+			],
 			'formulize_advanced_calculations' => [
 				'steps',
   			'steptitles',

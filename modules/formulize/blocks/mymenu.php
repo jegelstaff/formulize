@@ -41,7 +41,8 @@ function block_formulizeMENU_show() {
 	// the top level of the menu, in order: the applications, "Forms with no app", and the links beside them.
 	// See ai-context/menus.md.
 	$menuTexts = array();
-	foreach ($application_handler->getTopLevelMenu() as $menuItem) {
+	$topLevelMenu = $application_handler->getTopLevelMenu();
+	foreach ($topLevelMenu as $menuItem) {
 		if ($menuItem['type'] == 'link') {
 			$menuTexts[] = array('link' => $menuItem['link']);
 		} elseif (count((array)$menuItem['links']) > 0) {
@@ -53,13 +54,21 @@ function block_formulizeMENU_show() {
 	list($aiContent, $aiData) = drawAIAssistantMenuSection();
 	list($installContent, $installData) = formulize_pwaInstallMenuSection();
 
+	$homeLink = $application_handler->getHomeLink();
+	$hasHomeLink = ($homeLink['shown'] AND $application_handler->userGetsHomeLink($topLevelMenu));
+
 	$hasMenuEntries = count((array)$menuTexts) > 0;
 	$hasUgSection = ($ugContent !== false);
 	$hasAiSection = ($aiContent !== false);
 
-	if ($hasMenuEntries || $hasUgSection || $hasAiSection) {
+	if ($hasHomeLink || $hasMenuEntries || $hasUgSection || $hasAiSection) {
 		$innerContent = "";
 		$menuData = array();
+
+		// always first, whatever order the rest is in
+		if ($hasHomeLink) {
+			list($innerContent, $menuData[]) = drawHomeMenuLink($homeLink['name'], $application_handler->getHomeScreenForUser());
+		}
 
 		if ($hasMenuEntries) {
 			// a menu with one application in it shows its links already open
@@ -257,6 +266,27 @@ function formulize_urlIsCanonicalPage($url) {
 		return false;
 	}
 	return trim(XOOPS_URL.$formulizeCanonicalURI, '/') == trim($url, '/');
+}
+
+/**
+ * Draw the Home link, at the top of the menu. See ai-context/menus.md.
+ * @param string $name Its name, not escaped
+ * @param object|false $homeScreen The menu link object for where it goes, or false for All Applications, from formulizeApplicationsHandler::getHomeScreenForUser()
+ * @return array The legacy menu's HTML and the data for the menu template
+ */
+function drawHomeMenuLink($name, $homeScreen) {
+	if ($homeScreen) {
+		$url = resolveMenuLinkURL($homeScreen);
+		list($defaultFid, $defaultSid) = formulizeApplicationMenuLinksHandler::getDefaultScreenForUser();
+		$active = formulize_menuLinkIsActive($homeScreen, buildMenuLinkURL($homeScreen), $url, $defaultFid, $defaultSid);
+	} else {
+		$url = XOOPS_URL."/modules/formulize/application.php?id=all";
+		$active = (isset($_GET['id']) AND $_GET['id'] === 'all' AND strstr(getCurrentURL(), "/modules/formulize/application.php"));
+	}
+	$name = htmlspecialchars($name);
+	$block = "<a class=\"".formulize_menuItemClass().($active ? " menuActive" : "")."\" href=\"".htmlspecialchars($url)."\">".$name."</a>";
+	$data = array('url' => $url, 'title' => $name, 'active' => ($active ? 1 : 0), 'target' => '', 'icon' => '');
+	return array($block, $data);
 }
 
 /**

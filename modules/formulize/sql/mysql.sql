@@ -489,8 +489,60 @@ CREATE TABLE formulize_deletion_logs (
   user_id mediumint(8) NOT NULL,
   context text,
   deletion_date timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  revision_id bigint(20) NOT NULL default 0,
+  owner_groups text NULL default NULL,
   PRIMARY KEY (del_log_id),
-  INDEX i_del_id (del_log_id)
+  INDEX i_del_id (del_log_id),
+  INDEX i_del_form (form_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE formulize_activity_lists (
+  list_id int(11) unsigned NOT NULL auto_increment,
+  fid int(11) NOT NULL default 0,
+  position int(11) NOT NULL default 0,
+  title varchar(255) NOT NULL default '',
+  list_handle varchar(255) NOT NULL default '',
+  show_new tinyint(1) NOT NULL default 1,
+  show_updated tinyint(1) NOT NULL default 1,
+  show_deleted tinyint(1) NOT NULL default 0,
+  seconds_to_create smallint(5) NOT NULL default 2,
+  conditions text NULL default NULL,
+  unseen_only tinyint(1) NOT NULL default 1,
+  scope varchar(10) NOT NULL default 'all',
+  columns text NULL default NULL,
+  named_columns text NULL default NULL,
+  entry_limit smallint(5) NOT NULL default 5,
+  day_limit smallint(5) NOT NULL default 0,
+  viewentryscreen int(11) NOT NULL default 0,
+  viewallscreen int(11) NOT NULL default 0,
+  on_homepage tinyint(1) NOT NULL default 1,
+  PRIMARY KEY (list_id),
+  INDEX i_fid (fid),
+  INDEX i_list_handle (list_handle)
+) ENGINE=InnoDB;
+
+CREATE TABLE formulize_activity_list_groups (
+  list_group_id int(11) unsigned NOT NULL auto_increment,
+  list_id int(11) unsigned NOT NULL,
+  groupid int(11) NOT NULL,
+  PRIMARY KEY (list_group_id),
+  INDEX i_list_id (list_id),
+  INDEX i_groupid (groupid)
+) ENGINE=InnoDB;
+
+CREATE TABLE formulize_activity_seen (
+  uid int(11) NOT NULL,
+  fid int(11) NOT NULL,
+  entry_id int(11) NOT NULL,
+  seen_datetime datetime NOT NULL,
+  PRIMARY KEY (uid, fid, entry_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE formulize_activity_lists_marked_seen (
+  uid int(11) NOT NULL,
+  list_id int(11) unsigned NOT NULL,
+  marked_datetime datetime NOT NULL,
+  PRIMARY KEY (uid, list_id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `formulize_screen_map` (

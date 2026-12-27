@@ -317,3 +317,6 @@ define('_MI_formulize_SYSTEM_LOG_VIEWER', 'System Log Viewer');
 define('_MI_formulize_APPEARANCE', 'Appearance');
 define('_MI_formulize_APPEARANCE_SETTING', 'Appearance setting (edited on the Appearance page in the Formulize admin UI)');
 define('_MI_formulize_MANAGE_FORM_ACCESS', 'Manage Access to Forms');
+define("_MI_formulize_MENUHOMELINKSHOWN", "Whether the Home link is in the menu (changed on the Menu tab in the Formulize admin UI)");
+define("_MI_formulize_MENUHOMELINKNAME", "The name of the Home link in the menu (changed on the Menu tab in the Formulize admin UI)");
+define("_MI_formulize_MENUHOMELINKTARGET", "Where the Home link in the menu goes (changed on the Menu tab in the Formulize admin UI)");

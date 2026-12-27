@@ -1803,6 +1803,8 @@ function displayForm($formframe, $entry="", $mainform="", $done_dest="", $button
 					'screen_id'=>(is_object($screen) ? $screen->getVar('sid') : 0),
 					'entry_id'=>$entry
 				));
+				// opening an entry is what counts as having seen it, in the activity lists
+				xoops_getmodulehandler('activityLists', 'formulize')->recordEntriesSeen(array($fid => array($entry)) + (is_array($entries) ? $entries : array()));
 
 		print "<div $idForForm>".$form->render()."</div><!-- end of formulizeform -->"; // note, security token is included in the form by the xoops themeform render method, that's why there's no explicity references to the token in the compiling/generation of the main form object
 

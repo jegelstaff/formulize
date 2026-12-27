@@ -193,6 +193,7 @@ global $xoopsDB;
 
 		/**
 		 * Returns an array of the fid,sid,url representing the default menu link for the current user
+		 * Someone who's logged in and has none starts where the Home link goes, if the site has chosen a form or screen for that.
 		 * @return array An array containing the form id and screen id and url of any default menu link found
 		 */
 		static function getDefaultScreenForUser() {
@@ -238,6 +239,9 @@ global $xoopsDB;
 				$url = '';
 				$fid = 0;
 				$sid = 0;
+				if(!$candidates AND $xoopsUser AND $homeScreen = xoops_getmodulehandler('applications', 'formulize')->getHomeScreenForUser()) {
+					$candidates[] = array('screen'=>$homeScreen->getVar('screen'), 'url'=>'');
+				}
 				if($row = reset($candidates)) {
 					if($row['url']) {
 						if(substr($row['url'],0,1)=='/') {
@@ -1041,6 +1045,112 @@ class formulizeApplicationsHandler {
 			}
 		}
 		return $items;
+	}
+
+	/**
+	 * The Home link, which is always the first thing in the menu. It goes to the All Applications page, which has the activity
+	 * lists and every menu link, unless the site chooses a form or screen. It's a setting, and not a menu link, so it isn't in
+	 * getTopLevelMenu(). See ai-context/menus.md.
+	 * @return array 'name', not escaped; 'shown', whether the site shows it, see userGetsHomeLink() for who does; 'target', the form or screen the site chose, as fid=N or sid=N, or an empty string for All Applications
+	 */
+	function getHomeLink() {
+		$config = xoops_gethandler('config')->getConfigsByCat(0, getFormulizeModId());
+		$name = isset($config['menuHomeLinkName']) ? trim($config['menuHomeLinkName']) : '';
+		$target = isset($config['menuHomeLinkTarget']) ? $config['menuHomeLinkTarget'] : '';
+		return array(
+			'name' => $name !== '' ? $name : _AM_MENU_HOME,
+			'shown' => !empty($config['menuHomeLinkShown']), // a site that hasn't been updated yet doesn't have the setting, or the link
+			'target' => $this->getFormIdOfTarget($target) ? $target : '',
+		);
+	}
+
+	/**
+	 * Save the Home link's settings.
+	 * @param string $name Its name. Blank, or the name it has to start with, follows the language of the site
+	 * @param bool $shown Whether it's in the menu
+	 * @param string $target Where it goes, one of the keys from getMenuLinkTargetOptions(), or an empty string for All Applications
+	 * @return bool True if they were all saved
+	 */
+	function saveHomeLink($name, $shown, $target) {
+		$name = trim($name);
+		if ($target !== '' AND !$this->getFormIdOfTarget($target)) {
+			return false;
+		}
+		$settings = array(
+			'menuHomeLinkName' => ($name === _AM_MENU_HOME ? '' : $name),
+			'menuHomeLinkShown' => ($shown ? 1 : 0),
+			'menuHomeLinkTarget' => $target,
+		);
+		foreach ($settings as $setting => $value) {
+			if (!$item = formulize_resolveConfigItem($setting, 'formulize')) {
+				return false;
+			}
+			$item->setVar('conf_value', $value, true); // setConfValueForInput() would take quotes and < and > out of the name. It's escaped where it's shown
+			if (!xoops_gethandler('config')->insertConfig($item)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * The form that a menu target is about.
+	 * @param string $target A form or screen, as fid=N or sid=N
+	 * @return int The form id, or 0 if the target isn't one of those, or the form or screen doesn't exist
+	 */
+	private function getFormIdOfTarget($target) {
+		if (!preg_match('/^(fid|sid)=(\d+)$/', (string) $target, $matches)) {
+			return 0;
+		}
+		$fid = intval($matches[2]);
+		if ($matches[1] == 'sid') {
+			$screen = xoops_getmodulehandler('screen', 'formulize')->get($fid);
+			$fid = is_object($screen) ? intval($screen->getVar('fid')) : 0;
+		}
+		return ($fid AND xoops_getmodulehandler('forms', 'formulize')->get($fid)) ? $fid : 0;
+	}
+
+	/**
+	 * The form or screen the Home link goes to for the current user. Someone who can't see the one the site chose goes to All
+	 * Applications instead, so the link works for everyone.
+	 * @return object|false A menu link object that goes there, or false for All Applications
+	 */
+	function getHomeScreenForUser() {
+		global $xoopsUser;
+		$homeLink = $this->getHomeLink();
+		if ($homeLink['target'] === '') {
+			return false;
+		}
+		$groups = $xoopsUser ? $xoopsUser->getGroups() : array(XOOPS_GROUP_ANONYMOUS);
+		if (!xoops_gethandler('groupperm')->checkRight('view_form', $this->getFormIdOfTarget($homeLink['target']), $groups, getFormulizeModId())) {
+			return false;
+		}
+		$menuLink = new formulizeApplicationMenuLink();
+		$menuLink->setVar('screen', $homeLink['target']);
+		$menuLink->setVar('url', '');
+		return $menuLink;
+	}
+
+	/**
+	 * Whether the current user gets the Home link, when the site shows it. They do if there's something where it goes. With one
+	 * link in their whole menu and no activity lists, application.php sends them on from All Applications to that link, so
+	 * there's no page to go to.
+	 * @param array $menuItems The user's menu, from getTopLevelMenu()
+	 * @return bool
+	 */
+	function userGetsHomeLink($menuItems) {
+		if ($this->getHomeScreenForUser()) {
+			return true;
+		}
+		$linkCount = 0;
+		foreach ($menuItems as $menuItem) {
+			foreach ($menuItem['type'] == 'link' ? array($menuItem['link']) : $menuItem['links'] as $menuLink) {
+				if (resolveMenuLinkURL($menuLink) !== false AND ++$linkCount > 1) {
+					return true;
+				}
+			}
+		}
+		return count(xoops_getmodulehandler('activityLists', 'formulize')->getListsForUser()) > 0;
 	}
 
 	/**

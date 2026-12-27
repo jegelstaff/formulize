@@ -306,7 +306,8 @@ $adminPage['logo'] = "/modules/formulize/images/formulize-logo.png";
 // assign the default selected tab, if any:
 if (isset($_GET['tab']) AND (!isset($_POST['tabs_selected']) OR $_POST['tabs_selected'] === "")) {
     foreach($adminPage['tabs'] as $selected=>$tabData) {
-        if (strtolower($tabData['name']) == $_GET['tab']) {
+        // a tab's name is translated, so one that has a slug goes by that
+        if ((isset($tabData['slug']) ? $tabData['slug'] : strtolower($tabData['name'])) == $_GET['tab']) {
             $adminPage['tabselected'] = $selected-1;
             break;
         }

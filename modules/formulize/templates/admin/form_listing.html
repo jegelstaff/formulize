@@ -49,6 +49,7 @@
 							<a href='ui.php?page=form&aid=<{$sectionContent.aid}>&fid=<{$form.fid}>&tab=settings'>Settings</a><br>
 							<a href='ui.php?page=form&aid=<{$sectionContent.aid}>&fid=<{$form.fid}>&tab=elements'>Elements</a><br>
 							<a href='ui.php?page=form&aid=<{$sectionContent.aid}>&fid=<{$form.fid}>&tab=permissions'>Permissions</a><br>
+							<{if !$form.istableform}><a href='ui.php?page=form&aid=<{$sectionContent.aid}>&fid=<{$form.fid}>&tab=activity-lists'><{$smarty.const._AM_APP_ACTIVITY}></a><br><{/if}>
 							<a href='ui.php?page=form&aid=<{$sectionContent.aid}>&fid=<{$form.fid}>&tab=screens'>Screens</a><br>
 							<a href='ui.php?page=form&aid=<{$sectionContent.aid}>&fid=<{$form.fid}>&tab=procedures'>Procedures</a>
 						</div>

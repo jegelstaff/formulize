@@ -1,0 +1,49 @@
+# Activity lists
+
+An activity list shows some of a form's entries as a card, with the most recently changed first. People see their lists above the applications on `application.php?id=all`, and a list can be put in a template screen. A form can have several, each one available to specific groups, so "Recent expenses" and "To approve" can be two lists of the same form. They're set up on the form's Activity Lists tab, and Activity List MCP tools.
+
+Activity Lists are a core part of dashboards, which a user might create based on several Activity Lists. Although related closely to dashboards, the code doesn't call Activity Lists dashboards because conceptually a dashboard is a higher level of UI that is usually composed of multiple other pieces including Activity Lists.
+
+For the docs intended for people who set them up, see [Activity lists](../docs/activity_lists.md).
+
+## The pieces
+
+| Piece | Job |
+|---|---|
+| `class/activityLists.php` | The list object, and the handler that owns the four tables. The handler also works out what's in a list for the current user, with `getContents()`, and draws it, with `render()` |
+| `include/functions/activity_lists.php` | Two short functions that call the handler: `formulize_activityList($listHandleOrId)` for template screens, and `formulize_activityLists()`, which draws all the lists for the All Applications page, which the code calls the homepage |
+| `templates/formulize_activity_list.html` | The card. Everything assigned to it is already safe |
+| `include/js/activity-lists.js` | Opens entries in the drawer, and has the lists on the page drawn again after |
+| The `activity_list` op of `formulize_xhr_responder.php` | Draws one list by itself, for the script. A POST marks it as seen first |
+| `templates/admin/form_activity.html`, `admin/save/form_activity_save.php` | The Activity Lists tab |
+
+## Who gets a list, and what's in it
+
+- **A list never shows someone an entry they couldn't see anyway.** The scope comes from `buildScope()`, `gatherDataset()` adds the per-group filters, and columns the person can't see are left out.
+- **Webmasters only get the lists given to one of their groups.** It's a match on group ids and not `checkRight()`, which would give them every list on the site. See [webmaster-permission-bypass](webmaster-permission-bypass.md).
+- **Entry groups are stored with their template group,** in `formulize_activity_list_groups`. `setGroups()` adds them, `copyGroupPermissions()` copies them to new ones, and the tab doesn't show them. See [entries-are-users-and-groups](entries-are-users-and-groups.md#template-groups-in-settings-that-list-groups).
+- **People who aren't logged in get nothing from "their own entries".** They're all user 0, so it would be everyone's. See [anonymous-entry-access](anonymous-entry-access.md).
+
+## Handles
+
+Template screens name a list by its handle, so handles are unique across every form, and a number is always an id. A handle is made from the title while the list has none, the way a form's is, and then it only changes when someone changes it. A list that still has the title it was made with has no handle yet.
+
+## New, updated and deleted
+
+New and updated entries are read live, from `creation_datetime` and `mod_datetime`. So a list works at once with entries that were already there, and an entry leaves it when it stops meeting the conditions. An entry has been updated when the two dates are further apart than the list's `seconds_to_create`, which starts at 2, because code that runs after a save can write to a new entry again. Comparing two columns isn't something a filter can say, so `gatherEntries()` puts SQL for it in `$GLOBALS['formulize_mainFormSQL']`, keyed by form id, and `formulize_parseFilter()` takes it from there and unsets it. It goes into the query as it is, so never put anything someone typed in it. It must never travel in the filter itself: some entry points pass a request's array to `getData()`, and a request can give an array any keys it likes.
+
+Deletions need the form's revision history. A revision is saved *before* each update, so the newest one is always a save behind, and an entry that was never edited has none. So `deleteEntries()` saves a last revision before it deletes, and the deletion log keeps its `revision_id`, and the entry's `owner_groups`, which are deleted with the entry. The conditions and per-group filters are checked against that revision, and the scope against those groups. Deletions from before this was added have no `revision_id`, and are left out.
+
+## What someone hasn't seen
+
+An entry in a list is **unseen** when someone else made or changed it, since the person last marked the list as seen, and since they last opened the entry. An entry they've never opened is unseen, however old it is. The code never says "new" for this, because New is a kind of entry.
+
+With its `unseen_only` setting on, which is the default, a list shows only unseen entries. With it off, the list shows every entry that meets its conditions, with a dot on the unseen ones.
+
+- **Opening an entry in a form is what counts as seeing it,** wherever it's opened from. `displayForm()` calls the handler's `recordEntriesSeen()`, and full screen forms and the drawer both go through it. If you add another way to show an entry, call it there too. Seeing an entry in a list doesn't count, so where people only have lists, "Mark all as seen" is how they clear them.
+- **A person's own changes count as seen,** because they had the entry open. The save comes after the opening is recorded, so it needs its own check.
+- **The rule is written twice,** in the handler's `unseenSQL()` for the query and `markUnseen()` for the lines being shown. Change both. Anything that needs to know should ask the handler's `getContents()`, which has every entry in the list with whether it's unseen, and not read the tables.
+- **What's kept is one row for each entry a person has opened** (`formulize_activity_seen`), in forms that have lists, and one for each list they've marked (`formulize_activity_lists_marked_seen`), which is what "Mark all as seen" writes. The mark is a time, so it covers deleted entries, which can't be opened, and leaves the person's other lists alone. An entry's rows go when it's deleted. When every list of a form only goes back so many days, older rows can't matter, and `recordEntrySeen()` clears them.
+- **Nothing is recorded while masquerading,** or a webmaster looking around as someone would clear that person's lists.
+- **People who aren't logged in get everything,** since there's no telling what they've seen.
+- **The dates are the database's.** Entries are dated with `NOW()`, so compare them with `getDatabaseTime()`, and not with PHP's time, which can be in another time zone.

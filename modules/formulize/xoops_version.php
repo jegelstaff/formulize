@@ -39,7 +39,7 @@ $modversion = array(
 	'license' => "GPL-2.0",
 	'image' => "images/formulize.gif",
 	'dirname' => "formulize",
-	'dbversion' => 44,
+	'dbversion' => 45,
 	'onUpdate' => "include/on_update.php"
 );
 
@@ -88,7 +88,11 @@ $modversion['tables'] = array(
   "formulize_digest_data",
   "formulize_passcodes",
   "tfa_codes",
-  "formulize_ai_keys"
+  "formulize_ai_keys",
+	"formulize_activity_lists",
+	"formulize_activity_list_groups",
+	"formulize_activity_seen",
+	"formulize_activity_lists_marked_seen"
 );
 
 $modversion['formulize_exportable_tables'] = array(
@@ -120,7 +124,9 @@ $modversion['formulize_exportable_tables'] = array(
 	"formulize_groupscope_settings",
     "formulize_apikeys",
     "formulize_tokens",
-    "formulize_passcodes"
+    "formulize_passcodes",
+    "formulize_activity_lists",
+    "formulize_activity_list_groups"
 );
 
 // Everywhere a setting can refer to an element. The usage report, the clean up when an element is deleted, and the
@@ -364,6 +370,20 @@ $modversion['formulize_element_references'] = array(
 		),
 	),
 
+	'formulize_activity_lists' => array(
+		'key' => 'list_id',
+		'section' => '_AM_ELE_USAGE_SECTION_ACTIVITY_LISTS',
+		'label' => '{title} (activity list {list_id})',
+		'columns' => array(
+			'columns' => array('shape' => 'list', 'holds' => 'id', 'on_delete' => 'remove',
+				'describe' => 'a column'),
+			'named_columns' => array('shape' => 'list', 'holds' => 'id', 'on_delete' => 'remove',
+				'describe' => 'a column that is shown with its name'),
+			'conditions' => array('shape' => 'conditions', 'holds' => 'either', 'on_delete' => 'remove',
+				'describe' => 'in the conditions that decide which entries are in it'),
+		),
+	),
+
 	'formulize_notification_conditions' => array(
 		'key' => 'not_cons_id',
 		'section' => '_AM_ELE_USAGE_SECTION_NOTIFICATIONS',
@@ -433,6 +453,8 @@ $modversion['formulize_group_rows'] = array(
     'formulize_menu_permissions' => array('columns' => array('group_id'), 'copy' => 'rows'),
     // a notification someone set up for the group, which isn't a permission
     'formulize_notification_conditions' => array('columns' => array('not_cons_groupid'), 'copy' => 'never'),
+    // the activity lists a group is given. See ai-context/activity-lists.md
+    'formulize_activity_list_groups' => array('columns' => array('groupid'), 'copy' => 'rows'),
 );
 
 // Settings that name groups inside a list or a serialized value, where the record is not about the group. Copying group
@@ -685,6 +707,31 @@ $modversion['table_metadata'] = array(
             )
         )
     ),
+    "formulize_activity_lists" => array(
+        "fields" => array("title"),
+        "joins" => array(
+            array(
+                "join_table" => "formulize_id",
+                "join_field" => array("fid", "id_form"),
+                "field" => "form_title"
+            )
+        )
+    ),
+    "formulize_activity_list_groups" => array(
+        "fields" => array(),
+        "joins" => array(
+            array(
+                "join_table" => "formulize_activity_lists",
+                "join_field" => array("list_id", "list_id"),
+                "field" => "title"
+            ),
+            array(
+                "join_table" => "groups",
+                "join_field" => array("groupid", "groupid"),
+                "field" => "name"
+            )
+        )
+    ),
     "formulize_procedure_logs" => array(),
     "formulize_procedure_logs_params" => array(),
     "formulize_deletion_logs" => array(),
@@ -769,6 +816,9 @@ $modversion['templates'][] = array(
 	'file' => 'formulize_application.html',
 	'description' => '');
 $modversion['templates'][] = array(
+	'file' => 'formulize_activity_list.html',
+	'description' => '');
+$modversion['templates'][] = array(
 	'file' => 'calendar_month.html',
 	'description' => '');
 $modversion['templates'][] = array(
@@ -824,6 +874,12 @@ $modversion['templates'][] = array(
 	'description' => '');
 $modversion['templates'][] = array(
 	'file' => 'admin/form_permissions_group_panel.html',
+	'description' => '');
+$modversion['templates'][] = array(
+	'file' => 'admin/form_activity.html',
+	'description' => '');
+$modversion['templates'][] = array(
+	'file' => 'admin/form_activity_sections.html',
 	'description' => '');
 $modversion['templates'][] = array(
 	'file' => 'admin/form_screens.html',
@@ -1762,6 +1818,34 @@ $modversion['config'][] = array(
 	'formtype' => 'yesno',
 	'valuetype' => 'int',
 	'default' => '0',
+);
+
+// The Home link at the top of the menu, which is changed on the Menu tab of the Formulize admin UI and not with the other
+// settings, so it's hidden from them. No name means the word for it in the site's language. See ai-context/menus.md
+$modversion['config'][] = array(
+	'name' => 'menuHomeLinkShown',
+	'title' => '_MI_formulize_MENUHOMELINKSHOWN',
+	'description' => '',
+	'formtype' => 'hidden',
+	'valuetype' => 'int',
+	'default' => 1,
+);
+$modversion['config'][] = array(
+	'name' => 'menuHomeLinkName',
+	'title' => '_MI_formulize_MENUHOMELINKNAME',
+	'description' => '',
+	'formtype' => 'hidden',
+	'valuetype' => 'text',
+	'default' => '',
+);
+// where it goes: fid=N or sid=N, as a menu link has it, or nothing for the All Applications page
+$modversion['config'][] = array(
+	'name' => 'menuHomeLinkTarget',
+	'title' => '_MI_formulize_MENUHOMELINKTARGET',
+	'description' => '',
+	'formtype' => 'hidden',
+	'valuetype' => 'text',
+	'default' => '',
 );
 
 // Appearance settings... where the Appearance page in the Formulize admin UI used to

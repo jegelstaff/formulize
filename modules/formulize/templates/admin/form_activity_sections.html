@@ -1,0 +1,115 @@
+<{assign var=id value=$sectionContent.list_id}>
+<input type="hidden" name="activity_lists[]" value="<{$id}>">
+
+<div class="form-item required">
+	<label for="activity_title_<{$id}>"><{$smarty.const._AM_ACTIVITY_TITLE}></label>
+	<input type="text" id="activity_title_<{$id}>" class="required_formulize_element activity-title" data-list="<{$id}>" name="activity_title[<{$id}>]" value="<{$sectionContent.title}>" size="50" maxlength="255">
+</div>
+
+<div class="form-item">
+	<label for="activity_handle_<{$id}>"><{$smarty.const._AM_ACTIVITY_HANDLE}></label>
+	<input type="text" id="activity_handle_<{$id}>" class="activity-handle" data-list="<{$id}>" data-follows-title="<{if $sectionContent.handle}>0<{else}>1<{/if}>" name="activity_handle[<{$id}>]" value="<{$sectionContent.handle}>" size="50" maxlength="200">
+	<div class="description"><p><{$smarty.const._AM_ACTIVITY_HANDLE_DESC}></p></div>
+</div>
+
+<div class="form-item">
+	<fieldset>
+		<legend><{$smarty.const._AM_ACTIVITY_GROUPS}></legend>
+		<div class="formulize-checkbox-list" role="group" aria-label="<{$smarty.const._AM_ACTIVITY_GROUPS}>" id="activity_groups_<{$id}>">
+			<{foreach from=$content.groupSections item=groupSection}>
+				<{if $groupSection.heading}><b><{$groupSection.heading}></b><{/if}>
+				<{foreach from=$groupSection.groups key=groupId item=groupName}>
+					<label><input type="checkbox" name="activity_groups[<{$id}>][]" value="<{$groupId}>"<{if in_array($groupId, $sectionContent.groups)}> checked="checked"<{/if}>> <{$groupName|escape}></label>
+				<{/foreach}>
+			<{/foreach}>
+		</div>
+		<div class="description"><p><{$smarty.const._AM_ACTIVITY_GROUPS_DESC}></p></div>
+	</fieldset>
+</div>
+
+<div class="form-item">
+	<fieldset>
+		<legend><{$smarty.const._AM_ACTIVITY_ENTRIES}></legend>
+		<p>
+			<label for="activity_new_<{$id}>"><input type="checkbox" id="activity_new_<{$id}>" name="activity_show_new[<{$id}>]" value="1"<{if $sectionContent.show_new}> checked="checked"<{/if}>> <{$smarty.const._AM_ACTIVITY_SHOW_NEW}></label><br>
+			<label for="activity_updated_<{$id}>"><input type="checkbox" id="activity_updated_<{$id}>" name="activity_show_updated[<{$id}>]" value="1"<{if $sectionContent.show_updated}> checked="checked"<{/if}>> <{$smarty.const._AM_ACTIVITY_SHOW_UPDATED}></label><br>
+			<label for="activity_deleted_<{$id}>"><input type="checkbox" id="activity_deleted_<{$id}>" name="activity_show_deleted[<{$id}>]" value="1"<{if $sectionContent.show_deleted AND $content.revisionsOn}> checked="checked"<{/if}><{if !$content.revisionsOn}> disabled="disabled"<{/if}>> <{$smarty.const._AM_ACTIVITY_SHOW_DELETED}></label>
+		</p>
+		<{if !$content.revisionsOn}>
+		<div class="description"><p><{$smarty.const._AM_ACTIVITY_NEEDS_REVISIONS}></p></div>
+		<{/if}>
+		<p>
+			<label for="activity_scope_<{$id}>"><{$smarty.const._AM_ACTIVITY_SCOPE}></label>
+			<select id="activity_scope_<{$id}>" name="activity_scope[<{$id}>]" size="1"><{html_options options=$content.scopeOptions selected=$sectionContent.scope}></select>
+		</p>
+	</fieldset>
+</div>
+
+<div class="form-item">
+	<fieldset>
+		<legend><{$smarty.const._AM_ACTIVITY_COLUMNS}></legend>
+		<div class="formulize-checkbox-list activity-element-list" role="group" aria-label="<{$smarty.const._AM_ACTIVITY_COLUMNS}>" id="activity_columns_<{$id}>">
+			<{* two boxes for each element, and only one of them can be ticked. With neither, the element isn't shown. The script in form_activity.html sees to it. *}>
+			<div class="activity-element-row activity-element-headings">
+				<span></span>
+				<b><{$smarty.const._AM_ACTIVITY_SHOW_VALUE}></b>
+				<b><{$smarty.const._AM_ACTIVITY_SHOW_NAME_AND_VALUE}></b>
+			</div>
+			<{foreach from=$content.columnOptions key=elementId item=caption}>
+			<div class="activity-element-row">
+				<span><{$caption|escape}></span>
+				<label><input type="checkbox" name="activity_columns[<{$id}>][]" value="<{$elementId}>" aria-label="<{$smarty.const._AM_ACTIVITY_SHOW_VALUE}>: <{$caption|escape}>"<{if in_array($elementId, $sectionContent.columns) AND !in_array($elementId, $sectionContent.named_columns)}> checked="checked"<{/if}>></label>
+				<label><input type="checkbox" name="activity_named_columns[<{$id}>][]" value="<{$elementId}>" aria-label="<{$smarty.const._AM_ACTIVITY_SHOW_NAME_AND_VALUE}>: <{$caption|escape}>"<{if in_array($elementId, $sectionContent.named_columns)}> checked="checked"<{/if}>></label>
+			</div>
+			<{/foreach}>
+		</div>
+		<div class="description"><p><{$smarty.const._AM_ACTIVITY_COLUMNS_DESC}></p></div>
+	</fieldset>
+</div>
+
+<div class="form-item">
+	<fieldset>
+		<legend><{$smarty.const._AM_ACTIVITY_CONDITIONS}></legend>
+		<p><label for="activity_unseen_<{$id}>"><input type="checkbox" id="activity_unseen_<{$id}>" name="activity_unseen_only[<{$id}>]" value="1"<{if $sectionContent.unseen_only}> checked="checked"<{/if}>> <{$smarty.const._AM_ACTIVITY_UNSEEN_ONLY}></label></p>
+		<div class="description"><p><{$smarty.const._AM_ACTIVITY_UNSEEN_ONLY_DESC}></p></div>
+		<div id="activity_conditions_<{$id}>"><{$sectionContent.conditions_ui}></div>
+		<div class="description"><p><{$smarty.const._AM_ACTIVITY_CONDITIONS_DESC}></p></div>
+	</fieldset>
+</div>
+
+<div class="form-item">
+	<fieldset>
+		<legend><{$smarty.const._AM_ACTIVITY_DISPLAY}></legend>
+		<p>
+			<label for="activity_limit_<{$id}>"><{$smarty.const._AM_ACTIVITY_ENTRY_LIMIT}></label>
+			<input type="text" id="activity_limit_<{$id}>" name="activity_entry_limit[<{$id}>]" value="<{$sectionContent.entry_limit}>" size="4" maxlength="2">
+		</p>
+		<p>
+			<label for="activity_days_<{$id}>"><{$smarty.const._AM_ACTIVITY_DAY_LIMIT}></label>
+			<input type="text" id="activity_days_<{$id}>" name="activity_day_limit[<{$id}>]" value="<{$sectionContent.day_limit}>" size="4" maxlength="4">
+		</p>
+		<div class="description"><p><{$smarty.const._AM_ACTIVITY_DAY_LIMIT_DESC}></p></div>
+		<p>
+			<label for="activity_seconds_<{$id}>"><{$smarty.const._AM_ACTIVITY_SECONDS_TO_CREATE}></label>
+			<input type="text" id="activity_seconds_<{$id}>" name="activity_seconds_to_create[<{$id}>]" value="<{$sectionContent.seconds_to_create}>" size="4" maxlength="4">
+		</p>
+		<div class="description"><p><{$smarty.const._AM_ACTIVITY_SECONDS_TO_CREATE_DESC}></p></div>
+		<p>
+			<label for="activity_entryscreen_<{$id}>"><{$smarty.const._AM_ACTIVITY_ENTRY_SCREEN}></label>
+			<select id="activity_entryscreen_<{$id}>" name="activity_viewentryscreen[<{$id}>]" size="1"><{html_options options=$content.entryScreenOptions selected=$sectionContent.viewentryscreen}></select>
+		</p>
+		<p>
+			<label for="activity_listscreen_<{$id}>"><{$smarty.const._AM_ACTIVITY_LIST_SCREEN}></label>
+			<select id="activity_listscreen_<{$id}>" name="activity_viewallscreen[<{$id}>]" size="1"><{html_options options=$content.listScreenOptions selected=$sectionContent.viewallscreen}></select>
+		</p>
+		<div class="description"><p><{$smarty.const._AM_ACTIVITY_LIST_SCREEN_DESC}></p></div>
+		<p><label for="activity_homepage_<{$id}>"><input type="checkbox" id="activity_homepage_<{$id}>" name="activity_on_homepage[<{$id}>]" value="1"<{if $sectionContent.on_homepage}> checked="checked"<{/if}>> <{$smarty.const._AM_ACTIVITY_ON_HOMEPAGE}></label></p>
+		<div class="description">
+			<p><{$smarty.const._AM_ACTIVITY_TEMPLATE_CODE}><br>
+			<code>$activityList_<span class="activity-variable-<{$id}>"><{if $sectionContent.handle}><{$sectionContent.handle}><{else}><{$id}><{/if}></span> = formulize_activityList(<span class="activity-code-<{$id}>"><{if $sectionContent.handle}>'<{$sectionContent.handle}>'<{else}><{$id}><{/if}></span>);</code></p>
+			<p><{$smarty.const._AM_ACTIVITY_TEMPLATE_VARIABLE}><br>
+			<code>&lt;{$activityList_<span class="activity-variable-<{$id}>"><{if $sectionContent.handle}><{$sectionContent.handle}><{else}><{$id}><{/if}></span>}&gt;</code></p>
+			<p><{$smarty.const._AM_ACTIVITY_TEMPLATE_SAME_NAME}></p>
+		</div>
+	</fieldset>
+</div>

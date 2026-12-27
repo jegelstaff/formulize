@@ -2640,6 +2640,35 @@ html:has(.formulize-admin-ui) #savebutton input {
   display: block;
   margin: 4px 0; }
 
+/* the elements an activity list shows: their names, then two columns of checkboxes, with headings that stay at the top as the list scrolls */
+.activity-element-list {
+  display: grid;
+  grid-template-columns: fit-content(30em) 11em 11em 1fr; /* the names take the width of the longest one */
+  column-gap: 1em;
+  padding-top: 0; } /* so the headings start at the top, and don't move when the list scrolls */
+
+.activity-element-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center; }
+
+.activity-element-row > * {
+  text-align: center !important; } /* labels are all set to the left with !important */
+
+.activity-element-row > :first-child {
+  text-align: left !important; }
+
+.activity-element-headings {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 5px 0;
+  border-bottom: 1px solid #ccc;
+  background-color: #fff;
+  /* white over the list's padding beside the headings too, so what scrolls under them can't show through there */
+  box-shadow: -5px 0 0 #fff, 5px 0 0 #fff; }
+
 /* modules/system/style.css gives every li a bullet inside it, and in an autocomplete's menu that bullet takes a line of
    its own above the item's link, which is a block, so each item was twice as tall as its text */
 .ui-autocomplete .ui-menu-item {

@@ -85,12 +85,32 @@ if($op != "check_for_unique_value"
 	 AND $op != 'embed_session_check'
 	 AND $op != 'get_element_usage'
 	 AND $op != 'get_quicksearch_options'
+	 AND $op != 'activity_list'
   ) {
   exit();
 }
 
 // unpack params based on op, and do whatever we're supposed to do
 switch($op) {
+
+	// One activity list, drawn again, so the lists on a page can be brought up to date without loading the page again
+	// (include/js/activity-lists.js). A POST marks everything in the list as seen first, which is what the "Mark all as seen"
+	// button does. Prints nothing if the list isn't for the current user, or if the request can't be trusted. The token is
+	// checked without being used up, because the other lists on the page share it. See ai-context/activity-lists.md
+	case 'activity_list':
+		$activityLists_handler = xoops_getmodulehandler('activityLists', 'formulize');
+		$list = $activityLists_handler->get(isset($_REQUEST['list_id']) ? intval($_REQUEST['list_id']) : 0);
+		if(!$list) {
+			break;
+		}
+		if($_SERVER['REQUEST_METHOD'] == 'POST') {
+			if(!$activityLists_handler->tracksWhatUserHasSeen() OR !$activityLists_handler->userGetsList($list) OR !icms::$security->check(true, false, 'formulize_activity_token')) {
+				break;
+			}
+			$activityLists_handler->markAllSeen($xoopsUser->getVar('uid'), $list->getVar('list_id'));
+		}
+		print $activityLists_handler->render($list);
+		break;
 
 	// Reports whether the browser kept a cookie that lets an embedded screen be submitted.
 	//

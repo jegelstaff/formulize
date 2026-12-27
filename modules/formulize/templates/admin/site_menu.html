@@ -8,6 +8,8 @@
 /* The tab's own layout. The classes are formulize-, since they are Formulize's own; everything else is Formulize UI. */
 .formulize-sitemenu { font-family: var(--fz-font-sans); font-size: var(--fz-text-sm); line-height: var(--fz-leading-normal); color: var(--fz-color-text); max-width: 60rem; }
 .formulize-sitemenu__choices { max-height: 14rem; overflow: auto; padding: calc(var(--fz-spacing) * 2); border: 1px solid var(--fz-color-border); border-radius: var(--fz-radius-md); background: var(--fz-color-surface); }
+/* the Home link's icon, where the other items have their handle */
+.formulize-sitemenu__fixed { flex: none; display: inline-flex; align-items: center; justify-content: center; inline-size: calc(var(--fz-spacing) * 8); block-size: var(--fz-row-height); margin-inline-start: calc(var(--fz-spacing) * 1); color: var(--fz-color-text-subtle); }
 </style>
 
 <div class="formulize-sitemenu formulize-admin-ui">
@@ -36,6 +38,39 @@
 
 	<section class="fz-stack fz-gap-3" aria-labelledby="formulize-sitemenu-list-title">
 		<h3 class="fz-text-lg fz-font-semibold" id="formulize-sitemenu-list-title"><{$smarty.const._AM_SITEMENU_LIST_TITLE}></h3>
+		<{* the Home link is always first, so it's in a list of its own, where nothing can be moved above it. Its fields' names have no
+		    hyphen, so save.php doesn't take them for settings. *}>
+		<div class="fz-stack fz-gap-2">
+		<ol class="fz-accordion" id="formulize-sitemenu-home">
+			<li class="fz-accordion__item">
+				<span class="formulize-sitemenu__fixed" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7.5 8 2.5l6 5"/><path d="M3.5 6.5v7h9v-7"/><path d="M6.5 13.5v-4h3v4"/></svg></span>
+				<details class="fz-accordion__details" name="formulize-sitemenu">
+					<summary class="fz-accordion__summary"><span class="fz-accordion__title"><{$adminPage.sitemenu.home.name}></span><span class="fz-accordion__meta"><{if $adminPage.sitemenu.home.shown}><{$smarty.const._AM_SITEMENU_KIND_LINK}><{else}><{$smarty.const._AM_SITEMENU_HOME_HIDDEN}><{/if}></span></summary>
+					<div class="fz-accordion__body">
+						<p class="fz-text-muted"><{$smarty.const._AM_SITEMENU_HOME_DESC}></p>
+						<div class="fz-field">
+							<label class="fz-field__label" for="sitemenu-home-name"><{$smarty.const._AM_SITEMENU_FIELD_TEXT}></label>
+							<div class="fz-field__body">
+								<input class="fz-input" id="sitemenu-home-name" name="homelinkname" value="<{$adminPage.sitemenu.home.name}>">
+							</div>
+						</div>
+						<div class="fz-field">
+							<label class="fz-field__label" for="sitemenu-home-target"><{$smarty.const._AM_SITEMENU_FIELD_TARGET}></label>
+							<div class="fz-field__body">
+								<select class="fz-select" id="sitemenu-home-target" name="homelinktarget" aria-describedby="sitemenu-home-target-help">
+									<option value=""><{$smarty.const._AM_SITEMENU_HOME_ALL_APPLICATIONS}></option>
+									<{foreach from=$adminPage.sitemenu.targets key=value item=label}>
+									<option value="<{$value}>"<{if $value == $adminPage.sitemenu.home.target}> selected<{/if}>><{$label}></option>
+									<{/foreach}>
+								</select>
+								<p class="fz-field__help" id="sitemenu-home-target-help"><{$smarty.const._AM_SITEMENU_HOME_TARGET_HELP}></p>
+							</div>
+						</div>
+						<label class="fz-choice"><input type="checkbox" class="fz-checkbox" name="homelinkshown" value="1"<{if $adminPage.sitemenu.home.shown}> checked<{/if}>> <{$smarty.const._AM_SITEMENU_HOME_SHOW}></label>
+					</div>
+				</details>
+			</li>
+		</ol>
 		<{if $adminPage.sitemenu.items}>
 		<ol class="fz-accordion" id="formulize-sitemenu-list" aria-labelledby="formulize-sitemenu-list-title" data-fz-moved="<{$adminPage.sitemenu.movedText}>">
 			<{foreach from=$adminPage.sitemenu.items item=item}>
@@ -73,6 +108,7 @@
 		<{else}>
 		<div class="fz-empty"><p><{$smarty.const._AM_SITEMENU_EMPTY}></p></div>
 		<{/if}>
+		</div>
 	</section>
 </form>
 </div>

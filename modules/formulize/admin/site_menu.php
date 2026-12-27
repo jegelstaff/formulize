@@ -2,7 +2,7 @@
 /**
  * The Menu tab of the admin UI: the top level of the menu, in order. The applications, "Forms with no app" and the
  * links that are beside the applications rather than in one, which can be put in order, and the top-level links,
- * which can be added, changed and deleted here. The links in an application are changed on its Menu Entries tab.
+ * which can be added, changed and deleted here. Above them all is the Home link, which can't be moved. The links in an application are changed on its Menu Entries tab.
  * Saved by admin/save/site_menu_save.php. See ai-context/menus.md.
  *
  * @package Formulize
@@ -130,7 +130,10 @@ foreach ($application_handler->getTopLevelMenu(true) as $menuItem) {
 	);
 }
 
+$homeLink = $application_handler->getHomeLink();
+
 $adminPage['sitemenu'] = array(
+	'home' => array('name' => htmlspecialchars($homeLink['name']), 'shown' => $homeLink['shown'], 'target' => $homeLink['target']),
 	'items' => $items,
 	'targets' => $targets,
 	'newLink' => array('link_text' => '', 'target' => '', 'url' => 'https://', 'note' => ''),

@@ -22,12 +22,21 @@ The top level of the menu is the applications, "Forms with no app" and the top-l
 - **`saveTopLevelMenuOrder()` refuses a list that isn't the whole top level,** every application and top-level link once each, and "Forms with no app" while it has links. The Menu tab and MCP's `change_menu_order` both go through it.
 - "Forms with no app" is only in the menu, and the Menu tab, when it has links. It always has a position, so it doesn't jump when its first link is added.
 
+## The Home link
+
+The Home link is the first thing in the menu. It goes to the All Applications page (`application.php?id=all`), or to a form or screen the site chooses. **It's a setting, not a menu link:** three hidden module settings, `menuHomeLinkName`, `menuHomeLinkShown` and `menuHomeLinkTarget`, which `getHomeLink()` and `saveHomeLink()` read and write. So it isn't in `getTopLevelMenu()` or `formulize_menu_order`, and it has no groups. The menu block and the Menu tab each draw it above everything else.
+
+- **No name is stored while it has its original one,** so it follows the site's language (`_AM_MENU_HOME`).
+- **Ask `getHomeScreenForUser()` where it goes,** and not the setting. Someone who can't see the form or screen goes to All Applications instead, and so does everyone if it's been deleted.
+- **It's also the start page of people whose groups have none.** `getDefaultScreenForUser()` ends with it, so logging in, the front page and the logo all agree. That's only for people who are logged in, or a screen that visitors can see would replace the page where they log in. It doesn't depend on whether the link is shown.
+- **Someone with one link in their whole menu and no activity lists doesn't get it,** unless it goes to a screen they can see. `application.php?id=all` redirects them to that one link, so the Home link would seem to do nothing. `userGetsHomeLink()` is that check, and has to agree with the redirect.
+
 ## Landing pages follow the menu
 
 `getDefaultScreenForUser()` takes, of the links the user's groups land on, the first in the menu: by the position of its application (or its own position, for a top-level link), then by its `rank` in the application, then by `menu_id`. Before the top level had an order this used `rank` alone, which is only meaningful within one application.
 
 ## Where it's managed
 
-- The **Menu tab** of the admin UI (`admin/site_menu.php`, `templates/admin/site_menu.html`, saved by `admin/save/site_menu_save.php`) puts the top level in order, and adds, changes and deletes top-level links. Its slug is `site-menu`, since `admin/menu.php` is the admin's flyout menu. It is built with Formulize UI, including the `fz-accordion` component, which is how its items are dragged into order.
+- The **Menu tab** of the admin UI (`admin/site_menu.php`, `templates/admin/site_menu.html`, saved by `admin/save/site_menu_save.php`) puts the top level in order, adds, changes and deletes top-level links, and changes the Home link. Its slug is `site-menu`, since `admin/menu.php` is the admin's flyout menu. It is built with Formulize UI, including the `fz-accordion` component, which is how its items are dragged into order.
 - An application's **Menu Entries tab** (`admin/application.php`, saved by `admin/save/application_menu_entries_save.php`) manages the links in that application, and their order.
 - **MCP:** `create_menu_item` takes `top_level`, `change_menu_order` orders the top level, and `list_menu_items` reports the applications in menu order with the top-level items beside them.

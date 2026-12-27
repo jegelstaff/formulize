@@ -170,14 +170,16 @@ table {
 }
 
 /* The page of menu links (formulize_application.html) opens with the menu open,
-   and on a wider screen the menu sits over the left of the page, so the links
-   keep clear of it while it is open. On a phone the menu covers the page and
+   and on a wider screen the menu sits over the left of the page, so the links,
+   and the activity lists above them, keep clear of it while it is open. On a phone the menu covers the page and
    dims it instead. */
 @media (min-width: 768px) {
-  :where(.site-layout) .formulize-app-links {
+  :where(.site-layout) .formulize-app-links,
+  :where(.site-layout) .formulize-app-activity {
     transition: margin-left 0.5s ease-in-out;
   }
-  :where(.site-layout:has(.site-layout__sidebar--open)) .formulize-app-links {
+  :where(.site-layout:has(.site-layout__sidebar--open)) .formulize-app-links,
+  :where(.site-layout:has(.site-layout__sidebar--open)) .formulize-app-activity {
     margin-left: 320px;
   }
 }
