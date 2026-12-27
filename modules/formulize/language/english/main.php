@@ -974,6 +974,7 @@ define("_formulize_AUTOCOMPLETE_REMOVE", "Remove");
 define("_formulize_AUTOCOMPLETE_REMOVE_ITEM", "Remove %s");
 define("_formulize_AUTOCOMPLETE_CONFIRM_MESSAGE", "Remove %s from the selected items?");
 define("_formulize_AUTOCOMPLETE_CONFIRM_MESSAGE_GENERIC", "Remove this item from the selected items?");
+define("_formulize_AUTOCOMPLETE_NEW_ENTRY_NOT_SELECTED", "The new entry was saved, but it could not be selected here. Try again?\n\nIf you choose Cancel, you can select it once you have saved this form."); // when someone filled in the whole entry for a new value, and the page could not get it afterwards. In a box with OK and Cancel buttons.
 
 // Popover pickers for the checkbox and date range filters in a list's column search cells
 define("_formulize_FILTERPOP_ANY_DATE", "Any date");

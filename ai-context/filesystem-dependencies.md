@@ -7,10 +7,15 @@ Formulize keeps some working state in files on purpose. It runs on an ordinary L
 | `modules/formulize/temp/` | Entry lock files and lock token files |
 | `modules/formulize/cache/` | Cached data, such as compiled derived value formulas |
 | `cache/` | Cached data, such as linked element option lists |
+| `modules/formulize/queue/` | Code waiting to be run, one file for each item in a queue |
 | `modules/formulize/code/` | Custom code, and the text and HTML admins write for static content and form screens. Its `.htaccess` refuses every web request, because a file run on its own would run outside Formulize. See [derived-values-and-custom-code](derived-values-and-custom-code.md). |
 | `modules/formulize/templates/screens/<theme>/<sid>/` | A screen's own templates |
 
 The web server must be able to write to these. `writableFilesAndFolders.json` at the repo root is the full list of what must be writable. See [Writable files and folders](../docs/writable_folders.md).
+
+**Name a file or table that a request makes for itself with `formulize_uniqueId()`,** in `include/functions.php`, never with the time alone. `microtime(true)` as a string is only precise to about 0.1 ms, so requests that arrive together get the same name, and that happened under load: two people's autocompletes shared one options file. Keep the prefix, because `formulize_scandirAndClean()` finds old files by it. When order matters, put the time first and the id after it, as the queue does. The name of an autocomplete's options file is also a PHP variable name inside the file, and a table name can't be over 64 characters.
+
+**Which queue a file belongs to:** find a queue's files with `formulizeQueueHandler::getFileNames()`, never by looking for the handle in the name. `orders` and `orders_email` are different queues, and an item's description can contain anything. The names are `{time}-{unique id}-{handle}-{item}.php`, and a handle can't contain a hyphen, so it ends at the next one. Files from before that have underscores there instead, which don't show where the handle ends, so the handler reads it from the code `append()` puts at the top of every file. Keep the `'queue_id'` line in that code.
 
 **Who can delete a lock:** a lock file holds the uid, the token of the page load that drew the entry, and the username, and `include/entryLocks.php` is the only code that names, writes or reads one. A release only deletes a lock its own page load still holds: the uid and the token both have to match.
 - A page's release is sent as the page goes away, after the server has drawn the next page. A reload, or a link to the same entry, is a new page load that has already rewritten the lock with its own token, so the old page's late release leaves it alone. Matching on the uid alone used to let that release delete the new page's lock, and then a second person could open the entry for editing as well.

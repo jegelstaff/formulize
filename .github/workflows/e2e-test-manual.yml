@@ -394,6 +394,16 @@ jobs:
       if: ${{ matrix.php && !inputs.test_filter && !cancelled() && (success() || steps.setup.outcome == 'success') }}
       run: docker exec formulize-web-1 php /var/www/html/tests/appearance_looks_test.php
 
+    # Needs the application booted too. The tables and queue files it makes are its own, and it removes them.
+    - name: PHP integrity tests (names for files and tables that requests share, and the queue)
+      if: ${{ matrix.php && !inputs.test_filter && !cancelled() && (success() || steps.setup.outcome == 'success') }}
+      run: docker exec formulize-web-1 php /var/www/html/tests/unique_names_test.php
+
+    # Needs the application booted too. The queue files it makes are its own, and it removes them.
+    - name: PHP integrity tests (a queue only has its own items, and runs in the background)
+      if: ${{ matrix.php && !inputs.test_filter && !cancelled() && (success() || steps.setup.outcome == 'success') }}
+      run: docker exec formulize-web-1 php /var/www/html/tests/queue_test.php
+
     # Before the containers come down, since the report is made in the web container, with the PHP the tests ran on. Also
     # after a failure, for the tests that did run. The run has only the commit it tests, so the lines that changed come from
     # the commit where this branch left the base branch, which GitHub finds, and which is fetched on its own.

@@ -32,7 +32,8 @@
 
 
 if(!defined("XOOPS_MAINFILE_INCLUDED")) {
-	include_once "../../../mainfile.php";
+	// the full path, because process() starts this on the command line in whatever folder the request was running in, and ../ would start from there
+	include_once __DIR__."/../../../mainfile.php";
 	include_once XOOPS_ROOT_PATH."/modules/formulize/include/common.php";
 	set_time_limit(0);
 	ignore_user_abort(true);
@@ -64,7 +65,7 @@ file_put_contents($tempDir."/$queueHandle.queueprocessing",'');
 
 // Gather the queue files
 if($queueHandle == 'all') {
-	$queueFiles = formulize_scandirAndClean($queueDir, ".php", 0);
+	$queueFiles = $queueHandler->getFileNames();
 } else {
 	$queue = $queueHandler->get($queueHandle);
 	$queueFiles = $queue->getVar('items');

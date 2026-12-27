@@ -50,7 +50,12 @@ Times are stored as HH:MM:SS, and shown in the element's 12-hour or 24-hour form
 | What blank is | NULL, and only NULL, in `formulize_blankValueComparison()` |
 | A range in a search whose From is later than its To goes past midnight | `formulize_timeRangeAcrossMidnight()`, which makes the two terms an OR'd set. It works out `{NOW}` first, since a range like the next hour only crosses midnight at some times of day |
 
-## Which form draws the JavaScript
+## What's redrawn when a value changes
+
+`conditional.js` asks the server for each element that depends on the value, and replaces its contents. An element whose only conditions are display conditions is "simple": once it's showing, new contents for it are ignored, so that nobody loses what they've entered. `catalogConditionalElement()` records that. An element that has contents which depend on the values of other elements, is not "simple" and it will be redrawn if the governing element values change.
+
+**A grid that's showing is always redrawn, around the fields in it.** The elements in a grid can have display conditions of their own, and its captions can have `{ }` references, so a grid can change while it's on the page. `redrawGridAroundFields()` puts the new copy in the page, and moves each cell that was editable, and still is, from the old copy into it. So what people entered stays, and everything else is new. A cell that isn't simple, because its contents depend on other values, carries a fingerprint of them from `formulize_gridCellVersionAttribute()`, and is only kept when that hasn't changed. `catalogueGridElement()` catalogues the grid against everything that what's in it depends on.
+
 
 The code that shows and hides conditional elements is drawn once, by the outermost form on the page. `displayForm()` skips it inside an inline subform render, when `$GLOBALS['formulize_inlineSubformFrid']` is set, and for elements-only forms, unless the form is in the [drawer](drawer.md), where the elements-only form is the outermost one.
 
