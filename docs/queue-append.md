@@ -11,7 +11,7 @@ title: append
 
 ## Description
 
-Creates a file in the modules/formulize/queue folder containing the PHP code passed to it. The file is named with the current timestamp, the queue handle, and the item description, if any.
+Creates a file in the modules/formulize/queue folder containing the PHP code passed to it. The file is named with the current timestamp, a unique id, the queue handle, and the item description, if any.
 
 ## Parameters
 

@@ -116,7 +116,9 @@ class formulizeQueueHandler {
 	function append($queue_or_queue_handle, $code, $item='', $allowDuplicates=false) {
 		global $xoopsUser;
 		$queue_handle = (is_object($queue_or_queue_handle) AND is_a($queue_or_queue_handle, 'formulizeQueue')) ? $queue_or_queue_handle->getVar('queue_handle') : FormulizeObject::sanitize_handle_name($queue_or_queue_handle);
-		$fileName = microtime(true)."_".$queue_handle."_".$item.".php";
+		// The queue is processed in the order of the file names, so the time comes first, always with six decimals so that the names sort by it.
+		// The id is joined to the time with a hyphen, not an underscore, so that it can't be taken for the handle of a queue.
+		$fileName = sprintf('%.6F', microtime(true))."-".formulize_uniqueId()."_".$queue_handle."_".$item.".php";
 		if(!$allowDuplicates) {
 			$existingQueueItems = formulize_scandirAndClean($this->queueDir, "_".$queue_handle."_".$item.".php", 0); // check for files with same queue_handle and item descriptor
 		}

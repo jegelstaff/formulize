@@ -1071,7 +1071,7 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 				/* ALTERED - 20100318 - freeform - jeff/julian - start */
 				if(!$isDisabled AND $ele_value[ELE_VALUE_SELECT_AUTOCOMPLETE] == 1) {
 					// write the possible values to a cached file so we can look them up easily when we need them, don't want to actually send them to the browser, since it could be huge, but don't want to replicate all the logic that has already gathered the values for us, each time there's an ajax request
-					$cachedLinkedOptionsFileName = "formulize_linkedOptions_".str_replace(".","",microtime(true));
+					$cachedLinkedOptionsFileName = "formulize_linkedOptions_".formulize_uniqueId(); // also a variable name in the file, and formulize_quickselect.php refuses a name with a . in it
 					formulize_scandirAndClean(XOOPS_ROOT_PATH."/cache/", "formulize_linkedOptions_");
 					$the_values = array();
 					asort($linkedElementOptions);
@@ -1291,7 +1291,7 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 				// write the possible values to a cached file so we can look them up easily when we need them,
 				//don't want to actually send them to the browser, since it could be huge,
 				//but don't want to replicate all the logic that has already gathered the values for us, each time there's an ajax request
-				$cachedLinkedOptionsFileName = "formulize_Options_".str_replace(".","",microtime(true));
+				$cachedLinkedOptionsFileName = "formulize_Options_".formulize_uniqueId(); // also a variable name in the file, and formulize_quickselect.php refuses a name with a . in it
 				formulize_scandirAndClean(XOOPS_ROOT_PATH."/cache/", "formulize_Options_");
 				$the_values = array();
 				foreach($options as $id => $text) {

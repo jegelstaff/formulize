@@ -358,7 +358,7 @@ Avoid `echo`, `print_r()` and `var_dump()` to the page for this. Extra output ca
 When a list or a search comes back wrong, such as the wrong order, missing entries or extra ones, log the SQL that actually ran and work backwards from it to the code that built it. That's quicker than reasoning about the code, and more reliable. The queries in `dataExtraction()` have commented-out `print` lines beside them: the single query, the query that fills the temporary table, and the query for each connected form. Put an `error_log()` with a marker at the same places, do the thing that goes wrong once, and read the queries back:
 
 ```php
-error_log('TRACEQUERY ' . str_replace("REPLACEWITHTIMESTAMP", $timestamp, $linkQuery));
+error_log('TRACEQUERY ' . str_replace("REPLACEWITHTIMESTAMP", $tempTableId, $linkQuery));
 ```
 
 ```bash

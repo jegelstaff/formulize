@@ -83,6 +83,9 @@ them *after* the e2e suite, when the setup specs have finished building the muse
 * `appearance_looks_test.php` - each look that comes with a theme is exactly what a save of the theme's looks writes,
   so a save never leaves a site with a changed file nobody touched, and a look file is only written when it changes.
   It boots the application, and the files it writes are in a folder of its own.
+* `unique_names_test.php` - files and tables that requests make in shared places get names of their own, through
+  `formulize_uniqueId()`, and what reads the names still works: procedures' tables, `formulize_includeEval()`, and the
+  queue, whose items run in the order of their file names. It boots the application, and removes what it makes.
 
 To run one against a local docker environment:
 
