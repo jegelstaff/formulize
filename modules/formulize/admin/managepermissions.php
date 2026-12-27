@@ -23,6 +23,8 @@ foreach($groupList as $id=>$groupName) {
     }
 }
 $sourceGroupId = intval($_POST['managepermissions-source']);
+// a target's permissions are deleted before the source's are copied to it, so a group copied to itself would lose them all
+$targetGroupIds = array_diff($targetGroupIds, array($sourceGroupId));
 $allOrFormulizeOnly = $_POST['formulize-or-all'] == 'formulize-perms' ? 'formulize' : 'all';
 
 // TODO: LIST OF ENTRIES CUSTOMACTIONS FIELD
@@ -64,11 +66,15 @@ if($sourceGroupId AND count($targetGroupIds)>0 AND $allOrFormulizeOnly) {
 
     }
 
+    // Entry groups have the same settings as their template group, so pass the new ones on from the targets that are template groups
+    formulizeHandler::propagateTemplateGroupPermissions($targetGroupIds);
+
     // Synchronize element display/disabled/filter settings from source group to targets
     $form_handler = xoops_getmodulehandler('forms', 'formulize');
     $element_handler = xoops_getmodulehandler('elements', 'formulize');
     $forms = $form_handler->getAllForms(true); // true causes all elements, even ones that show for no groups, to be included in the element list properties of the form objects
-    $groupMap = array($sourceGroupId => $targetGroupIds);
+    // the source has to be first, since the targets that are template groups pass on what they get from it to their entry groups
+    $groupMap = array($sourceGroupId => $targetGroupIds) + array_intersect_key(formulizeHandler::getTemplateToEntryGroupMap(), array_flip($targetGroupIds));
 
     foreach($forms as $thisForm) {
         foreach($thisForm->getVar('elements') as $elementId) {
