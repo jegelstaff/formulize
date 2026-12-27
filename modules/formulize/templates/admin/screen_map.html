@@ -15,6 +15,31 @@
   <fieldset>
     <legend><{$smarty.const._AM_MAP_ELEMENTS_LEGEND}></legend>
     <div class="form-item">
+      <label><{$smarty.const._AM_MAP_PLOT_BY_LABEL}></label>
+      <div class="form-radios">
+        <label for="map-plot-by-points"><input type="radio" id="map-plot-by-points" name="screens-plot_by" value="points"<{if $content.plot_by neq 'shapes'}> checked="checked"<{/if}>> <{$smarty.const._AM_MAP_PLOT_BY_POINTS}></label>
+      </div>
+      <div class="form-radios">
+        <label for="map-plot-by-shapes"><input type="radio" id="map-plot-by-shapes" name="screens-plot_by" value="shapes"<{if $content.plot_by eq 'shapes'}> checked="checked"<{/if}>> <{$smarty.const._AM_MAP_PLOT_BY_SHAPES}></label>
+      </div>
+    </div>
+    <br>
+    <div class="form-item map-plot-by-shapes-setting"<{if $content.plot_by neq 'shapes'}> style="display:none;"<{/if}>>
+      <label for="screens-shape_element"><{$smarty.const._AM_MAP_SHAPE_ELEMENT_LABEL}></label>
+      <select id="screens-shape_element" name="screens-shape_element" size="1">
+        <{if $content.shapeelementoptions}>
+        <option value=""><{$smarty.const._AM_MAP_SELECT_DEFAULT}></option>
+        <{html_options options=$content.shapeelementoptions selected=$content.shape_element}>
+        <{else}>
+        <{* the form has no Map Shape element, so saving with areas chosen adds one, see screen_map_save.php *}>
+        <option value="new"><{$smarty.const._AM_MAP_SHAPE_ADD_NEW_OPTION}></option>
+        <{/if}>
+      </select>
+      <div class="description"><{$smarty.const._AM_MAP_SHAPE_ELEMENT_DESC}></div>
+      <br>
+    </div>
+    <div class="map-plot-by-points-setting"<{if $content.plot_by eq 'shapes'}> style="display:none;"<{/if}>>
+    <div class="form-item">
       <label for="screens-lat_element"><{$smarty.const._AM_MAP_LAT_ELEMENT_LABEL}></label>
       <select id="screens-lat_element" name="screens-lat_element" size="1">
         <option value=""><{$smarty.const._AM_MAP_SELECT_DEFAULT}></option>
@@ -32,6 +57,7 @@
       <div class="description"><{$smarty.const._AM_MAP_LNG_ELEMENT_DESC}></div>
     </div>
     <br>
+    </div>
     <div class="form-item">
       <label for="screens-label_element"><{$smarty.const._AM_MAP_LABEL_ELEMENT_LABEL}></label>
       <select id="screens-label_element" name="screens-label_element" size="1">
@@ -245,6 +271,13 @@
     $(".advanceviewcol[name='" + number + "']").remove();
     setDisplay('savewarning', 'block');
   }
+
+  // a map of points needs its latitude and longitude elements, and a map of areas its Map Shape element
+  $("input[name='screens-plot_by']").change(function() {
+    var shapes = $("#map-plot-by-shapes").is(':checked');
+    $(".map-plot-by-shapes-setting").toggle(shapes);
+    $(".map-plot-by-points-setting").toggle(!shapes);
+  });
 
   $("#screens-tileset").change(function() {
     if ($(this).val() === 'custom') {

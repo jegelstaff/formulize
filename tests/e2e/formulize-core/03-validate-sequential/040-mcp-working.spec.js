@@ -53,6 +53,8 @@ const EXPECTED_TOOLS = [
 	'update_text_box_element',
 	'create_table_of_elements',
 	'update_table_of_elements',
+	'create_map_shape_element',
+	'update_map_shape_element',
 	'create_subform_interface',
 	'update_subform_interface',
 	'delete_element',
