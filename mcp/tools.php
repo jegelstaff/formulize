@@ -4051,18 +4051,7 @@ Do not use foreign key values with linked elements; use the readable value inste
 	}
 	private function create_map_shape_element($arguments) {
 		$arguments['type'] = 'mapShape';
-		$result = $this->upsert_form_element($arguments, isCreate: true);
-		// a new Map Shape element comes with the size of its area, see formulizeMapShapeElementHandler::afterElementCreated()
-		$element_handler = xoops_getmodulehandler('elements', 'formulize');
-		foreach ($element_handler->getObjects(null, $result['form_id']) as $elementObject) {
-			$settings = $elementObject->getVar('ele_value');
-			if ($elementObject->getVar('ele_type') == 'mapShapeArea' AND is_array($settings) AND intval($settings['shape_element'] ?? 0) == intval($result['element_id'])) {
-				$result['size_element'] = $elementObject->getVar('ele_handle');
-				$result['message'] .= '. It came with '.$elementObject->getVar('ele_handle').', the size of its area in hectares, which is worked out whenever an entry is saved. Use update_map_shape_area_element to change the unit, or delete it if the size is not wanted.';
-				break;
-			}
-		}
-		return $result;
+		return $this->upsert_form_element($arguments, isCreate: true);
 	}
 	private function create_map_shape_area_element($arguments) {
 		$arguments['type'] = 'mapShapeArea';
@@ -4405,6 +4394,20 @@ Do not use foreign key values with linked elements; use the readable value inste
 
 		$returnValue['success'] = true;
 		$returnValue['message'] = 'Element and related resources '.($isCreate ? 'created' : 'updated').' successfully';
+
+		// the elements a new element of its type comes with, such as the size of a Map Shape element's area
+		if($isCreate AND $companions = formulizeHandler::getCompanionElements($elementObject)) {
+			$returnValue['came_with'] = array();
+			foreach($companions as $companion) {
+				$returnValue['came_with'][] = array(
+					'element_id' => $companion['element']->getVar('ele_id'),
+					'type' => $companion['element']->getVar('ele_type'),
+					'handle' => $companion['element']->getVar('ele_handle'),
+					'caption' => $companion['element']->getVar('ele_caption'),
+				);
+			}
+			$returnValue['message'] .= '. It has the companion elements in came_with, which were created at the same time. They can be changed, or deleted if they are not wanted, like any other element';
+		}
 
 		return $returnValue;
 

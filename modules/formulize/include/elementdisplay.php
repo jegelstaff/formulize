@@ -154,7 +154,7 @@ function displayElement($formframe="", $ele=0, $entry="new", $noSave = false, $s
 		if(!$isDisabled AND $entry != "new" AND $entry > 0
            AND !isset($lockedEntries[$form_id][$entry])
            AND !isset($entriesThatHaveBeenLockedThisPageLoad[$form_id][$entry])
-           AND ($element->hasData OR $element->isUserAccountElement) AND empty($element->readOnly) AND $element->getVar('ele_type') != 'derived'
+           AND ($element->hasData OR $element->isUserAccountElement) AND empty($element->readOnly) AND !formulize_elementTypeHasFormula($element)
            AND !strstr(getCurrentURL(),"printview.php")
            AND file_exists(formulize_entryLockFileName($entry, $form_id))
            AND !$userHasPermissionToIgnoreEntryLock) {
@@ -234,7 +234,7 @@ EOF;
 		if (!$isDisabled AND !$noSave AND $entry != "new" AND $entry > 0
             AND !isset($lockedEntries[$form_id][$entry])
             AND !isset($entriesThatHaveBeenLockedThisPageLoad[$form_id][$entry])
-            AND ($element->hasData OR $element->isUserAccountElement) AND empty($element->readOnly) AND $element->getVar('ele_type') != 'derived'
+            AND ($element->hasData OR $element->isUserAccountElement) AND empty($element->readOnly) AND !formulize_elementTypeHasFormula($element)
             AND !strstr(getCurrentURL(),"printview.php")
             AND !($redrawnOnItsOwn AND ($lock = formulize_readEntryLock($entry, $form_id)) AND $lock['uid'] == $user_id)) {
 
@@ -383,20 +383,15 @@ function elementIsAllowedForUserInEntry($elementObject, $entry_id, $groups = arr
 		$allowed = checkConditionsAgainstAnEntry($elementFilterSettings, $form_id, $entry_id, $elementObject);
 	}
 
-	// catalog the dependencies of derived value formulas for conditional purposes
-	if($allowed AND $elementObject->getVar('ele_type') == 'derived') {
+	// catalog the elements a formula uses, such as a derived value's, for conditional purposes
+	if($allowed AND formulize_elementTypeHasFormula($elementObject)) {
 		$governingElements = array();
-		$derivedFormula = $elementObject->getVar('ele_value');
-		$formula = isset($derivedFormula[0]) ? $derivedFormula[0] : '';
-		if($formula) {
-			preg_match_all('/\$([a-zA-Z_][a-zA-Z0-9_]*)/', $formula, $formulaMatches);
-			foreach($formulaMatches[1] as $varName) {
-				if($varElementObject = _getElementObject($varName)) {
-					$governingElements[] = $varElementObject->getVar('ele_handle');
-				}
+		foreach(formulize_formulaInputs(formulize_elementFormula($elementObject)) as $varName => $inputFid) {
+			if($inputFid) { // an element, not a metadata field
+				$governingElements[] = $varName;
 			}
 		}
-		catalogConditionalElement($renderedElementMarkupName, array_unique($governingElements), $screen);
+		catalogConditionalElement($renderedElementMarkupName, $governingElements, $screen);
 	}
 
 	$isDisabled = elementIsDisabledForUserInEntry($elementObject, $entry_id, $renderedElementMarkupName, $subformCreateEntry, $screen);

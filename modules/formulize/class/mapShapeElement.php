@@ -152,6 +152,14 @@ class formulizeMapShapeElementHandler extends formulizeElementsHandler {
 	/** The most corners a shape can have, so one value can't grow without limit. */
 	const MAX_CORNERS = 1000;
 
+	/**
+	 * A new Map Shape element comes with the size of its area, in hectares, straight after it on the form, so the size
+	 * can be a list column and go in a map's popup without anyone setting it up. The size names this element in its
+	 * shape_element setting. See formulizeHandler::companionElementTypes(). The size can be deleted, or its unit changed,
+	 * like any other element, and a copy of this element comes with a copy of each size that names it.
+	 */
+	public static $companionElements = array('mapShapeArea' => 'shape_element');
+
 	function __construct($db) {
 		$this->db =& $db;
 	}
@@ -275,29 +283,6 @@ class formulizeMapShapeElementHandler extends formulizeElementsHandler {
 			$sum += deg2rad($lng2 - $lng1) * (2 + sin(deg2rad($lat1)) + sin(deg2rad($lat2)));
 		}
 		return abs($sum * $radius * $radius / 2);
-	}
-
-	/**
-	 * A new Map Shape element comes with the size of its area, in hectares, straight after it on the form, so the size
-	 * can be a list column and go in a map's popup without anyone setting it up. Called by
-	 * formulizeHandler::upsertElementSchemaAndResources() once the new element and its field exist. The size element can
-	 * be deleted, or its unit changed, like any other.
-	 * @param object $elementObject The new Map Shape element.
-	 */
-	public function afterElementCreated($elementObject) {
-		$fid = $elementObject->getVar('fid');
-		formulizeHandler::upsertElementSchemaAndResources(array(
-			'fid' => $fid,
-			'ele_type' => 'mapShapeArea',
-			'ele_caption' => _formulize_MAP_SHAPE_AREA_DEFAULT_CAPTION,
-			'ele_order' => figureOutOrder($elementObject->getVar('ele_id'), 0, $fid),
-			'ele_display' => $elementObject->getVar('ele_display'),
-			'ele_value' => array(
-				'shape_element' => intval($elementObject->getVar('ele_id')),
-				'unit' => 'hectares',
-				'decimals' => 2,
-			),
-		));
 	}
 
 	function adminPrepare($element) {

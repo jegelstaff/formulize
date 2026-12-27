@@ -547,10 +547,11 @@ switch($op) {
     $json = '{ "elements" : [';
     foreach(explode(',',$elementId) as $thisElementId) {
       $elementObject = $element_handler->get($thisElementId);
-			if($entryAuthorized AND $entryId AND $entryId != 'new' AND $elementObject->getVar('ele_type') == "derived") {
-				// if it's a derived value, we need to do an update of the derived values based on this changed value... but not save it!!
+			if($entryAuthorized AND $entryId AND formulize_elementTypeHasFormula($elementObject)) {
+				// if its value comes from a formula, such as a derived value, we need to do an update of the derived values based on this changed value... but not save it!!
 				// When the global formulize_asynchronousFormDataInAPIFormat has values in it, the derived value computation will put
 				// the values into asynch space to later be picked up when rendered. Does not write values to the database.
+				// A new entry is worked out from the values on the page, for the formulas that can be (see formulize_formulaCanRunInNewEntry()).
 				// However, if derived value code is specifically writing anything anywhere because someone wrote it that way, those writing operations may happen now!
 				// People should not be using derived values for that kind of thing. They should be using on_before_save and on_after_save.
 				formulize_updateDerivedValues($entryId, $fid, $frid);
@@ -637,11 +638,11 @@ switch($op) {
         foreach($formObject->getVar('elementTypes') as $elementId=>$elementType) {
             $elementObject = $element_handler->get($elementId);
             $ele_value = $elementObject->getVar('ele_value');
-            // re-render the element if it is derived, or if it is a display element whose content has
+            // re-render the element if its value comes from a formula, such as a derived value, or if it is a display element whose content has
             // dynamic references (PHP code or {handle} references) that depend on other elements' values.
             // The element type decides whether its content is dynamic, via requiresDynamicRerendering().
             $elementTypeHandler = xoops_getmodulehandler($elementType.'Element', 'formulize');
-            if($elementType == 'derived' OR (method_exists($elementTypeHandler, 'requiresDynamicRerendering') AND $elementTypeHandler->requiresDynamicRerendering($ele_value))) {
+            if(formulize_elementTypeHasFormula($elementType) OR (method_exists($elementTypeHandler, 'requiresDynamicRerendering') AND $elementTypeHandler->requiresDynamicRerendering($ele_value))) {
                 if($html = renderElement($elementObject, $entryID, $formRelationID, $screenObject)) {
                     $derivedValueMarkup[$elementId] = $html;
                 }

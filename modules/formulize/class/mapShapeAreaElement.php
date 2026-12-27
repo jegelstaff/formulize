@@ -38,11 +38,10 @@ require_once XOOPS_ROOT_PATH . "/modules/formulize/class/mapShapeElement.php";
  * unit it's set to, so a list can sort, search and add up the sizes, and a map's popup can show one with {handle}.
  *
  * Nobody types the size. It's worked out the way a derived value is, by the same machinery, whenever the entry is saved
- * by anything: gatherDerivedValueFieldMetadata() asks this element type for its formula, rather than reading one from a
- * file in modules/formulize/code (see formulize_elementTypesThatSupplyDerivedValueFormulas()). The formula is built from the element's settings each time, so it follows the Map
- * Shape element through a rename.
+ * by anything, because its handler has a derivedValueFormula() method (see formulize_elementTypeHasFormula()). The formula
+ * is built from the element's settings each time, so it follows the Map Shape element through a rename.
  *
- * A new Map Shape element brings one of these with it, in hectares (see formulizeMapShapeElementHandler::afterElementCreated()).
+ * A new Map Shape element comes with one of these, in hectares (see formulizeMapShapeElementHandler::$companionElements).
  */
 class formulizeMapShapeAreaElement extends formulizeElement {
 
@@ -166,6 +165,16 @@ class formulizeMapShapeAreaElementHandler extends formulizeElementsHandler {
 	}
 
 	/**
+	 * What a size made for a new Map Shape element has, besides the settings it starts with. See
+	 * formulizeHandler::createCompanionElements().
+	 * @param object $shapeElementObject The new Map Shape element.
+	 * @return array Element properties.
+	 */
+	public function companionElementProperties($shapeElementObject) {
+		return array('ele_caption' => _formulize_MAP_SHAPE_AREA_DEFAULT_CAPTION);
+	}
+
+	/**
 	 * The size of a shape, in a unit, for the formula derivedValueFormula() writes.
 	 * @param mixed $shape A stored shape. A list of values, from a dataset, uses the first one.
 	 * @param string $unit A unit, as in units().
@@ -187,11 +196,12 @@ class formulizeMapShapeAreaElementHandler extends formulizeElementsHandler {
 
 	/**
 	 * The formula that works out this element's value, in the form a derived value element's formula takes. See
-	 * gatherDerivedValueFieldMetadata() and formulize_includeDerivedValueFormulas().
-	 * @param array $ele_value The element's settings.
+	 * formulize_elementTypeHasFormula() and formulize_includeDerivedValueFormulas().
+	 * @param object $elementObject The element.
 	 * @return string The formula, or an empty string when the Map Shape element it measures is gone.
 	 */
-	public static function derivedValueFormula($ele_value) {
+	public function derivedValueFormula($elementObject) {
+		$ele_value = $elementObject->getVar('ele_value');
 		$ele_value = is_array($ele_value) ? $ele_value : array();
 		$shapeElement = isset($ele_value['shape_element']) ? _getElementObject($ele_value['shape_element']) : false;
 		if (!$shapeElement OR !elementTypeIsOrExtends($shapeElement, 'mapShape')) {
@@ -371,18 +381,29 @@ class formulizeMapShapeAreaElementHandler extends formulizeElementsHandler {
 	function loadValue($element, $value, $entry_id) {
 		$ele_value = $element->getVar('ele_value');
 		$ele_value = is_array($ele_value) ? $ele_value : array();
-		$ele_value['size'] = $value;
+		// the size worked out again while the entry is being changed, if it has been, or else the one saved
+		list($inProgress, $inProgressSize) = formulize_inProgressValue($element, $entry_id);
+		$ele_value['size'] = $inProgress ? $inProgressSize : $value;
 		return $ele_value;
 	}
 
 	/**
-	 * The size, with its unit, as text. A new entry, or one saved before this element existed, says it will be worked out.
+	 * The size, with its unit, as text. A new entry says it will be worked out, until its shape is drawn, when the size is
+	 * worked out from the shape on the page (see formulize_formulaCanRunInNewEntry()).
 	 */
 	function render($ele_value, $caption, $markupName, $isDisabled, $element, $entry_id, $screen, $owner) {
 		$ele_value = array_merge($this->getDefaultEleValue(), is_array($ele_value) ? $ele_value : array());
 		$size = isset($ele_value['size']) ? $ele_value['size'] : '';
-		if ($entry_id == 'new' OR $size === '' OR $size === null) {
-			$text = $entry_id == 'new' ? _formulize_VALUE_WILL_BE_CALCULATED_AFTER_SAVE : '';
+		$sizeWillBeWorkedOut = false;
+		if ($entry_id == 'new') {
+			// loadValue() doesn't read a new entry's size from the page, so it's read here
+			list($sizeWillBeWorkedOut, $size) = formulize_inProgressValue($element, $entry_id);
+			$sizeWillBeWorkedOut = !$sizeWillBeWorkedOut;
+		}
+		if ($sizeWillBeWorkedOut) {
+			$text = _formulize_VALUE_WILL_BE_CALCULATED_AFTER_SAVE;
+		} elseif ($size === '' OR $size === null) {
+			$text = '';
 		} else {
 			$text = self::formatSize($size, $ele_value);
 		}

@@ -560,7 +560,7 @@ if($frid) {
 	$notUpdatedForms = array_diff($formulize_allWrittenFids, $formsUpdatedInFramework);
 	foreach($notUpdatedForms as $thisFid) {
 		$formObject = $form_handler->get($thisFid, true); // true causes all elements to be gathered, including ones that are not displayed to the users
-		if(array_search("derived", $formObject->getVar('elementTypes'))) {
+		if(formulize_formHasDerivedValues($formObject)) {
 			foreach($formulize_allWrittenEntryIds[$thisFid] as $thisEntry) {
 				formulize_updateDerivedValues($thisEntry, $thisFid);
 			}

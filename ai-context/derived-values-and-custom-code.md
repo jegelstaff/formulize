@@ -30,7 +30,7 @@ A template screen's code is different. It's in `templates/screens/<theme>/<sid>/
 
 ## How a derived value is stored
 
-**Some element types supply their own formula,** built from the element's settings rather than read from a file. The size of an area (`mapShapeArea`) is one. They're worked out with the derived values, so code that asks whether a form has derived values must ask `formulize_formHasDerivedValues()`, not look for the `derived` type. `formulize_elementTypesThatSupplyDerivedValueFormulas()` lists them.
+**An element type's values come from a formula when its handler has a `derivedValueFormula($elementObject)` method.** Derived value elements return the code in their file. Other types build theirs from the element's settings, as the size of an area (`mapShapeArea`) does. They're all worked out together. Code that asks whether an element's value comes from a formula should ask `formulize_elementTypeHasFormula()`, and for a whole form `formulize_formHasDerivedValues()`, rather than look for the `derived` type. `formulize_elementFormula()` gives the formula.
 
 A derived value is written to the entry's column in the data table, like any other value. Lists read that stored value, and nothing calculates it when a list is drawn. So **a changed formula changes nothing on screen until the values are recomputed.** The exception is the `debugDerivedValues` module preference, which recomputes on every query.
 
@@ -44,6 +44,7 @@ Values are only calculated while `$GLOBALS['formulize_forceDerivedValueUpdate']`
 - **In code:** `formulize_updateDerivedValues($entry_id_or_filter, $fid, $frid)`.
 - **For a whole form:** the derived element's admin page has an update button. It calls the `update_derived_value` op in `formulize_xhr_responder.php` in batches of 50, until a batch comes back empty.
 - **After a default value is applied:** `formulize_getFormsWithDependentDerivedValues()` finds the forms with formulas that refer to an element, for the same batched update.
+- **While an entry is open:** the elements a formula uses govern it like a condition, so changing one redraws it with a value worked out from what's on the page. Nothing is written. An existing entry recomputes from its saved values, with the page's values in their place. A new entry has nothing saved, so `formulize_updateDerivedValues()` works its formulas out in an empty entry, and `formulize_calcDerivedColumns()` runs only those whose variables are all elements on their own form (`formulize_formulaCanRunInNewEntry()`), and never writes the entry. A variable whose element isn't on the page is blank, as it is in conditions. A formula that uses metadata or another form's elements says it will be worked out after the save. `formulize_formulaInputs()` decides which variables a formula uses, for this, for the conditions, and for the wrapper function.
 
 A recompute through a relationship also recomputes every derived value in the connected forms, so it runs every one of those formulas. One that fatals stops the whole batch.
 

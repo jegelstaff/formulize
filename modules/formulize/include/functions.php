@@ -7489,7 +7489,7 @@ function formulize_gatherFilterOptions($elementObject, $element_identifier, $met
 									$likeTerm = formulize_db_escape(str_replace(array("\\", "%", "_"), array("\\\\", "\\%", "\\_"), (string) $term));
 									foreach($linked_columns as $linkedColumn) {
 											$linkedColumnObject = $element_handler->get($linkedColumn);
-											if(!$linkedColumnObject OR $linkedColumnObject->isLinked OR $linkedColumnObject->getVar('ele_type') == 'derived') {
+											if(!$linkedColumnObject OR $linkedColumnObject->isLinked OR formulize_elementTypeHasFormula($linkedColumnObject)) {
 													$termMatches = array();
 													break;
 											}
@@ -10632,6 +10632,7 @@ function getHTMLForList($value, $handle, $entryId, $deDisplay=0, $textWidth=200,
     }
     $fid = $cachedFormIds[$handle];
     $element_type = $cached_object_type[$handle];
+    $valueComesFromFormula = formulize_elementTypeHasFormula((string) $element_type); // nobody types it, so it has no edit icon
     $useList = ($countOfValue > 1 && !$deDisplay);
     if ($useList) {
         $output .= '<ul class="main-cell-list">';
@@ -10673,7 +10674,7 @@ function getHTMLForList($value, $handle, $entryId, $deDisplay=0, $textWidth=200,
             }
         }
         $thisEntryId = isset($localIds[$valueId]) ? $localIds[$valueId] : $entryId;
-        if ($counter == 1 AND $deDisplay AND $element_type != 'derived') {
+        if ($counter == 1 AND $deDisplay AND !$valueComesFromFormula) {
            $output .= '<div class="formulize-display-element-edit-icon"><a class="de-edit-icon" href="" onclick="renderElement(\''.$handle.'\', '.$cachedElementIds[$handle].', '.$thisEntryId.', '.$fid.',0,'.$deInstanceCounter.');return false;"></a></div><div class="formulize-display-element-contents">';
         }
 				if ("date" == $element_type) {
@@ -10698,10 +10699,10 @@ function getHTMLForList($value, $handle, $entryId, $deDisplay=0, $textWidth=200,
         $output .= '</ul>';
     }
 		// if there were no values, still need to draw the edit icon container if applicable
-		if($counter == 1 AND $deDisplay AND $element_type != 'derived') {
+		if($counter == 1 AND $deDisplay AND !$valueComesFromFormula) {
 			$output .= '<div class="formulize-display-element-edit-icon"><a class="de-edit-icon" href="" onclick="renderElement(\''.$handle.'\', '.$cachedElementIds[$handle].', '.$entryId.', '.$fid.',0,'.$deInstanceCounter.');return false;"></a></div><div class="formulize-display-element-contents">';
 		}
-		if ($deDisplay AND $element_type != 'derived') {
+		if ($deDisplay AND !$valueComesFromFormula) {
 			$output .= '</div>';
 		}
         $output .= "</div>";
@@ -11566,26 +11567,75 @@ function formulize_columnListScript() {
 
 
 /**
- * The element types, besides derived value elements, whose values are worked out by a formula that the type writes from
- * each element's settings, with a static derivedValueFormula($ele_value) method on its handler. They are worked out with
- * the derived values, so they're kept up to date by every save, and recomputed by the same Update button.
- * @return array The element types.
+ * Whether an element type's values are worked out by a formula, rather than typed in. A type says so by having a
+ * derivedValueFormula($elementObject) method on its handler. A derived value element's formula is the code someone wrote
+ * for it, and other types write theirs from the element's settings, as the size of an area does. Their values are worked
+ * out together, whenever an entry is saved, and nobody types them. See ai-context/derived-values-and-custom-code.md.
+ * @param string|object $type An element type, or an element object.
+ * @return bool
  */
-function formulize_elementTypesThatSupplyDerivedValueFormulas()
+function formulize_elementTypeHasFormula($type)
 {
-	return array('mapShapeArea');
+	static $answers = array();
+	if (is_object($type)) {
+		$type = $type->getVar('ele_type');
+	}
+	$type = (string) $type;
+	if (!isset($answers[$type])) {
+		$answers[$type] = false;
+		if (preg_match('/^[a-zA-Z0-9_]+$/', $type) AND file_exists(XOOPS_ROOT_PATH . '/modules/formulize/class/' . $type . 'Element.php')) {
+			$typeHandler = xoops_getmodulehandler($type . 'Element', 'formulize', true);
+			$answers[$type] = (is_object($typeHandler) AND method_exists($typeHandler, 'derivedValueFormula'));
+		}
+	}
+	return $answers[$type];
 }
 
 /**
- * Whether a form has elements whose values are worked out when its entries are saved: derived value elements, or
- * elements of a type that supplies its own formula, such as the size of an area.
+ * The formula that works out an element's value, from its type's handler. See formulize_elementTypeHasFormula().
+ * @param object $elementObject The element.
+ * @return string The formula, or an empty string when the element's type has none, or there is nothing to work out.
+ */
+function formulize_elementFormula($elementObject)
+{
+	if (!is_object($elementObject) OR !formulize_elementTypeHasFormula($elementObject)) {
+		return '';
+	}
+	$typeHandler = xoops_getmodulehandler($elementObject->getVar('ele_type') . 'Element', 'formulize');
+	return strval($typeHandler->derivedValueFormula($elementObject));
+}
+
+/**
+ * An element's value from the values on the page, while an entry is being changed and the element is redrawn. A formula's
+ * value is put there when it's worked out again, by formulize_updateDerivedValues().
+ * @param object $elementObject The element.
+ * @param int|string $entryId The entry, or 'new'.
+ * @return array Whether there is a value, and the value, which can be null.
+ */
+function formulize_inProgressValue($elementObject, $entryId)
+{
+	$handle = $elementObject->getVar('ele_handle');
+	if (isset($GLOBALS['formulize_asynchronousFormDataInAPIFormat'][$entryId]) AND is_array($GLOBALS['formulize_asynchronousFormDataInAPIFormat'][$entryId])
+		AND array_key_exists($handle, $GLOBALS['formulize_asynchronousFormDataInAPIFormat'][$entryId])) {
+		return array(true, $GLOBALS['formulize_asynchronousFormDataInAPIFormat'][$entryId][$handle]);
+	}
+	return array(false, null);
+}
+
+/**
+ * Whether a form has elements whose values are worked out by a formula when its entries are saved, such as derived
+ * values and the size of an area. See formulize_elementTypeHasFormula().
  * @param object $formObject The form, gathered with all its elements.
  * @return bool
  */
 function formulize_formHasDerivedValues($formObject)
 {
-	$types = array_merge(array('derived'), formulize_elementTypesThatSupplyDerivedValueFormulas());
-	return count(array_intersect($types, (array) $formObject->getVar('elementTypes'))) > 0;
+	foreach (array_unique((array) $formObject->getVar('elementTypes')) as $type) {
+		if (formulize_elementTypeHasFormula($type)) {
+			return true;
+		}
+	}
+	return false;
 }
 
 /**
@@ -11618,7 +11668,18 @@ function formulize_updateDerivedValues($entry_id_or_filter, $fid, $frid=0) {
 		$GLOBALS['formulize_forceDerivedValueUpdate'] = true;
 		$unsetDerivedValueIsRequired = true;
 	}
-	gatherDataset($fid, filter: $entry_id_or_filter, frid: $frid);
+	if($entry_id_or_filter === 'new') {
+		// a new entry has nothing saved to gather, so its formulas are worked out in an empty entry, from the values on the
+		// page, which the formulas read first. Nothing is connected to it yet, so the relationship doesn't come into it.
+		$metadata = gatherDerivedValueFieldMetadata($fid, array());
+		$entry = array();
+		foreach(array_keys($metadata) as $formHandle) {
+			$entry[$formHandle]['new'] = array();
+		}
+		formulize_calcDerivedColumns($entry, $metadata, 0, $fid);
+	} else {
+		gatherDataset($fid, filter: $entry_id_or_filter, frid: $frid);
+	}
 	if($unsetDerivedValueIsRequired) {
 		unset($GLOBALS['formulize_forceDerivedValueUpdate']);
 	}
@@ -11628,21 +11689,21 @@ function formulize_updateDerivedValues($entry_id_or_filter, $fid, $frid=0) {
 
 /**
  * Find the forms - this element's own form, plus any form connected to it through the primary relationship - that
- * contain derived value elements whose formula references the given element. A formula "references" the element if
+ * contain elements whose formula references the given element, such as derived values (see formulize_elementTypeHasFormula()).
+ * A formula "references" the element if
  * it contains the element's handle written as $handle, 'handle' or "handle". Used to offer a targeted, user-triggered
  * "recompute derived values" step after an element's default value has been applied to existing entries (recomputing
  * can be expensive, so it is kept separate from the apply operation and batched, like the derived value element's own
  * "update all entries" feature).
  *
  * @param object $element The element whose handle we are looking for references to
- * @return array Map of form id => form title, for the forms that have at least one dependent derived value element
+ * @return array Map of form id => form title, for the forms that have at least one element with a dependent formula
  */
 function formulize_getFormsWithDependentDerivedValues($element) {
     if(!is_object($element)) { return array(); }
     $handle = $element->getVar('ele_handle');
     if(!$handle) { return array(); }
 
-    global $xoopsDB;
     $form_handler = xoops_getmodulehandler('forms', 'formulize');
     $element_handler = xoops_getmodulehandler('elements', 'formulize');
     $framework_handler = xoops_getmodulehandler('frameworks', 'formulize');
@@ -11663,24 +11724,19 @@ function formulize_getFormsWithDependentDerivedValues($element) {
     $candidateFids = array_keys($candidateFids);
     if(empty($candidateFids)) { return array(); }
 
-    // a derived formula references the element if it contains $handle (not part of a longer name), 'handle' or "handle"
+    // a formula references the element if it contains $handle (not part of a longer name), 'handle' or "handle"
     $quotedHandle = preg_quote($handle, '/');
     $referencePattern = '/\$' . $quotedHandle . '(?![A-Za-z0-9_])|\'' . $quotedHandle . '\'|"' . $quotedHandle . '"/';
 
     $dependentForms = array();
-    $derivedSql = "SELECT ele_id, id_form FROM ".$xoopsDB->prefix("formulize")." WHERE id_form IN (".implode(',', array_map('intval', $candidateFids)).") AND ele_type='derived'";
-    if($derivedRes = $xoopsDB->query($derivedSql)) {
-        while($derivedRow = $xoopsDB->fetchArray($derivedRes)) {
-            if(isset($dependentForms[$derivedRow['id_form']])) { continue; } // this form already qualifies
-            // the derived element is instantiated as a formulizeDerivedElement, whose getVar('ele_value') transparently
-            // loads the formula (which lives in a code/derived_<handle>.php file) into element [0] for us
-            $derivedElement = $element_handler->get($derivedRow['ele_id']);
-            if(!is_object($derivedElement)) { continue; }
-            $ele_value = $derivedElement->getVar('ele_value');
-            $formula = isset($ele_value[0]) ? strval($ele_value[0]) : '';
+    foreach($candidateFids as $candidateFid) {
+        if(!$formObject = $form_handler->get($candidateFid, true)) { continue; } // true includes the elements no one is shown
+        foreach((array) $formObject->getVar('elementTypes') as $formulaElementId => $formulaElementType) {
+            if(!formulize_elementTypeHasFormula($formulaElementType)) { continue; }
+            $formula = formulize_elementFormula($element_handler->get($formulaElementId));
             if($formula AND preg_match($referencePattern, $formula)) {
-                $formObject = $form_handler->get($derivedRow['id_form']);
-                $dependentForms[$derivedRow['id_form']] = is_object($formObject) ? $formObject->getVar('title') : $derivedRow['id_form'];
+                $dependentForms[$candidateFid] = $formObject->getVar('title');
+                break; // this form qualifies
             }
         }
     }

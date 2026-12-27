@@ -3608,8 +3608,8 @@ function compileGoverningElementsForConditionalElements($conditionalElements, $e
 			foreach($theseGoverningElements as $governingElementKey=>$thisGoverningElement) {
 				$elementObject = $element_handler->get($thisGoverningElement);
 				if(is_object($elementObject)) {
-					if($elementObject->getVar('ele_type') == "derived") {
-						unset($conditionalElements[$handle][$governingElementKey]); // derived value elements have no DOM instantiation that we can latch onto, so skip them...we should find a way to update them with the current state of the form maybe??
+					if(formulize_elementTypeHasFormula($elementObject)) {
+						unset($conditionalElements[$handle][$governingElementKey]); // elements whose values come from formulas, such as derived values, have no DOM instantiation that we can latch onto, so skip them...we should find a way to update them with the current state of the form maybe??
 						continue;
 					}
 					$governingElements1 = _compileGoverningElements($entries, $elementObject, $handle);
