@@ -1798,16 +1798,18 @@ function dataExtraction($frame, $form, $filter, $andor, $scope, $limitStart, $li
 	formulize_benchmark("Before query");
 
 	if (count((array) $linkformids) > 1) { // AND $dummy=="never") { // when there is more than 1 joined form, we can get an exponential explosion of records returned, because SQL will give you all combinations of the joins, so we create a series of queries that will each handle the main form plus one of the linked forms, then we put all the data together into a single result set below
-		$timestamp = str_replace(".", "", microtime(true));
+		// The name has to be different for every query, since two requests can get here at the same moment. The queries say REPLACEWITHTIMESTAMP
+		// where it goes, including the ones already waiting in export files.
+		$tempTableId = formulize_uniqueId();
 		if (!$sortIsOnMain OR $ownerGroupsSortSelect OR $creatorEmailSortSelect OR $profileSortSelect) {
-			$createTableSQL = "CREATE TABLE " . DBPRE . "formulize_temp_extract_$timestamp ( `mastersort` BIGINT(11), `throwaway_sort_values` text, `entry_id` BIGINT(11), PRIMARY KEY (`mastersort`), INDEX i_entry_id (`entry_id`) ) ENGINE=InnoDB;"; // when the sort is not on the main form, then we are including a special field in the select statement that we sort it by, so that the order is correct, and so it has to have a place to get inserted here
+			$createTableSQL = "CREATE TABLE " . DBPRE . "formulize_temp_extract_$tempTableId ( `mastersort` BIGINT(11), `throwaway_sort_values` text, `entry_id` BIGINT(11), PRIMARY KEY (`mastersort`), INDEX i_entry_id (`entry_id`) ) ENGINE=InnoDB;"; // when the sort is not on the main form, then we are including a special field in the select statement that we sort it by, so that the order is correct, and so it has to have a place to get inserted here
 		} else {
-			$createTableSQL = "CREATE TABLE " . DBPRE . "formulize_temp_extract_$timestamp ( `mastersort` BIGINT(11), `entry_id` BIGINT(11), PRIMARY KEY (`mastersort`), INDEX i_entry_id (`entry_id`) ) ENGINE=InnoDB;";
+			$createTableSQL = "CREATE TABLE " . DBPRE . "formulize_temp_extract_$tempTableId ( `mastersort` BIGINT(11), `entry_id` BIGINT(11), PRIMARY KEY (`mastersort`), INDEX i_entry_id (`entry_id`) ) ENGINE=InnoDB;";
 		}
 		//print $createTableSQL.'<br>';
 		if ($createTableRes = $xoopsDB->queryF($createTableSQL)) {
-			//print str_replace("REPLACEWITHTIMESTAMP", $timestamp, $masterQuerySQL).'<br>';
-			$gatherIdsRes = $xoopsDB->queryF(str_replace("REPLACEWITHTIMESTAMP", $timestamp, $masterQuerySQL));
+			//print str_replace("REPLACEWITHTIMESTAMP", $tempTableId, $masterQuerySQL).'<br>';
+			$gatherIdsRes = $xoopsDB->queryF(str_replace("REPLACEWITHTIMESTAMP", $tempTableId, $masterQuerySQL));
 		} else {
 			print "Failed to create temp table, with this SQL: $createTableSQL<br>Error: " . $xoopsDB->error();
 			exit();
@@ -1816,7 +1818,7 @@ function dataExtraction($frame, $form, $filter, $andor, $scope, $limitStart, $li
 		// PERFORM PRE-PREPREPARED QUERIES FOR AN EXPORT
 		if (isset($exportOverrideQueries[2])) {
 			for ($i = 2; $i < count((array) $exportOverrideQueries); $i++) {
-				$sql = str_replace("REPLACEWITHTIMESTAMP", $timestamp, $exportOverrideQueries[$i]);
+				$sql = str_replace("REPLACEWITHTIMESTAMP", $tempTableId, $exportOverrideQueries[$i]);
 				$linkQueryRes[] = $xoopsDB->query($sql);
 			}
 			// PERFORM NORMAL QUERIES FOR NORMAL OPERATION
@@ -1839,8 +1841,8 @@ function dataExtraction($frame, $form, $filter, $andor, $scope, $limitStart, $li
 				}
 				$linkQuery .= ", f$linkId.entry_id"; // and then in the order they were made, see above
 				if ($resultOnly !== 'bypass') {
-					//print str_replace("REPLACEWITHTIMESTAMP",$timestamp,$linkQuery).'<br>';
-					$linkQueryRes[] = $xoopsDB->query(str_replace("REPLACEWITHTIMESTAMP", $timestamp, $linkQuery));
+					//print str_replace("REPLACEWITHTIMESTAMP",$tempTableId,$linkQuery).'<br>';
+					$linkQueryRes[] = $xoopsDB->query(str_replace("REPLACEWITHTIMESTAMP", $tempTableId, $linkQuery));
 				}
 				if (isset($GLOBALS['formulize_setQueryForExport'])) {
 					$GLOBALS['formulize_queryForExport'] .= " -- SEPARATOR FOR EXPORT QUERIES -- " . $linkQuery;
@@ -1848,7 +1850,7 @@ function dataExtraction($frame, $form, $filter, $andor, $scope, $limitStart, $li
 				$firstTimeGetAllMainFields = ""; // only get the main fields in the first query, because we don't need to gather all that data again and again and again
 			}
 		}
-		$dropRes = $xoopsDB->queryF("DROP TABLE " . DBPRE . "formulize_temp_extract_$timestamp");
+		$dropRes = $xoopsDB->queryF("DROP TABLE " . DBPRE . "formulize_temp_extract_$tempTableId");
 		$resultData = array('results' => $linkQueryRes, 'fid' => $fid, 'frid' => $frid, 'linkFids' => $linkformids, 'isUserTableForm' => $isUserTableForm, 'filterElements' => $filterElements);
 	} else {
 		if ($resultOnly !== 'bypass') {

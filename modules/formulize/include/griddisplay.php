@@ -186,7 +186,8 @@ function displayGrid($fid, $entry_id, $rowcaps, $colcaps, $title="", $orientatio
 	if($headingAtSide) {
 		$gridContents[0] = $title;
 	}
-	print "<div class=\"$gridClasses\"$gridAria style=\"--formulize-grid-data-columns: $dataColumnCount;\">\n";
+	// data-formulize-grid, and data-formulize-grid-element on the cells, are for redrawGridAroundFields() in conditional.js
+	print "<div class=\"$gridClasses\" data-formulize-grid=\"$gridDomId\"$gridAria style=\"--formulize-grid-data-columns: $dataColumnCount;\">\n";
 
 	// draw the column caption band
 	if($showColumnHeaderRow) {
@@ -238,10 +239,9 @@ function displayGrid($fid, $entry_id, $rowcaps, $colcaps, $title="", $orientatio
 			} elseif($orientation == "vertical") {
 				$class = "even";
 			}
-			print "<div class=\"formulize-grid__cell $class\" role=\"cell\">\n";
 			// a grid with no starting element, or with more cells than the form has elements after its start, has cells with nothing in them
 			if(!isset($element_ids_query[$ele_index])) {
-				print "</div>\n";
+				print "<div class=\"formulize-grid__cell $class\" role=\"cell\">\n</div>\n";
 				$ele_index++;
 				continue;
 			}
@@ -254,10 +254,9 @@ function displayGrid($fid, $entry_id, $rowcaps, $colcaps, $title="", $orientatio
 				$form_ele = $deReturnValue;
 				$isDisabled = false;
 			}
-			if(is_object($form_ele)) {
-				$renderedCell = $form_ele->render();
-				print formulize_gridCellLabel($elementInGridId, $renderedCell).$renderedCell;
-			}
+			$renderedCell = is_object($form_ele) ? $form_ele->render() : '';
+			print "<div class=\"formulize-grid__cell $class\" data-formulize-grid-element=\"".intval($elementInGridId)."\"".formulize_gridCellVersionAttribute("de_{$idForm}_{$entry_id}_{$elementInGridId}", $renderedCell)." role=\"cell\">\n";
+			print formulize_gridCellLabel($elementInGridId, $renderedCell).$renderedCell;
 			print "</div>\n";
 			catalogueGridElement($elementInGridId, $entry_id, $elementObject, $form_ele, $prevEntry, $screen);
 			$ele_index++;
@@ -312,11 +311,15 @@ function catalogueGridElement($elementId, $entry_id, $containingGridElementIdOrO
 	$containerElementMarkupName = "de_{$fid}_{$entry_id}_{$gridElementObject->getVar('ele_id')}";
 	$GLOBALS['elementsInGridsAndTheirContainers'][$elementId] = $containerElementMarkupName;
 	$gridDisplayConditions = $gridElementObject->getVar('ele_filtersettings');
+	$gridHasDisplayConditions = (isset($gridDisplayConditions[0]) AND is_array($gridDisplayConditions[0]) AND count($gridDisplayConditions[0]) > 0);
+	if($formObjectPreppedForRender === null) {
+		// the grid is hidden, so nothing in it was drawn, and this is what catalogues what the element depends on. Its options are catalogued by the disembodied render below.
+		elementIsAllowedForUserInEntry($elementInGridObject, $entry_id, renderedElementMarkupName: $elementInGridMarkupName, screen: $screen);
+	}
 	// setup validation javascript with conditional structure, if the containing grid has display conditions
-	if(isset($gridDisplayConditions[0]) AND is_array($gridDisplayConditions[0]) AND count($gridDisplayConditions[0]) > 0 ) {
+	if($gridHasDisplayConditions) {
 		catalogConditionalElement($elementInGridMarkupName, array_unique($gridDisplayConditions[0]), $screen);
 		makePlaceholderForConditionalElement($elementInGridObject, $entry_id, $prevEntry, $screen); // don't actually put the placeholder into the form being compiled, because the containing grid is all we need. Just need to do book keeping for JS.
-		removeFromConditionalCatalogue($elementInGridMarkupName); // only need to be in for generating the JS, otherwise, we don't want them here so that they don't add unnecessary complexity to the conditional event processing JS, since it's their container that matters for events.
 	// or setup validation JS from the object we just rendered
 	} elseif(is_object($formObjectPreppedForRender)) {
 		if($js = $formObjectPreppedForRender->renderValidationJS()) {
@@ -329,11 +332,62 @@ function catalogueGridElement($elementId, $entry_id, $containingGridElementIdOrO
 			$GLOBALS['formulize_renderedElementsValidationJS'][strval($GLOBALS['formulize_thisRendering'] ?? '')][$elementInGridMarkupName] = wrapValidationJSInPresenceCheck($js, $markupName, $elementId);
 		}
 	}
+	// everything the element depends on has been catalogued now, by drawing it or by the disembodied render. displayForm() can leave a single handle here.
+	$governingElements = (array) ($GLOBALS['formulize_renderedElementHasConditions'][$elementInGridMarkupName] ?? array());
+	if($gridHasDisplayConditions) {
+		removeFromConditionalCatalogue($elementInGridMarkupName); // only need to be in for generating the JS, otherwise, we don't want them here so that they don't add unnecessary complexity to the conditional event processing JS, since it's their container that matters for events.
+	}
 	// catalogue the containing grid as conditional, if this element has disabled conditions, so that the grid will re-render if the disabled conditions for this element change
 	$elementInGridDisabledConditions = $elementInGridObject->getVar('ele_disabledconditions');
 	if(isset($elementInGridDisabledConditions[0]) AND is_array($elementInGridDisabledConditions[0]) AND count($elementInGridDisabledConditions[0]) > 0 ) {
 		catalogConditionalElement($containerElementMarkupName, array_unique($elementInGridDisabledConditions[0]), $screen);
 	}
+	// catalogue the containing grid against everything else that what's in it depends on: whatever this element depends on, and any
+	// { } references in the grid's captions. Then it's redrawn when those change, without losing what's been entered in it. See
+	// redrawGridAroundFields() in conditional.js. And if the grid is hidden, those values are sent when it appears, so it's right from the start.
+	$governingElements = array_unique(array_merge($governingElements, formulize_gridCaptionReferences($gridElementObject)));
+	if(count($governingElements) > 0) {
+		catalogConditionalElement($containerElementMarkupName, $governingElements, $screen, true);
+	}
+}
+
+/**
+ * When what's in a grid cell depends on the values of other elements, such as the options in a linked list with a filter, mark the cell with a
+ * fingerprint of what's in it. When the grid is redrawn, the page keeps what's been entered in the cell unless this has changed. Cells with only
+ * display conditions, or none, don't get one, so what's been entered in them is always kept. That's the same difference catalogConditionalElement()
+ * makes for elements that aren't in a grid. Call this after the element has been drawn, since that's what catalogues it.
+ * @param string $elementInGridMarkupName The element's markup name, ie: de_FID_ENTRYID_ELEMENTID
+ * @param string $renderedCell What's in the cell
+ * @return string An HTML attribute with a leading space, or an empty string
+ */
+function formulize_gridCellVersionAttribute($elementInGridMarkupName, $renderedCell) {
+	if(($GLOBALS['formulize_elementIsSimpleDisplayCondition'][$elementInGridMarkupName] ?? true) !== false) {
+		return '';
+	}
+	// an autocomplete's options go in a file with a new name each time, so its fingerprint goes by what's in the file
+	$renderedCell = preg_replace_callback('/formulize_(linked)?Options_\d+/', function($match) {
+		$options = @file_get_contents(XOOPS_ROOT_PATH.'/cache/'.$match[0]);
+		return $options ? md5(str_replace($match[0], '', $options)) : '';
+	}, $renderedCell);
+	return ' data-formulize-cell-version="'.md5($renderedCell).'"';
+}
+
+/**
+ * Find the elements that a grid's row and column captions refer to with { } references
+ * @param object $gridElementObject The grid
+ * @return array The handles of the elements
+ */
+function formulize_gridCaptionReferences($gridElementObject) {
+	$ele_value = $gridElementObject->getVar('ele_value');
+	$handles = array();
+	if(preg_match_all('/\{([^{}]+)\}/', $ele_value[1].','.$ele_value[2], $references)) {
+		foreach($references[1] as $reference) {
+			if($referenceElementObject = _getElementObject($reference)) {
+				$handles[] = $referenceElementObject->getVar('ele_handle');
+			}
+		}
+	}
+	return $handles;
 }
 
 // THIS FUNCTION TAKES THE ELE_VALUE SETTINGS FOR A GRID AND RETURNS ALL THE NECESSARY PARAMS READY FOR PASSING TO THE DISPLAYGRID FUNCTION

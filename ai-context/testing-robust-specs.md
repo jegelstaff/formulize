@@ -10,6 +10,14 @@ Race conditions are hidden on some machines and show up on others, and they usua
 
 Don't run specs repeatedly to build confidence. CI is the real check.
 
+## Know what the page will show
+
+**Don't guess how Formulize behaves. Look it up.** When a step or an assertion depends on what a page shows by default, such as a list's columns, a label or which button is there, find the code that decides it, or a spec that already relies on it, before you write the line. If you notice that you're assuming something, look it up then, rather than listing it as a risk when you finish.
+
+**A new form's list shows only its principal identifier,** which is the first element with data that was added. A value in any other element is saved, but it isn't on the page. To check other elements in a list, first choose them under **Default Columns** on the form's Settings tab. See [displayEntries()](formulize-module-overview.md#displayentries) for how the columns are chosen.
+
+**Before checking that something isn't there, check that the place it would be is.** `not.toContainText()` on a row passes when the value is missing, and also when its whole column is. So check that the column's heading is showing first.
+
 ## Playwright against the browser UI
 
 The Formulize admin UI does a lot of asynchronous work: AJAX saves, fades, accordions, token refreshes. Playwright can run its next action, or report a test as passing, before the page has caught up. The click happened and the animation ran, but the data was never written, or was written for only some groups. The test goes green and leaves bad state that surfaces in a later test.

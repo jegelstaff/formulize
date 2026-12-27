@@ -6235,6 +6235,21 @@ function writeElementValue($formframe, $elementIdentifier, $entry, $value, $appe
 
 
 /**
+ * An id to put in the name of a file or table, so that no other request, and nothing else in this one, uses the same name.
+ *
+ * The time can't do this. As a string, microtime(true) is only precise to about a tenth of a millisecond, and requests that
+ * arrive together get the same one. If the order things were made in matters, put the time in the name as well as this.
+ *
+ * It's 14 characters, all 0 to 9 and a to f, so it can be part of a PHP variable name. Don't make it longer: a table name
+ * can't be over 64 characters, so the longer this is, the shorter a site's table prefix has to be.
+ *
+ * @return string The id
+ */
+function formulize_uniqueId() {
+    return bin2hex(random_bytes(7));
+}
+
+/**
  * This function reads all the files in a directory and deletes old ones
  * @param string $dir The directory to look in
  * @param string $filter Optional. A string that the filenames must contain. Non-matching files will be excluded. By default all files are included.
@@ -8979,7 +8994,7 @@ function formulize_includeEval($code, $execute=false, $globals=array(), $filterN
         foreach ($filterNames as $thisFilterName) {
             ${$thisFilterName} = $GLOBALS[$thisFilterName];
         }
-        $fileName = XOOPS_ROOT_PATH."/cache/formulize_includeEval_".microtime(true);
+        $fileName = XOOPS_ROOT_PATH."/cache/formulize_includeEval_".formulize_uniqueId();
         $fileHandle = fopen($fileName,"w");
         fwrite($fileHandle,"<?php \n global $".implode(", $",$globals).";\n");
         foreach ($codeParts as $thisCode) {

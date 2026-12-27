@@ -144,6 +144,22 @@ test.describe.serial('Sorting a list by a linked element on a connected form', (
 		await leavePage(page);
 	});
 
+	// The export runs in a request of its own, from the queries the list saved, and makes its own temporary table for them
+	test('with two connected forms, an export has every page, by the donors\' names', async ({ page }) => {
+		await login(page, 'admin');
+		await page.goto(listUrl());
+		await sortByDonor(page, 'ascending');
+		await expect(artifactCells(page)).toHaveText(FIRST_PAGE_A_TO_Z);
+
+		// what the Export button opens, and what its popup sends to make the file
+		const onclick = await page.locator('#formulize_exportButton').getAttribute('onclick');
+		const exportUrl = onclick.match(/showPop\('([^']+)'/)[1];
+		const exported = await (await page.request.post(exportUrl, { form: { metachoice: '0' } })).text();
+		const artifacts = [...exported.matchAll(/About the ([^",\r\n]+)/g)].map(match => match[1]);
+		expect(artifacts).toEqual([...FIRST_PAGE_A_TO_Z, ...SECOND_PAGE_A_TO_Z]);
+		await leavePage(page);
+	});
+
 	// afterAll rather than a trailing test(), because serial mode skips every test after a failure
 	test.afterAll(async ({ browser }) => {
 		const page = await browser.newPage();
