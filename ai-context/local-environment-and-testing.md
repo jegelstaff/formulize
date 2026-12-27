@@ -53,7 +53,27 @@ The e2e tests build a system in order and then check it, so what a spec needs de
 - **If a `03-validate-sequential/` or `04-appearance/` spec stopped partway:** it may not have put things back, so restore a snapshot before running anything else.
 - **To re-run a `01-setup/` spec:** restore the snapshot from just before it.
 - **To re-run `01-setup/` from 005:** restore `snap_after_001.sql`. 005 needs an installed system with no forms. If the Departments or Staff form already exists, its first test fails because the admin home shows an app accordion instead of "Create a new form". If their data tables exist, creating the forms fails with a "table already exists" error.
-- **To run everything from the start,** or if there's no snapshot to use: start from an uninstalled system.
+- **If there's no museum system to run a spec against:** start from the final state of a GitHub run, which takes a minute or two, not from the installer. See [Starting from a GitHub run](#starting-from-a-github-run).
+- **To run everything from the start,** or if there's nothing to restore: start from an uninstalled system.
+
+### Starting from a GitHub run
+
+Each environment in a CI run keeps the system as it was at the end, as an artifact named `final-state-<environment>`, for seven days. See [Reading the results](../docs/ci.md#reading-the-results). It's a finished museum system, so a spec in `02-validate/`, `03-validate-sequential/` or `04-appearance/` can run on it.
+
+1. Find a recent run on `master` that passed, and download the artifact into an empty folder. Choose the environment by the theme the spec will run on, and set `E2E_THEME` to match.
+
+   ```bash
+   gh run list --branch master --workflow "e2e test suite" --status success
+   gh run download <run id> -n final-state-mariadb-chromium-lyris -D /path/to/empty/folder
+   ```
+
+2. Make a separate checkout, such as a git worktree. Give it a `.env` with its own `COMPOSE_PROJECT_NAME`, `FORMULIZE_WEB_PORT` and `FORMULIZE_DB_PORT`, using ports that nothing else has. Never copy the files over a site that's in use.
+3. Copy the artifact's files over the checkout. They're laid out as in the repository.
+4. Run `git checkout -- modules/formulize/templates/screens`. The artifact has that run's copies of the default screen templates, and they'd replace the ones in your branch.
+5. Run `docker compose up -d`. MariaDB loads the dump from `docker/mariadb/seed/` only when its volume is new. Check with `docker compose ps` that your own containers started, because if a port was taken, another copy of Formulize may be what answers on it.
+6. If your branch has a higher `dbversion` than the run did, run the module update in the admin.
+
+Don't commit any of the files that came from the artifact.
 
 ### Starting from an uninstalled system
 

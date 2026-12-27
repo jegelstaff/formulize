@@ -56,6 +56,15 @@ In `include/formdisplay.php`. It works out which entry and elements to show, loa
 
 In `include/entriesdisplay.php`. The function has numbered `STAGE` comments that explain its operation, so read those before changing it. The stages cover deleting and cloning entries, deleting, saving and loading views, working out columns and scope, processing custom buttons, jumping to an entry if one was requested, gathering the data with `getData()`, and drawing the page with `drawInterface()`, `drawEntries()` and the list templates.
 
+**A new form's list has one column, however many elements the form has.** When neither the list screen nor a saved view says which columns to show, `getDefaultCols()` works them out from the form, and uses the first of these it finds:
+
+1. The columns chosen under **Default Columns** on the form's Settings tab, which is `headerlist` in the code.
+2. The principal identifier. The first element with data that's added to a form becomes this automatically, so nearly every form has one.
+3. Up to three required elements.
+4. The first three elements.
+
+If the list uses a relationship, the principal identifiers of the connected forms are added. With `frid=-1` in the address, a form's Default Columns are ignored in favour of its principal identifier.
+
 ---
 
 

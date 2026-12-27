@@ -80,6 +80,18 @@ test.describe.serial('Processing a queue through the Public API', () => {
 			await expect(page.getByRole('heading')).toContainText(caption);
 		}
 
+		// A new form's list shows only its principal identifier, the order, until its columns are chosen. The other two
+		// are what show that the items have run.
+		const settingsUrl = `/modules/formulize/admin/ui.php?page=form&fid=${fid}&aid=0&tab=settings`;
+		const listColumns = page.locator('select[name="headerlist[]"]');
+		await page.goto(settingsUrl);
+		await waitForAdminPageReady(page);
+		await listColumns.selectOption(['Order', 'Packed', 'Emailed'].map(label => ({ label })));
+		await saveAdminForm(page);
+		await page.goto(settingsUrl);
+		await waitForAdminPageReady(page);
+		await expect(listColumns.locator('option:checked')).toHaveText(['Order', 'Packed', 'Emailed']);
+
 		const proceduresUrl = `/modules/formulize/admin/ui.php?page=form&fid=${fid}&aid=0&tab=procedures`;
 		await page.goto(proceduresUrl);
 		await waitForAdminPageReady(page);
@@ -108,6 +120,10 @@ test.describe.serial('Processing a queue through the Public API', () => {
 		await saveAndCloseEntry(page);
 
 		await expect(orderRow(page)).toHaveCount(1);
+		// the columns have to be in the list, or not finding the words in the row would prove nothing
+		for (const caption of ['Packed', 'Emailed']) {
+			await expect(page.getByRole('columnheader').filter({ hasText: caption }).first()).toBeVisible();
+		}
 		await expect(orderRow(page)).not.toContainText(PACKED);
 		await expect(orderRow(page)).not.toContainText(EMAILED);
 	});
