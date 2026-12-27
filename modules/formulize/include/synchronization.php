@@ -343,7 +343,7 @@
             $metadata = $formulizeModule->getInfo();
             $syncGroupsInCommonLists['group_id_fields'] = $metadata['formulize_group_id_fields'];
             $syncGroupsInCommonLists['group_tables'] = $metadata['formulize_group_tables'];
-            $syncGroupsInCommonLists['group_id_embedded'] = $metadata['formulize_group_id_embedded'];
+            $syncGroupsInCommonLists['group_references'] = $metadata['formulize_group_references'];
         }
         return $syncGroupsInCommonLists;
     }

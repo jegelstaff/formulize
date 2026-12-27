@@ -802,9 +802,11 @@ class formulizePermHandler {
 
 	/**
 	 * Synchronize group references in a single element's settings using a group map.
-	 * For each group-based setting (ele_display, ele_disabled, ele_value[3], ele_value['formlink_scope']):
+	 * For each setting that names groups:
 	 *   - If a source group IS present, ensure all its target groups are also present
 	 *   - If a source group is NOT present, ensure none of its target groups are present
+	 *
+	 * Which settings those are is declared, see formulizeGroupReferences.
 	 *
 	 * This is the general utility for keeping group references in sync. Used by both
 	 * template group synchronization and the copy group permissions admin page.
@@ -819,95 +821,9 @@ class formulizePermHandler {
 		if (empty($groupMap)) {
 			return false;
 		}
-
 		include_once XOOPS_ROOT_PATH . '/modules/formulize/class/elements.php';
-
-		$ele_display = $element->getVar('ele_display');
-		$ele_disabled = $element->getVar('ele_disabled');
-		$ele_type = $element->getVar('ele_type');
-		$ele_value = $element->getVar('ele_value');
-		$modified = false;
-
-		// Synchronize a comma-delimited group string like ",5,12,15,"
-		$syncCommaDelimited = function($value) use ($groupMap) {
-			if (!is_string($value) || $value === "1" || $value === "0" || $value === "") {
-				return array($value, false);
-			}
-			$changed = false;
-			foreach ($groupMap as $sourceGroupId => $targetGroupIds) {
-				$sourcePresent = strstr($value, ",$sourceGroupId,") !== false;
-				foreach ($targetGroupIds as $targetGroupId) {
-					$targetPresent = strstr($value, ",$targetGroupId,") !== false;
-					if ($sourcePresent && !$targetPresent) {
-						$value .= "$targetGroupId,";
-						$changed = true;
-					} elseif (!$sourcePresent && $targetPresent) {
-						$value = str_replace(",$targetGroupId,", ",", $value);
-						$changed = true;
-					}
-				}
-			}
-			return array($value, $changed);
-		};
-
-		// Synchronize a plain comma-separated list like "5,12,15"
-		// An empty list means there's no limit, so when the last group is taken out, "none" is stored instead
-		$syncCommaSeparated = function($value) use ($groupMap) {
-			if (!is_string($value) || $value === "") {
-				return array($value, false);
-			}
-			$groups = explode(",", $value);
-			$changed = false;
-			foreach ($groupMap as $sourceGroupId => $targetGroupIds) {
-				$sourcePresent = in_array($sourceGroupId, $groups);
-				foreach ($targetGroupIds as $targetGroupId) {
-					$targetPresent = in_array($targetGroupId, $groups);
-					if ($sourcePresent && !$targetPresent) {
-						$groups[] = $targetGroupId;
-						$changed = true;
-					} elseif (!$sourcePresent && $targetPresent) {
-						$groups = array_values(array_diff($groups, array($targetGroupId)));
-						$changed = true;
-					}
-				}
-			}
-			return array(($groups ? implode(",", $groups) : "none"), $changed);
-		};
-
-		// Sync ele_display
-		list($newDisplay, $displayChanged) = $syncCommaDelimited($ele_display);
-		if ($displayChanged) {
-			$element->setVar('ele_display', $newDisplay);
-			$modified = true;
-		}
-
-		// Sync ele_disabled
-		list($newDisabled, $disabledChanged) = $syncCommaDelimited($ele_disabled);
-		if ($disabledChanged) {
-			$element->setVar('ele_disabled', $newDisabled);
-			$modified = true;
-		}
-
-		// Sync ele_value[3] for select-type elements
-		if (anySelectElementType($ele_type) && isset($ele_value[3])) {
-			list($newFilterGroups, $filterChanged) = $syncCommaSeparated($ele_value[3]);
-			if ($filterChanged) {
-				$ele_value[3] = $newFilterGroups;
-				$element->setVar('ele_value', $ele_value);
-				$modified = true;
-			}
-		}
-
-		// Sync ele_value['formlink_scope'] for checkbox elements
-		if (anyCheckboxElementType($ele_type) && isset($ele_value['formlink_scope'])) {
-			list($newScope, $scopeChanged) = $syncCommaSeparated($ele_value['formlink_scope']);
-			if ($scopeChanged) {
-				$ele_value['formlink_scope'] = $newScope;
-				$element->setVar('ele_value', $ele_value);
-				$modified = true;
-			}
-		}
-
-		return $modified;
+		return formulizeGroupReferences::changeGroupsInElement($element, function($groups) use ($groupMap) {
+			return formulizeGroupReferences::matchTargetsToSources($groups, $groupMap);
+		});
 	}
 }

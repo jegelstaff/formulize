@@ -36,6 +36,7 @@
 require_once XOOPS_ROOT_PATH.'/kernel/object.php';
 require_once XOOPS_ROOT_PATH.'/modules/formulize/include/functions.php';
 require_once XOOPS_ROOT_PATH . "/modules/formulize/class/elementReferences.php";
+require_once XOOPS_ROOT_PATH . "/modules/formulize/class/groupReferences.php";
 require_once XOOPS_ROOT_PATH . "/modules/formulize/class/elementHandleCode.php";
 require_once XOOPS_ROOT_PATH . "/modules/formulize/class/elementParameters.php";
 // NB userAccountElement.php is required at the BOTTOM of this file, not here. It declares classes that

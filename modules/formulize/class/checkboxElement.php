@@ -102,6 +102,13 @@ class formulizeCheckboxElement extends formulizeElement {
 #[AllowDynamicProperties]
 class formulizeCheckboxElementHandler extends formulizeBaseClassForListsElementHandler {
 
+	/**
+	 * Where linked checkboxes' ele_value names groups - see formulizeGroupReferences
+	 */
+	public static $eleValueGroupReferences = array(
+		'formlink_scope' => array('shape' => 'scope'),
+	);
+
     var $db;
     var $clickable; // used in formatDataForList
     var $striphtml; // used in formatDataForList

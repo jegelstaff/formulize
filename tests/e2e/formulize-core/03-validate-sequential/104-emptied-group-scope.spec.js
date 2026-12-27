@@ -10,8 +10,8 @@ import { startElement, finishElement, linkToSource } from '../01-setup/museum-fo
 // With no groups left, the element has to offer nothing. An empty scope means there's no limit, so it would offer everything.
 //
 // User lists and linked elements work out their options separately, and keep their scope in different settings, so there's one of each.
-// Display Settings can lose their last group the same way. No groups see the element then, or have it disabled, which is right, but
-// nothing is selected in the lists on the element's page, and it has to be possible to save them like that.
+// Display Settings can lose their last group the same way. No groups see the element then, or have it disabled, and the lists on the
+// element's page say so. Saving them with nothing selected means the same.
 //
 // The form and the group being copied on to are made for this, and deleted at the end.
 
@@ -126,14 +126,17 @@ test('their settings say so, and saving them again keeps it that way', async ({ 
 	await expectNewEntryToOffer(page, { people: [], collections: [] });
 });
 
-test('Display Settings with no groups left in them can be saved, and say so', async ({ page }) => {
-	await openElementSettings(page, NOTE, 'Display Settings');
-	await expect(displayGroups(page).locator('option:checked')).toHaveCount(0);
-	await expect(disabledGroups(page).locator('option:checked')).toHaveCount(0);
+test('Display Settings with no groups left in them say so, and so do ones saved with nothing selected', async ({ page }) => {
+	const expectNoGroups = async () => {
+		await openElementSettings(page, NOTE, 'Display Settings');
+		await expect(displayGroups(page).locator('option:checked')).toHaveText(['No groups']);
+		await expect(disabledGroups(page).locator('option:checked')).toHaveText(['Disable for no groups']);
+	};
+	await expectNoGroups();
+	await displayGroups(page).selectOption([]);
+	await disabledGroups(page).selectOption([]);
 	await saveAdminForm(page);
-	await openElementSettings(page, NOTE, 'Display Settings');
-	await expect(displayGroups(page).locator('option:checked')).toHaveText(['No groups']);
-	await expect(disabledGroups(page).locator('option:checked')).toHaveText(['Disable for no groups']);
+	await expectNoGroups();
 });
 
 test('and they offer options again when groups are chosen', async ({ page }) => {

@@ -424,14 +424,22 @@ $modversion['formulize_group_id_fields'] = array(
     "formulize_menu_permissions" => array('group_id')
 );
 
-// fields that are foreign keys to groups, but the record in the table is not about the group
-// so we would sync changes in this record, except for the group-related info, when we're only syncing groups in common
-// PROBLEM IS THERE ARE DIFFERENT METHODS FOR UNEARTHING THE DAMNED GROUP ID!
-// REPURPOSE THE MANAGEPERMISSIONS LOGIC FOR GETTING AT THE VALUES??
-$modversion['formulize_group_id_embedded'] = array(
-    "formulize"=>array("ele_value","ele_display","ele_disabled"),
-    "formulize_screen_listofentries"=>array("customactions"),
-    "formulize_saved_views"=>array("sv_pubgroups")
+// Settings that name groups inside a list or a serialized value, where the record is not about the group. Copying group
+// permissions, keeping entry groups the same as their template groups, and syncing only the groups in common all work
+// from this, through formulizeGroupReferences (class/groupReferences.php), which documents the shapes. What an element
+// type keeps in its own ele_value is declared on its handler, as a static $eleValueGroupReferences.
+$modversion['formulize_group_references'] = array(
+	'formulize' => array('key' => 'ele_id', 'columns' => array(
+		'ele_value' => array('shape' => 'per_type'),
+		'ele_display' => array('shape' => 'switch'),
+		'ele_disabled' => array('shape' => 'switch'),
+	)),
+	'formulize_screen_listofentries' => array('key' => 'sid', 'columns' => array(
+		'customactions' => array('shape' => 'button_groups'),
+	)),
+	'formulize_saved_views' => array('key' => 'sv_id', 'columns' => array(
+		'sv_pubgroups' => array('shape' => 'list'),
+	)),
 );
 
 /*

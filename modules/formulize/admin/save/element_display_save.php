@@ -79,7 +79,7 @@ if($element->isSystemElement == false OR $element->isUserAccountElement == true)
 		$elementObjectProperties[$property] = $value;
 	}
 
-	// nothing selected is the same as none. Copying permissions can take the last group out, and then nothing is selected when the page opens
+	// nothing selected is the same as none
 	if(empty($_POST['elements_ele_display']) OR $_POST['elements_ele_display'][0] == "none") {
 		$elementObjectProperties['ele_display'] = 0;
 	} else if($_POST['elements_ele_display'][0] == "all") {

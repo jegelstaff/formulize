@@ -381,6 +381,11 @@ jobs:
       if: ${{ matrix.php && !inputs.test_filter && !cancelled() && (success() || steps.setup.outcome == 'success') }}
       run: docker exec formulize-web-1 php /var/www/html/tests/menu_permissions_test.php
 
+    # Needs the application booted, for the declarations. It reads none of the system's settings and writes nothing.
+    - name: PHP integrity tests (groups that settings name)
+      if: ${{ matrix.php && !inputs.test_filter && !cancelled() && (success() || steps.setup.outcome == 'success') }}
+      run: docker exec formulize-web-1 php /var/www/html/tests/group_references_test.php
+
     # Also after the suite rather than before it, but for a different reason than the two above: it needs
     # nothing the museum system contains, but it does need the application booted to build element
     # objects at all, and the install happens in the setup specs. It reads and writes no data - every

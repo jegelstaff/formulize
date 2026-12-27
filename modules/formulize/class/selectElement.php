@@ -189,6 +189,13 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 			'describe' => 'a source mapping, which is removed'),
 	);
 
+	/**
+	 * Where a list's ele_value names groups - see formulizeGroupReferences. Inherited, as $eleValueReferences is.
+	 */
+	public static $eleValueGroupReferences = array(
+		ELE_VALUE_SELECT_LINK_LIMITGROUPS => array('shape' => 'scope'),
+	);
+
 	var $db;
 	var $clickable; // used in formatDataForList
 	var $striphtml; // used in formatDataForList
