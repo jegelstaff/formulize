@@ -56,6 +56,15 @@ In `include/formdisplay.php`. It works out which entry and elements to show, loa
 
 In `include/entriesdisplay.php`. The function has numbered `STAGE` comments that explain its operation, so read those before changing it. The stages cover deleting and cloning entries, deleting, saving and loading views, working out columns and scope, processing custom buttons, jumping to an entry if one was requested, gathering the data with `getData()`, and drawing the page with `drawInterface()`, `drawEntries()` and the list templates.
 
+**A new form's list has one column, however many elements the form has.** When neither the list screen nor a saved view says which columns to show, `getDefaultCols()` works them out from the form, and uses the first of these it finds:
+
+1. The columns chosen under **Default Columns** on the form's Settings tab, which is `headerlist` in the code.
+2. The principal identifier. The first element with data that's added to a form becomes this automatically, so nearly every form has one.
+3. Up to three required elements.
+4. The first three elements.
+
+If the list uses a relationship, the principal identifiers of the connected forms are added. With `frid=-1` in the address, a form's Default Columns are ignored in favour of its principal identifier.
+
 ---
 
 
@@ -161,7 +170,7 @@ $data = gatherDataset($fid, scope: $scope);
 
 Use `getValue()` and `getEntryIds()` to work with the result.
 
-**Two ways to build the query.** When the main form has one connected form or none, `dataExtraction()` runs one query, with every sort and filter in it. When it has more than one (`count($linkformids) > 1`), it puts the main form's entry ids into a temporary table, `formulize_temp_extract_<timestamp>`, in sorted order, then runs one query for each connected form, joined to that table and ordered by its `mastersort` column. Anything the temporary table can't hold, such as a sort on a connected form's field, has to be added to each connected form's own query, or it's lost. Adding a connection to a form can switch its lists from one way to the other, so a list can behave differently with no change to the list itself. Both ways end their ORDER BY with the connected form's entry id, because without it MariaDB and MySQL return an entry's connected entries in different orders, and the values in a cell follow that order. To see which way a list takes, log the queries. See [Trace a Query](coding-guidelines.md#trace-a-query).
+**Two ways to build the query.** When the main form has one connected form or none, `dataExtraction()` runs one query, with every sort and filter in it. When it has more than one (`count($linkformids) > 1`), it puts the main form's entry ids into a temporary table, `formulize_temp_extract_<random id>`, in sorted order, then runs one query for each connected form, joined to that table and ordered by its `mastersort` column. Anything the temporary table can't hold, such as a sort on a connected form's field, has to be added to each connected form's own query, or it's lost. Adding a connection to a form can switch its lists from one way to the other, so a list can behave differently with no change to the list itself. Both ways end their ORDER BY with the connected form's entry id, because without it MariaDB and MySQL return an entry's connected entries in different orders, and the values in a cell follow that order. To see which way a list takes, log the queries. See [Trace a Query](coding-guidelines.md#trace-a-query).
 
 ---
 

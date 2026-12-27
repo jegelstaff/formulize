@@ -78,7 +78,10 @@ function callCheckCondition(name, callHistory = []) {
 						var elementCurrentlyHidden = (window.document.getElementById('formulize-'+handle) !== null && window.document.getElementById('formulize-'+handle).style.display == 'none');
 						var shouldRender = false;
 						
-						if(data && data != '{NOCHANGE}') {
+						// a grid that's already showing is redrawn around its fields, whatever kind of condition it has
+						var gridIsDone = data && data != '{NOCHANGE}' && !elementCurrentlyHidden && redrawGridAroundFields(handle, data);
+						
+						if(data && data != '{NOCHANGE}' && !gridIsDone) {
 							if(isSimpleDisplayCondition) {
 								// For simple display conditions: only render if element is currently hidden
 								// Don't render if already visible to preserve user's work
@@ -143,6 +146,58 @@ function callCheckCondition(name, callHistory = []) {
 			callCheckCondition(deferredHandle, newCallHistory);
 		});
 	});
+}
+
+/**
+ * Redraw a grid that's already showing, and keep the fields that people could have entered something in. The new copy replaces everything
+ * else: the captions, which can refer to the values of other elements, the cells of any elements that appear or disappear, and the
+ * cells where the contents have changed because they depend on the values of other elements. See formulize_gridCellVersionAttribute().
+ * @param {string} handle - The element handle (e.g., 'de_8_new_153')
+ * @param {string} data - The new HTML for the element
+ * @returns {boolean} - True if the element is a grid that's showing, so there's nothing more to do for it
+ */
+function redrawGridAroundFields(handle, data) {
+	var container = window.document.getElementById('formulize-'+handle);
+	var grid = container !== null ? container.querySelector('[data-formulize-grid="'+handle+'"]') : null;
+	if(grid === null) {
+		return false;
+	}
+	// Compared as it is, and not with conditionalHTMLHasChanged(), because that runs the scripts in the data. They would set up the
+	// fields that are kept a second time, and an autocomplete would forget that something was chosen in it.
+	// It's kept with the grid that's in the page, because another entry opened in the drawer can have a grid with the same handle.
+	if(grid.formulizeGridData === data) {
+		return true;
+	}
+	// Nothing in a template runs, and the copy's scripts run when it goes in the page. So the scripts of the cells that are replaced here never do.
+	var template = window.document.createElement('template');
+	template.innerHTML = data;
+	var newContents = window.document.importNode(template.content, true);
+	var entryPrefix = handle.substring(0, handle.lastIndexOf('_') + 1); // ie: 'de_8_new_'
+	var isEditable = function(cell) { return cell.querySelector('[name^="decue_"]') !== null; };
+	var fieldInUse = window.document.activeElement;
+	var appearing = [];
+	newContents.querySelectorAll('[data-formulize-grid-element]').forEach(function(newCell) {
+		var elementId = newCell.getAttribute('data-formulize-grid-element');
+		var cell = container.querySelector('[data-formulize-grid-element="'+elementId+'"]');
+		if(cell !== null && isEditable(cell) && isEditable(newCell) && cell.getAttribute('data-formulize-cell-version') === newCell.getAttribute('data-formulize-cell-version')) {
+			newCell.parentNode.replaceChild(cell, newCell);
+		} else {
+			destroyCKEditor(entryPrefix+elementId+'_tarea');
+			appearing.push(elementId);
+		}
+	});
+	while(container.firstChild) {
+		container.removeChild(container.firstChild);
+	}
+	container.appendChild(newContents);
+	container.querySelector('[data-formulize-grid]').formulizeGridData = data;
+	appearing.forEach(function(elementId) {
+		if(typeof initializeCKEditor === 'function') { initializeCKEditor(entryPrefix+elementId+'_tarea'); }
+	});
+	if(fieldInUse !== null && fieldInUse !== window.document.activeElement && container.contains(fieldInUse)) {
+		fieldInUse.focus(); // moving a field takes the focus from it
+	}
+	return true;
 }
 
 function captureDataAsInDOM(data) {

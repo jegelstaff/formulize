@@ -1434,7 +1434,7 @@ function reportProceduresTime($label, $averageOverThisNumber=0) {
 // this function can only support one field that has an array of values.  All other fields must be atomic, single values.
 
 function createProceduresTable($array, $permTableName = "") {
-    $tablename = $permTableName ? $permTableName."_".str_replace(".","_",microtime(true)) : "procedures_table_".str_replace(".","_",microtime(true));
+    $tablename = ($permTableName ? $permTableName : "procedures_table")."_".formulize_uniqueId();
     $sql = "CREATE TABLE `$tablename` (";
     $indexList = array();
     $fieldList = array();
