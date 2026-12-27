@@ -134,11 +134,8 @@ check('every item was processed', $processedFiles, $items);
 check('in the order they were appended', $queueOrder, range(0, 15));
 check('and none are left', $queueHandler->get('unique_names_test')->getVar('items'), array());
 
-// delete() leaves files that are less than two seconds old
 $otherItems = $queueHandler->get('another_unique_names_queue')->getVar('items');
 check('the other queue still has its item', count($otherItems), 1);
-sleep(3);
-clearstatcache();
 $queueHandler->delete('another_unique_names_queue');
 check('deleting a queue removes its items', $queueHandler->get('another_unique_names_queue')->getVar('items'), array());
 

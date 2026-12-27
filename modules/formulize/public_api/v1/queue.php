@@ -43,7 +43,7 @@ if(!defined('FORMULIZE_PUBLIC_API_REQUEST')) {
 // goal is that we could hook in various queue processing systems perhaps, but for now queues handled natively in PHP
 // queues will be snippets of PHP code that need to run
 // each snippet is its own file, in the queue folder, named with its own queue id, plus an identifier (the time it was created, and a unique id)
-// ie: {timestamp}-{unique id}_queueX_newuser.php
+// ie: {timestamp}-{unique id}-queueX-newuser.php
 
 // An alternate queue handling system could read all the files in sequence and execute each one in the context of PHP. Each queue file must be executed in the context of /mainfile.php having been included, and /modules/formulize/include/common.php. Anything that can invoke that context and then just read and execute the files could process the queue.
 

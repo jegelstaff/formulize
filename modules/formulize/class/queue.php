@@ -91,7 +91,7 @@ class formulizeQueueHandler {
 	 */
 	function get($queue_handle) {
 		$queue = $this->create($queue_handle);
-		$queue->setVar('items', serialize(formulize_scandirAndClean($this->queueDir, "_".$queue->getVar('queue_handle')."_", 0)));
+		$queue->setVar('items', serialize($this->getFileNames($queue->getVar('queue_handle'))));
 		return $queue;
 	}
 
@@ -101,8 +101,54 @@ class formulizeQueueHandler {
 	 */
 	function delete($queue_or_queue_handle) {
 		$queue_handle = (is_object($queue_or_queue_handle) AND is_a($queue_or_queue_handle, 'formulizeQueue')) ? $queue_or_queue_handle->getVar('queue_handle') : FormulizeObject::sanitize_handle_name($queue_or_queue_handle);
-		formulize_scandirAndClean($this->queueDir, "_".$queue_handle."_", 1);
+		foreach($this->getFileNames($queue_handle) as $fileName) {
+			if(is_file($this->queueDir.$fileName)) { // the queue could be being processed at the same time
+				unlink($this->queueDir.$fileName);
+			}
+		}
 		return true;
+	}
+
+	/**
+	 * Find the files waiting in the queue directory, in the order they were appended
+	 * @param string queue_handle Optional. The identifier of a queue, already sanitized, to find only the files of that queue. If omitted, the files of all the queues are found.
+	 * @param string item Optional. An item descriptor, to find only the files in the queue that have exactly that descriptor.
+	 * @return array The names of the files
+	 */
+	function getFileNames($queue_handle=null, $item=null) {
+		$fileNames = array();
+		foreach(formulize_scandirAndClean($this->queueDir, ".php", 0) as $fileName) {
+			if($queue_handle === null OR $this->fileIsInQueue($fileName, $queue_handle, $item)) {
+				$fileNames[] = $fileName;
+			}
+		}
+		// Sort by the time as a number, because the times in older names have different numbers of decimals, so they don't sort as text
+		usort($fileNames, function($a, $b) {
+			return array((float) $a, $a) <=> array((float) $b, $b);
+		});
+		return $fileNames;
+	}
+
+	/**
+	 * Check if a file in the queue directory belongs to a queue. Handles can start the same, and items can contain anything, so it's not enough for the handle to be somewhere in the name.
+	 * @param string fileName The name of the file
+	 * @param string queue_handle The identifier of the queue, already sanitized
+	 * @param string item Optional. An item descriptor that the file must have as well.
+	 * @return bool True if the file belongs to the queue, and has the item descriptor if there is one
+	 */
+	private function fileIsInQueue($fileName, $queue_handle, $item=null) {
+		// {time}-{unique id}-{handle}-{item}.php. A handle can't contain a hyphen, so it ends at the next one.
+		if(preg_match('/^[0-9.]+-[0-9a-f]+-([a-z0-9_]*)-(.*)\.php$/s', $fileName, $nameParts)) {
+			return $nameParts[1] === $queue_handle AND ($item === null OR $nameParts[2] === $item);
+		}
+		// Files that were waiting when the site was updated have older names: {time}_{handle}_{item}.php or {time}-{unique id}_{handle}_{item}.php
+		// Those don't show where the handle ends, but the code append() puts at the top of every file has the handle in it.
+		$handleAndItem = substr((string) strstr($fileName, "_"), 1);
+		$nameFits = $item === null ? strpos($handleAndItem, $queue_handle."_") === 0 : $handleAndItem === $queue_handle."_".$item.".php";
+		return $nameFits
+			AND is_file($this->queueDir.$fileName)
+			AND preg_match("/'queue_id'=>'([a-z0-9_]*)'/", (string) file_get_contents($this->queueDir.$fileName), $codeParts)
+			AND $codeParts[1] === $queue_handle;
 	}
 
 	/**
@@ -117,10 +163,10 @@ class formulizeQueueHandler {
 		global $xoopsUser;
 		$queue_handle = (is_object($queue_or_queue_handle) AND is_a($queue_or_queue_handle, 'formulizeQueue')) ? $queue_or_queue_handle->getVar('queue_handle') : FormulizeObject::sanitize_handle_name($queue_or_queue_handle);
 		// The queue is processed in the order of the file names, so the time comes first, always with six decimals so that the names sort by it.
-		// The id is joined to the time with a hyphen, not an underscore, so that it can't be taken for the handle of a queue.
-		$fileName = sprintf('%.6F', microtime(true))."-".formulize_uniqueId()."_".$queue_handle."_".$item.".php";
+		// The parts are joined with hyphens, because a handle can't contain one. fileIsInQueue() depends on that to tell where the handle ends.
+		$fileName = sprintf('%.6F', microtime(true))."-".formulize_uniqueId()."-".$queue_handle."-".$item.".php";
 		if(!$allowDuplicates) {
-			$existingQueueItems = formulize_scandirAndClean($this->queueDir, "_".$queue_handle."_".$item.".php", 0); // check for files with same queue_handle and item descriptor
+			$existingQueueItems = $this->getFileNames($queue_handle, (string) $item); // check for files with same queue_handle and item descriptor
 		}
 		$writeResult = null;
 		if($allowDuplicates OR count($existingQueueItems) == 0) {
