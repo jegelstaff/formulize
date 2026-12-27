@@ -161,7 +161,12 @@ function displayFormPages($formframe, $entry_id, $mainform, $pages, $conditions=
 			}
     }
 
-	if(!$done_dest AND isset($_POST['formulize_doneDest']) AND $_POST['formulize_doneDest']) { $done_dest = $_POST['formulize_doneDest']; } // probably won't ever have these things in post if they're not defined, since the posted values are originally based on what is passed in to this function??
+	// a done destination posted by another screen is that screen's, such as when its Save and Close brings the person here,
+	// so only take one posted by this screen, the same way the current page is only taken from this screen
+	if(!$done_dest AND isset($_POST['formulize_doneDest']) AND $_POST['formulize_doneDest']
+		AND (!$currentPageScreen OR ($screen AND $currentPageScreen == $screen->getVar('sid')))) {
+		$done_dest = $_POST['formulize_doneDest'];
+	}
 	if(!$thankYouLinkText AND isset($_POST['formulize_buttonText']) AND $_POST['formulize_buttonText']) { $thankYouLinkText = $_POST['formulize_buttonText']; }
 
     $thankYouLinkText = trim((string) $thankYouLinkText) !== '' ? $thankYouLinkText : trans(_formulize_DMULTI_CONTINUE);
@@ -290,14 +295,14 @@ function displayFormPages($formframe, $entry_id, $mainform, $pages, $conditions=
 	// done destination used in the multipage boilerplate included below
 	$originalDoneDest = $done_dest;
 	if(!$done_dest) {
-			// check for a dd in get and use that as a screen id
-			if(isset($_GET['dd']) AND is_numeric($_GET['dd'])) {
-					$done_dest = XOOPS_URL.'/modules/formulize/index.php?sid='.$_GET['dd'];
+			// a link can name the page to go back to, with dd and dd_ve in the address
+			if($requestedDoneDest = formulize_requestedDoneDestination()) {
+					$done_dest = $requestedDoneDest['url'];
 			} else {
 					$done_dest = determineDoneDestinationFromURL($screen);
 			}
 	}
-	$done_dest = stripEntryFromDoneDestination($done_dest);
+	$done_dest = stripEntryFromDoneDestination($done_dest, $fid, $entry_id, $screen ? $screen->getVar('sid') : 0);
 	$done_dest = substr($done_dest,0,4) == "http" ? $done_dest : "http://".$done_dest;
 
 	// setup elements for the page...
@@ -601,7 +606,8 @@ function displayFormPages($formframe, $entry_id, $mainform, $pages, $conditions=
 			// on a page flagged "disable all elements", force every element on this page to render read-only, tightly
 			// scoped to just this displayForm() call so the nav/boilerplate rendered afterward is unaffected
 			if($thisPageDisabled) { $GLOBALS['formulize_forceElementsDisabled'] = true; }
-			displayForm($forminfo, $entry_id, $mainform, "", $buttonArray, $settings, $titleOverride, $overrideValue, $overrideMulti, "", 0, $printall, $screen); // nmc 2007.03.24 - added empty params & '$printall'
+			// the done destination is where Close goes, the same place as Save and Close
+			displayForm($forminfo, $entry_id, $mainform, $done_dest, $buttonArray, $settings, $titleOverride, $overrideValue, $overrideMulti, "", 0, $printall, $screen); // nmc 2007.03.24 - added empty params & '$printall'
 			if($thisPageDisabled AND !$formulize_forceDisabledWasSetOnEntry) { unset($GLOBALS['formulize_forceElementsDisabled']); }
 		}
 	} elseif($elements_only AND $hasThanksPage) {

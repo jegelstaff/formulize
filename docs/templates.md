@@ -45,6 +45,19 @@ The site can be installed in the root of a website, or in a subfolder. For examp
 
     <a href="<{$icms_url}>/my/page.html">My Page</a>
 
+### Links that bring people back
+
+When someone leaves a form screen with **Save and Close** or **Close**, they go back to the list they opened the entry from. If they opened the entry from its own address, they go to the form's default list of entries screen, if it has one.
+
+A link to a form screen can say where to go instead, with `dd` and `dd_ve` in its address. `dd` is the id of a screen, and `dd_ve` is the id of an entry to show in it. This link opens entry 34 in screen 12, and brings the person back to entry 78 in screen 56 afterwards, whichever button they use:
+
+    <a href="<{$icms_url}>/modules/formulize/index.php?sid=12&ve=34&dd=56&dd_ve=78">Edit</a>
+
+- Leave out `dd_ve` to go back to the screen without an entry, such as a list.
+- If no screen has the id in `dd`, the link is treated as if it had no `dd`.
+- If the form screen's own settings name a page to go to when the person is done, it goes there, whatever the link says.
+- To read `dd` and `dd_ve` in your own code, such as to show a link back on a template screen, use [formulize_requestedDoneDestination](../functions/formulize_requestedDoneDestination/).
+
 ## CSS Rules
 
 Before writing CSS for something you add to a template, look for it in [Formulize UI](../formulize_ui/): the classes for laying out and styling markup in templates, screens and themes. They follow the theme and the Appearance settings, so what you build with them keeps matching the rest of the site.
