@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 import { E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD, E2E_TEST_BASE_URL } from '../config';
-import { login, saveAdminForm, saveAdminSettings, openMenuAccordion, openElementAccordion, waitForAdminPageReady, editScreenPage, setMenuEntryGroups, selectAutocompleteOption, setCodeMirrorValue, dbQuery, dbPrefix, sqlEscape, showPermissionsFor, showPermissionsForUser, openApplicationAccordion, waitForJQueryAnimations, signOutLink } from '../../utils';
+import { login, saveAdminForm, saveAdminSettings, openMenuAccordion, openElementAccordion, waitForAdminPageReady, editScreenPage, setMenuEntryGroups, selectAutocompleteOption, setCodeMirrorValue, dbQuery, dbPrefix, showPermissionsFor, showPermissionsForUser, openApplicationAccordion, waitForJQueryAnimations, signOutLink, goToFormTabFromDetails } from '../../utils';
 
 test.use({ baseURL: E2E_TEST_BASE_URL });
 
@@ -129,10 +129,7 @@ test.describe('Set Permissions', () => {
 	})
 
 	test('Set permissions for Artifacts', async ({ page }) => {
-		await page.getByText('Artifacts').first().click();
-		// Permissions is in the form's details, which grow open
-		await waitForJQueryAnimations(page);
-		await page.getByRole('link', { name: 'Permissions', exact: true }).click();
+		await goToFormTabFromDetails(page, 'Artifacts', 'Permissions');
 		await setStandardPermissions(page);
 		await saveAdminForm(page);
 		// Verify the per-user effective scope resolves from the standard permissions.
@@ -152,13 +149,8 @@ test.describe('Set Permissions', () => {
 		await expect(userPanel.getByText('View entries made by their group(s)')).not.toBeVisible();
 	})
 
-	// Straight to the form's Permissions tab by its address. Clicking the form's name and then its Permissions link
-	// can land while the application's list is still opening, and then the click goes nowhere.
-	const openFormPermissionsByTitle = (page, title) => async () => {
-		const rows = dbQuery(`SELECT id_form FROM ${dbPrefix()}_formulize_id WHERE form_title = '${sqlEscape(title)}'`);
-		await page.goto(`/modules/formulize/admin/ui.php?page=form&fid=${rows[0][0]}&tab=permissions`);
-		await waitForAdminPageReady(page);
-	};
+	// The form's Permissions tab, through the link in its details on the admin home page
+	const openFormPermissionsByTitle = (page, title) => () => goToFormTabFromDetails(page, title, 'Permissions');
 
 	test('Donors inherits permissions from Artifacts (form-to-form)', async ({ page }) => {
 		await inheritPermissionsFromArtifacts(page, openFormPermissionsByTitle(page, 'Donors'));
@@ -173,8 +165,7 @@ test.describe('Set Permissions', () => {
 	})
 
 	test('Set permissions for Surveys', async ({ page }) => {
-		await page.getByText('Surveys').nth(2).click();
-		await page.getByRole('link', { name: 'Permissions', exact: true }).click();
+		await goToFormTabFromDetails(page, 'Surveys', 'Permissions');
 		await setGlobalPermissions(page);
 		await saveAdminForm(page);
 		await setAnonPermissions(page);
@@ -546,10 +537,7 @@ test.describe('Set columns and elements for screens', () => {
 	})
 
 	test('Procedures for Artifacts form', async ({ page }) => {
-		await page.getByText('Artifacts').first().click();
-		// Procedures is in the form's details, which grow open
-		await waitForJQueryAnimations(page);
-		await page.getByRole('link', { name: 'Procedures' }).click();
+		await goToFormTabFromDetails(page, 'Artifacts', 'Procedures');
    	await setCodeMirrorValue(page, 'textarea[name="forms-on_before_save"]', '<?php\n\n// If there\'s a donor, mark as donated\nif($artifacts_donor) {\n\t$artifacts_donated_to_museum = 1; // yes is 1 in the database\n}\n');
    	await setCodeMirrorValue(page, 'textarea[name="forms-on_after_save"]', '<?php\n\n// standardize the artifacts ID numbers\nif(!$artifacts_id_number || !preg_match(\'/^M\\d{3}$/\', $artifacts_id_number)) {\n\t$idLength = strlen($entry_id);\n\t$zeros = 3 - $idLength;\n\t$zeros = $zeros < 0 ? 0 : $zeros;\n\t$artifacts_id_number = "M";\n\tfor($i=1;$i<=$zeros;$i++) {\n\t\t$artifacts_id_number .= "0";\n\t}\n\t$artifacts_id_number .= $entry_id;\n\tformulize_writeEntry([\'artifacts_id_number\' => $artifacts_id_number], $entry_id);\n}');
 		await saveAdminForm(page);

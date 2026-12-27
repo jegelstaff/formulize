@@ -161,6 +161,10 @@ class formulizeHandler {
 				'singular' => 'map shape element',
 				'plural' => 'map shape elements'
 			),
+			'mapareas' => array(
+				'singular' => 'map shape area element',
+				'plural' => 'map shape area elements'
+			),
 
 		);
 	}
@@ -2834,10 +2838,11 @@ class formulizeHandler {
 	 * @param string $dataType The data type to use for the database field for this element. If null, default determination of datatypes is used.
 	 * @param bool $pi If true, this element will be set as the Principal Identifier for the form it belongs to. Only one element per form can be the Principal Identifier, so if another element is already the PI it will be replaced.
 	 * @param bool $makeSubformInterface If true, and this is a linked element, a subform interface will be created on the main form, that the linked entries in this element's form can be easily created/edited
+	 * @param bool $createCompanionElements If true, a new element gets the elements its type comes with, as a Map Shape element comes with the size of its area. See createCompanionElements(). Imports and copies pass false, since what they bring in already has them.
 	 * @throws Exception if there are any problems creating or updating the element
 	 * @return object returns the element object
 	 */
-	public static function upsertElementSchemaAndResources($elementObjectProperties, $screenIdsAndPagesForAdding = array(), $screenIdsAndPagesForRemoving = array(), $dataType = null, $pi = false, $makeSubformInterface = false) {
+	public static function upsertElementSchemaAndResources($elementObjectProperties, $screenIdsAndPagesForAdding = array(), $screenIdsAndPagesForRemoving = array(), $dataType = null, $pi = false, $makeSubformInterface = false, $createCompanionElements = true) {
 
 		$element_id = 0;
 		// if ele_id is set in the properties array, use that to load the element object
@@ -3026,7 +3031,149 @@ class formulizeHandler {
 			}
 		}
 
+		// the elements a new element comes with are made now, once it and its field exist
+		if($elementIsNew AND $createCompanionElements) {
+			self::createCompanionElements($elementObject);
+		}
+
 		return $elementObject;
+	}
+
+	/**
+	 * The elements an element of a type comes with, as its handler declares them in a static $companionElements
+	 * property: the element type of each one, and the setting in which it names the element it came with, by id. A Map
+	 * Shape element comes with the size of its area, which names the shape in its shape_element setting. The companions
+	 * are ordinary elements once they're made, which can be changed, moved or deleted.
+	 * @param string|object $type An element type, or an element object.
+	 * @return array Companion element type => the key in its ele_value that holds the id of the element it came with.
+	 */
+	public static function companionElementTypes($type) {
+		if(is_object($type)) {
+			$type = $type->getVar('ele_type');
+		}
+		$type = (string) $type;
+		if(!preg_match('/^[a-zA-Z0-9_]+$/', $type) OR !file_exists(XOOPS_ROOT_PATH.'/modules/formulize/class/'.$type.'Element.php')) {
+			return array();
+		}
+		$typeHandler = xoops_getmodulehandler($type.'Element', 'formulize', true);
+		if(!is_object($typeHandler) OR !property_exists($typeHandler, 'companionElements') OR !is_array($typeHandler::$companionElements)) {
+			return array();
+		}
+		return $typeHandler::$companionElements;
+	}
+
+	/**
+	 * Make the elements a new element comes with (see companionElementTypes()). Each one goes straight after it, shown
+	 * to the same groups, with the settings its own type starts with, and whatever its handler's
+	 * companionElementProperties() method adds, such as its caption. Its setting names the new element.
+	 * @param object $elementObject The new element.
+	 * @return void
+	 */
+	public static function createCompanionElements($elementObject) {
+		$fid = intval($elementObject->getVar('fid'));
+		foreach(self::companionElementTypes($elementObject) as $companionType => $settingKey) {
+			$companionHandler = xoops_getmodulehandler($companionType.'Element', 'formulize');
+			$properties = array(
+				'fid' => $fid,
+				'ele_type' => $companionType,
+				'ele_order' => figureOutOrder($elementObject->getVar('ele_id'), 0, $fid),
+				'ele_display' => $elementObject->getVar('ele_display'),
+				'ele_value' => method_exists($companionHandler, 'getDefaultEleValue') ? $companionHandler->getDefaultEleValue() : array(),
+			);
+			if(method_exists($companionHandler, 'companionElementProperties')) {
+				$properties = array_merge($properties, $companionHandler->companionElementProperties($elementObject));
+			}
+			$properties['ele_value'][$settingKey] = intval($elementObject->getVar('ele_id'));
+			self::upsertElementSchemaAndResources($properties, createCompanionElements: false);
+		}
+	}
+
+	/**
+	 * The elements on an element's form that came with it, and still name it (see companionElementTypes()). Ones that
+	 * were deleted, or changed to name another element, aren't among them.
+	 * @param object $elementObject The element.
+	 * @return array Each one as array('element' => the element object, 'setting' => the key in its ele_value that names the element), in the order they're in on the form.
+	 */
+	public static function getCompanionElements($elementObject) {
+		$companions = array();
+		if(!$companionTypes = self::companionElementTypes($elementObject)) {
+			return $companions;
+		}
+		$elementId = intval($elementObject->getVar('ele_id'));
+		$element_handler = xoops_getmodulehandler('elements', 'formulize');
+		foreach((array) $element_handler->getObjects(null, $elementObject->getVar('fid')) as $candidate) {
+			$settings = $candidate->getVar('ele_value');
+			foreach($companionTypes as $companionType => $settingKey) {
+				if(elementTypeIsOrExtends($candidate, $companionType) AND is_array($settings) AND isset($settings[$settingKey]) AND intval($settings[$settingKey]) === $elementId) {
+					$companions[] = array('element' => $candidate, 'setting' => $settingKey);
+					break;
+				}
+			}
+		}
+		return $companions;
+	}
+
+	/**
+	 * Copy an element, to its own form or another one, with the elements it came with, which name the copy (see
+	 * getCompanionElements()). In its own form, the copy goes after the original, on the same screens, with " - copied"
+	 * after its caption, column heading and handle. In another form, it goes at the end, on the screens that show every
+	 * element. The elements it came with go straight after it.
+	 * @param object $originalElementObject The element to copy.
+	 * @param int $targetFid The form to put the copy in.
+	 * @param array $properties Properties to give the copy, in place of the ones copied.
+	 * @throws Exception if the copy can't be made
+	 * @return object The copy.
+	 */
+	public static function cloneElement($originalElementObject, $targetFid, $properties = array()) {
+		$targetFid = intval($targetFid);
+		$sameForm = intval($originalElementObject->getVar('fid')) === $targetFid;
+		$elementObjectProperties = array();
+		foreach($originalElementObject->vars as $key => $value) {
+
+			// fid will always be the target form
+			if($key == 'fid' OR $key == 'id_form') {
+				$elementObjectProperties['fid'] = $targetFid;
+
+			// if cloning to the same form, append " - copied" to the caption
+			} elseif($key == 'ele_caption' AND $sameForm) {
+				$elementObjectProperties['ele_caption'] = sprintf(_AM_COPIED, $originalElementObject->getVar('ele_caption'));
+
+			// if there's a colhead and cloning to the same form, append " - copied" to the colhead
+			} elseif($key == 'ele_colhead' AND $originalElementObject->getVar('ele_colhead') AND $sameForm) {
+				$elementObjectProperties['ele_colhead'] = sprintf(_AM_COPIED, $originalElementObject->getVar('ele_colhead'));
+
+			// if cloning to the same form, set the ele_order to be after the original element
+			} elseif($key == 'ele_order') {
+				// position after the element we're cloning, if they're in the same form. Otherwise, element will default to bottom of form.
+				if($sameForm) {
+					$oldOrder = $originalElementObject->getVar('ele_order')+1.1;
+					$elementObjectProperties['ele_order'] = figureOutOrder($originalElementObject->getVar('ele_id'), $oldOrder, $targetFid);
+				}
+
+			// append _copied to the ele_handle if cloning to the same form, otherwise leave empty so handle can be generated on creation
+			} elseif($key == 'ele_handle' AND $sameForm) {
+				$elementObjectProperties['ele_handle'] = $originalElementObject->getVar('ele_handle').'_'.str_replace(['-',' ','%s'], '', _AM_COPIED);
+
+			} elseif($key != 'ele_id' AND $key != 'ele_handle') { // skip ele_id so a new element will be created, assign all other vars as is (except ele_handle which we leave blank unless set specifically above)
+				$elementObjectProperties[$key] = $originalElementObject->getVar($key);
+			}
+		}
+		$elementObjectProperties = array_merge($elementObjectProperties, $properties);
+		$dataTypeInformation = $originalElementObject->getDataTypeInformation();
+		// if moving forms, add to default screens (pages with all elements, triggered by empty array for screenIdsAndPagesForAdding)
+		// if staying in same form, add to same screens as original element
+		$screenIdsAndPagesForAdding = $sameForm ? $originalElementObject->getScreenIdsAndPages() : array();
+		$clonedElementObject = self::upsertElementSchemaAndResources($elementObjectProperties, screenIdsAndPagesForAdding: $screenIdsAndPagesForAdding, dataType: $dataTypeInformation['dataTypeCompleteString'], createCompanionElements: false);
+		// each one goes straight after the copy, so going through them from the last keeps them in the order they had
+		foreach(array_reverse(self::getCompanionElements($originalElementObject)) as $companion) {
+			$settings = $companion['element']->getVar('ele_value');
+			$settings[$companion['setting']] = intval($clonedElementObject->getVar('ele_id'));
+			self::cloneElement($companion['element'], $targetFid, array(
+				'ele_value' => $settings,
+				'ele_order' => figureOutOrder($clonedElementObject->getVar('ele_id'), 0, $targetFid),
+			));
+		}
+		return $clonedElementObject;
 	}
 
 	/**

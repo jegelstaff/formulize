@@ -641,13 +641,13 @@ function pageIsThanksPageOrEquivalent($pageNumber, $activePageNumber, $thanksPag
 			if(pageMeetsConditions($conditions, $pageNumber, $entry_id, $fid, $frid) == false) {
 				// page didn't meet the conditions
 				// check if it could possibly still meet the conditions
-				// because one of the conditions is based on a derived value
+				// because one of the conditions is based on a value worked out by a formula, such as a derived value
 				// or is based on an element on the active page
 				// DOES NOT TAKE INTO ACCOUNT VALUES SET IN ON BEFORE SAVE OR ON AFTER SAVE!
 				foreach($conditions[$pageNumber][0] as $elementIdentifier) {
 					if($elementObject = _getElementObject($elementIdentifier)
 						AND (
-							$elementObject->getVar('ele_type') == 'derived'
+							formulize_elementTypeHasFormula($elementObject)
 							OR (is_array($pages[$activePageNumber]) AND in_array($elementObject->getVar('ele_id'), $pages[$activePageNumber]))
 						)) {
 						break 2; // do not increment and check next page, let's go with this one as the potential next page

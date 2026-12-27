@@ -2578,23 +2578,38 @@ function gatherDerivedValueFieldMetadata($fid, $linkformids)
 	}
 	$linkFormIdsFilter = (is_array($linkformids) and count($linkformids) > 0) ? formulize_db_escape(" OR t1.id_form IN (" . implode(",", $linkformids) . ") ") : "";
 	$orderByClause = (is_array($linkformids) and count($linkformids) > 0) ? "ORDER BY FIND_IN_SET(t1.id_form, '" . implode(",", $linkformids) . ",$fid'), t1.ele_order" : "ORDER BY t1.ele_order";
-	$sql = "SELECT t1.ele_value, t2.form_handle, t1.ele_handle, t2.id_form FROM " . DBPRE . "formulize as t1, " . DBPRE . "formulize_id as t2 WHERE t1.ele_type='derived' AND (t1.id_form='$fid' $linkFormIdsFilter ) AND t1.id_form=t2.id_form $orderByClause";
+	// the elements whose values are worked out by a formula, such as derived values: see formulize_elementTypeHasFormula()
+	$typesWithFormulas = array();
+	$form_handler = xoops_getmodulehandler('forms', 'formulize');
+	foreach (array_merge(array($fid), (array) $linkformids) as $formId) {
+		if ($formObject = $form_handler->get(intval($formId), true)) { // true includes the elements no one is shown
+			foreach (array_unique((array) $formObject->getVar('elementTypes')) as $type) {
+				if (formulize_elementTypeHasFormula($type)) {
+					$typesWithFormulas[$type] = "'" . formulize_db_escape($type) . "'";
+				}
+			}
+		}
+	}
+	if (empty($typesWithFormulas)) {
+		return array();
+	}
+	$sql = "SELECT t1.ele_id, t2.form_handle, t1.ele_handle, t2.id_form FROM " . DBPRE . "formulize as t1, " . DBPRE . "formulize_id as t2 WHERE t1.ele_type IN (" . implode(",", $typesWithFormulas) . ") AND (t1.id_form='$fid' $linkFormIdsFilter ) AND t1.id_form=t2.id_form $orderByClause";
 
 	$derivedFieldMetadata = array();
 	global $xoopsDB;
+	$element_handler = xoops_getmodulehandler('elements', 'formulize');
 	if ($res = $xoopsDB->query($sql)) {
 		if ($xoopsDB->getRowsNum($res) > 0) {
 			$multipleIndexer = array();
 			while ($row = $xoopsDB->fetchRow($res)) {
-				$ele_value = unserialize($row[0]); // derived fields have ele_value as an array with only one element (that was done to future proof the data model, so we could add other things to ele_value if necessary)
-				$filePath = XOOPS_ROOT_PATH . '/modules/formulize/code/derived_' . $row[2] . '.php';
-				if (file_exists($filePath)) {
-					$ele_value[0] = file_get_contents($filePath);
+				$formula = formulize_elementFormula($element_handler->get($row[0]));
+				if ($formula === '') {
+					continue; // nothing to work out, such as a size whose shape element is gone
 				}
 				if (!isset($multipleIndexer[$row[1]])) {
 					$multipleIndexer[$row[1]] = 0;
 				}
-				$derivedFieldMetadata[$row[1]][$multipleIndexer[$row[1]]]['formula'] = $ele_value[0]; // use row[1] (the form handle) as the key, so we can eliminate some looping later on
+				$derivedFieldMetadata[$row[1]][$multipleIndexer[$row[1]]]['formula'] = $formula; // use row[1] (the form handle) as the key, so we can eliminate some looping later on
 				$derivedFieldMetadata[$row[1]][$multipleIndexer[$row[1]]]['handle'] = $row[2];
 				$derivedFieldMetadata[$row[1]][$multipleIndexer[$row[1]]]['form_id'] = $row[3];
 				$multipleIndexer[$row[1]]++;
@@ -4108,13 +4123,18 @@ function formulize_calcDerivedColumns($entry, $metadata, $relationship_id, $form
 						unset($GLOBALS['formulize_forceDerivedValueUpdate']);
 						$resetDerivedValueFlag = true;
 					}
+					// a new entry has nothing saved, so only the formulas that can be worked out from the values on the page are
+					// run, every value is kept, since there's no saved one to compare with, and nothing is written
+					$newEntry = ($primary_entry_id === 'new');
 					$dataToWrite = array();
 					foreach ($metadata[$formHandle] as $formulaNumber => $thisMetaData) {
-						$fridForName = $relationship_id == -1 ? 'primary' : $relationship_id;
-						$functionName = "derivedValueFormula_" . str_replace(array(" ", "-", "/", "'", "`", "\\", ".", "�", ",", ")", "(", "[", "]"), "_", trans($formHandle, 'en')) . "_" . $fridForName. "_" . $form_id . "_" . $formulaNumber;
+						if ($newEntry AND !formulize_formulaCanRunInNewEntry($thisMetaData['formula'], $thisMetaData['form_id'])) {
+							continue;
+						}
+						$functionName = formulize_derivedValueFunctionName($formHandle, $relationship_id, $form_id, $formulaNumber);
 						$derivedValue = $functionName($entry, $form_id, $primary_entry_id, $relationship_id);
 						// if the new value is the same as the previous one, then skip updating and saving
-						if ($derivedValue !== $entry[$formHandle][$primary_entry_id][$thisMetaData['handle']]) {
+						if ($newEntry OR $derivedValue !== $entry[$formHandle][$primary_entry_id][$thisMetaData['handle']]) {
 							$derivedValue = $derivedValue === '{WRITEASNULL}' ? null : $derivedValue; // legacy derived values might use old term
 							$dataToWrite[$thisMetaData['handle']] = $derivedValue;
 							$entry[$formHandle][$primary_entry_id][$thisMetaData['handle']] = $derivedValue;
@@ -4130,7 +4150,7 @@ function formulize_calcDerivedColumns($entry, $metadata, $relationship_id, $form
 								}
 							}
 						}
-						if(isset($GLOBALS['formulize_asynchronousFormDataInAPIFormat']) AND count($GLOBALS['formulize_asynchronousFormDataInAPIFormat']) > 0) {
+						if($newEntry OR (isset($GLOBALS['formulize_asynchronousFormDataInAPIFormat']) AND count($GLOBALS['formulize_asynchronousFormDataInAPIFormat']) > 0)) {
 							foreach($dataToWrite as $handle => $value) {
 								$GLOBALS['formulize_asynchronousFormDataInAPIFormat'][$primary_entry_id][$handle] = $value;
 							}
@@ -4175,31 +4195,10 @@ function formulize_includeDerivedValueFormulas($metadata, $formHandle, $frid, $f
 		}
 		$invertedVarNames = [];
 
-		// find all $variables in the formula, and build an assignment statement for each one, to be prepended
-		// before the formula runs.
-		preg_match_all('/\$([a-zA-Z_][a-zA-Z0-9_]*)/', $formula, $matches);
+		// build an assignment statement for each variable the machinery fills in, to be prepended before the formula runs
 		$variableAssignments = [];
-		foreach ($matches[1] as $varName) {
-			// skip reserved variable names, and variables we've already generated an assignment for
-			if (in_array($varName, ['value', 'entry', 'form_id', 'entry_id', 'relationship_id']) OR isset($variableAssignments[$varName])) {
-				continue;
-			}
-			// check if the variable corresponds to an element handle
-			$elementMetaData = formulize_getElementMetaData($varName, true);
-
-			// if it does, set the form id
-			if (!empty($elementMetaData)) {
-				$termFid = $elementMetaData['id_form'];
-
-			// if it doesn't but it's a metadata field, use the active fid
-			} elseif (in_array($varName, ['uid', 'proxyid', 'creation_date', 'mod_date', 'creator_email',
-			                              'owner_groups', 'creation_uid', 'mod_uid', 'creation_datetime', 'mod_datetime'])) {
-				$termFid = $fid;
-
-			// if it isn't an element handle or a metadata field, it's just a regular PHP variable in the formula -- leave it alone
-			} else {
-				continue;
-			}
+		foreach (formulize_formulaInputs($formula) as $varName => $termFid) {
+			$termFid = $termFid ? $termFid : $fid; // a metadata field is read from the active form
 
 			// if the variable's element is in the same form as this derived value formula, and that form is NOT the main form in the relationship, pass the "localEntryId" so getValue retrieves data for this entry only rather than all entries in this form that are connected to the main form
 			if ($frid AND $termFid == $thisMetaData['form_id'] AND $thisMetaData['form_id'] != $fid) {
@@ -4213,7 +4212,9 @@ function formulize_includeDerivedValueFormulas($metadata, $formHandle, $frid, $f
 			}
 
 			// if we're in an asynchronous call context and there's an override value for this variable, then use that instead (because it represents the pending state of the variable if/when the entry would be saved... used with conditional element logic to evaluate what a derived value would become if the current form values on screen were saved)
-			$variableAssignments[$varName] = "\$$varName = (isset(\$GLOBALS['formulize_asynchronousFormDataInAPIFormat'][\$entry_id]['$varName']) ? \$GLOBALS['formulize_asynchronousFormDataInAPIFormat'][\$entry_id]['$varName'] : $replacement);";
+			// array_key_exists rather than isset, because a field cleared on the page arrives as null, and that is its value, not a
+			// reason to fall back to the saved one. Conditions read these values the same way.
+			$variableAssignments[$varName] = "\$$varName = ((isset(\$GLOBALS['formulize_asynchronousFormDataInAPIFormat'][\$entry_id]) AND is_array(\$GLOBALS['formulize_asynchronousFormDataInAPIFormat'][\$entry_id]) AND array_key_exists('$varName', \$GLOBALS['formulize_asynchronousFormDataInAPIFormat'][\$entry_id])) ? \$GLOBALS['formulize_asynchronousFormDataInAPIFormat'][\$entry_id]['$varName'] : $replacement);";
 		}
 		// gather the inverted dataset once, only if at least one variable in this formula needs it, and reuse it for all of them
 		if (count((array) $invertedVarNames) > 0) {
@@ -4239,7 +4240,7 @@ function formulize_includeDerivedValueFormulas($metadata, $formHandle, $frid, $f
 		$fileName = XOOPS_ROOT_PATH . '/modules/formulize/cache/Derived_value_formula_for_' . trans($thisMetaData['handle'], 'en') . '_in_form_' . $thisMetaData['form_id'] . "_(fid_" . $fid . "_frid_" . $fridForName . "_fn_" . $formulaNumber . ").php";
 		$formula = removeOpeningPHPTag($formula);
 		file_put_contents($fileName, "<?php
-    function derivedValueFormula_" . str_replace(array(" ", "-", "/", "'", "`", "\\", ".", "�", ",", ")", "(", "[", "]"), "_", trans($formHandle, 'en')) . "_" . $fridForName . "_" . $fid . "_" . $formulaNumber . "(\$entry, \$form_id, \$entry_id, \$relationship_id) {
+    function " . formulize_derivedValueFunctionName($formHandle, $frid, $fid, $formulaNumber) . "(\$entry, \$form_id, \$entry_id, \$relationship_id) {
 				$openingValue
         $variableAssignmentsCode
         $formula
@@ -4247,6 +4248,72 @@ function formulize_includeDerivedValueFormulas($metadata, $formHandle, $frid, $f
     }\r\n");
 		include_once($fileName);
 	}
+}
+
+/**
+ * The name of the function a formula is wrapped in, by formulize_includeDerivedValueFormulas().
+ * @param string $formHandle The handle of the formula's form, as in the derived value metadata.
+ * @param int $frid The relationship the formulas are worked out through, -1 for the Primary Relationship, or 0 for none.
+ * @param int $fid The main form of the dataset the formulas are worked out in.
+ * @param int $formulaNumber The formula's position in the metadata for its form.
+ * @return string The function name.
+ */
+function formulize_derivedValueFunctionName($formHandle, $frid, $fid, $formulaNumber)
+{
+	$fridForName = $frid == -1 ? 'primary' : $frid;
+	return "derivedValueFormula_" . str_replace(array(" ", "-", "/", "'", "`", "\\", ".", "�", ",", ")", "(", "[", "]"), "_", trans($formHandle, 'en')) . "_" . $fridForName . "_" . $fid . "_" . $formulaNumber;
+}
+
+/**
+ * The variables in a formula that the formula machinery fills in before the formula runs: each one named after an
+ * element's handle, and each one named after a metadata field. Any other variable is the formula's own. See
+ * formulize_includeDerivedValueFormulas().
+ * @param string $formula The formula.
+ * @return array Variable name => the id of the form the element is in, or 0 for a metadata field.
+ */
+function formulize_formulaInputs($formula)
+{
+	$inputs = array();
+	preg_match_all('/\$([a-zA-Z_][a-zA-Z0-9_]*)/', (string) $formula, $matches);
+	foreach ($matches[1] as $varName) {
+		// skip reserved variable names, and variables already found
+		if (isset($inputs[$varName]) OR in_array($varName, ['value', 'entry', 'form_id', 'entry_id', 'relationship_id'])) {
+			continue;
+		}
+		$elementMetaData = formulize_getElementMetaData($varName, true);
+		if (!empty($elementMetaData)) {
+			$inputs[$varName] = intval($elementMetaData['id_form']);
+		} elseif (in_array($varName, ['uid', 'proxyid', 'creation_date', 'mod_date', 'creator_email',
+		                              'owner_groups', 'creation_uid', 'mod_uid', 'creation_datetime', 'mod_datetime'])) {
+			$inputs[$varName] = 0;
+		}
+	}
+	return $inputs;
+}
+
+/**
+ * Whether a formula can be worked out in a new entry, from the values on the page, while the entry is being filled in.
+ * Every variable it uses has to be an element on the formula's own form. A value that wasn't sent, because its element
+ * isn't on the page, counts as blank, the same as in conditions, because that's what a new entry will save for it. A
+ * formula that uses a metadata field, or an element in another form, waits for the entry to be saved, since a new entry
+ * has none of those yet, and so does one with no variables, which reads its data some other way. See
+ * formulize_calcDerivedColumns().
+ * @param string $formula The formula.
+ * @param int $fid The id of the form the formula's element is in.
+ * @return bool True if it can be worked out.
+ */
+function formulize_formulaCanRunInNewEntry($formula, $fid)
+{
+	$inputs = formulize_formulaInputs($formula);
+	if (empty($inputs)) {
+		return false;
+	}
+	foreach ($inputs as $inputFid) {
+		if ($inputFid !== intval($fid)) {
+			return false;
+		}
+	}
+	return true;
 }
 
 // THIS FUNCTION TAKES A STRING OF TEXT (CAPTION OR COLHEAD) AND DERIVES THE NECESSARY HANDLE OR ELEMENT ID FROM IT

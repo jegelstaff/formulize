@@ -78,7 +78,10 @@
 			return;
 		}
 		var config = state.config;
-		var map = L.map(config.mapId);
+		// tap: false because in Safari this version of Leaflet answers each click with a second, simulated one. An area being
+		// drawn was finished at its third corner, since a second click on the last corner finishes it, and a popup could
+		// close as it opened. The browser's own clicks are enough.
+		var map = L.map(config.mapId, { tap: false });
 		state.map = map;
 		var container = map.getContainer();
 		state.colour = window.formulizeMapShape ? window.formulizeMapShape.accentColour(container) : state.colour;

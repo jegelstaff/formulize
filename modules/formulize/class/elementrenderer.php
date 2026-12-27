@@ -114,7 +114,7 @@ class formulizeElementRenderer{
 
 		// setup the previous entry UI if necessary -- this is an option that can be specified for certain screens
 		$previousEntryUI = "";
-		if($screen AND $ele_type != "derived") {
+		if($screen AND !formulize_elementTypeHasFormula($ele_type)) { // a value worked out by a formula has nothing to copy into
 			if($screen->getVar('paraentryform') > 0) {
 				$previousEntryUI = $this->formulize_setupPreviousEntryUI($screen, $true_ele_id, $ele_type, $owner, $displayElementInEffect, $entry_id, $this->_ele->getVar('ele_handle'), $this->_ele->getVar('id_form'));
 			}
@@ -164,7 +164,7 @@ class formulizeElementRenderer{
 			// put in cue if element has data we should be handling on save
 			$elementCue = "";
 			if(substr($renderedElementMarkupName, 0, 9) != "desubform"
-				AND $this->_ele->getVar('ele_type') != "derived"
+				AND !formulize_elementTypeHasFormula($this->_ele) // nobody types a value worked out by a formula
 				AND !$isDisabled
 				AND !$wasDisabled
 				AND ($customElementHasData OR $this->_ele->isUserAccountElement OR $this->_ele->isGroupTableElement)) {

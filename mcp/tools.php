@@ -4053,6 +4053,10 @@ Do not use foreign key values with linked elements; use the readable value inste
 		$arguments['type'] = 'mapShape';
 		return $this->upsert_form_element($arguments, isCreate: true);
 	}
+	private function create_map_shape_area_element($arguments) {
+		$arguments['type'] = 'mapShapeArea';
+		return $this->upsert_form_element($arguments, isCreate: true);
+	}
 	private function create_selector_element($arguments) {
 		return $this->upsert_form_element($arguments, isCreate: true);
 	}
@@ -4103,6 +4107,17 @@ Do not use foreign key values with linked elements; use the readable value inste
 	private function update_map_shape_element($arguments) {
 		$arguments['type'] = 'mapShape';
 		return $this->upsert_form_element($arguments, isCreate: false);
+	}
+	private function update_map_shape_area_element($arguments) {
+		$arguments['type'] = 'mapShapeArea';
+		$result = $this->upsert_form_element($arguments, isCreate: false);
+		// a new unit, decimal places or shape changes every entry's size, so they're all worked out again, as the
+		// Update button on the element's Options tab does
+		if (!empty($arguments['properties'])) {
+			formulize_updateDerivedValues('', $result['form_id']);
+			$result['message'] .= '. The sizes of all the entries were worked out again.';
+		}
+		return $result;
 	}
 	private function update_selector_element($arguments) {
 		return $this->upsert_form_element($arguments, isCreate: false);
@@ -4379,6 +4394,20 @@ Do not use foreign key values with linked elements; use the readable value inste
 
 		$returnValue['success'] = true;
 		$returnValue['message'] = 'Element and related resources '.($isCreate ? 'created' : 'updated').' successfully';
+
+		// the elements a new element of its type comes with, such as the size of a Map Shape element's area
+		if($isCreate AND $companions = formulizeHandler::getCompanionElements($elementObject)) {
+			$returnValue['came_with'] = array();
+			foreach($companions as $companion) {
+				$returnValue['came_with'][] = array(
+					'element_id' => $companion['element']->getVar('ele_id'),
+					'type' => $companion['element']->getVar('ele_type'),
+					'handle' => $companion['element']->getVar('ele_handle'),
+					'caption' => $companion['element']->getVar('ele_caption'),
+				);
+			}
+			$returnValue['message'] .= '. It has the companion elements in came_with, which were created at the same time. They can be changed, or deleted if they are not wanted, like any other element';
+		}
 
 		return $returnValue;
 

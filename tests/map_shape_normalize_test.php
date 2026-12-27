@@ -8,6 +8,9 @@
  * repeated at the end. Whatever comes in is rebuilt from its numbers, so the checks are that good input of every
  * kind comes out in exactly that form, and that anything that isn't a shape is refused rather than stored.
  *
+ * It also checks areaOf(), the one place a shape's area is worked out, against shapes whose area is known exactly, and
+ * formulizeMapShapeAreaElementHandler::sizeOf(), which turns it into the size a Map Shape Area element keeps.
+ *
  * It boots the application, to run the real class, and writes nothing.
  *
  * Usage: php tests/map_shape_normalize_test.php
@@ -107,6 +110,35 @@ check('corners of a stored shape',
     array(array(43.64, -79.38), array(43.64, -79.37), array(43.65, -79.37), array(43.65, -79.38)));
 check('no corners for no shape', formulizeMapShapeElementHandler::polygonCorners(''), array());
 check('no corners for a value that is not a shape', formulizeMapShapeElementHandler::polygonCorners('not a shape'), array());
+
+// the area of a shape, in square metres, on a sphere the size of the earth
+$radius = 6378137;
+// a shape bounded by two lines of latitude and two of longitude covers exactly R² × the longitude it spans, in
+// radians, × the difference of the sines of its two latitudes
+$exactSquare = $radius * $radius * deg2rad(0.01) * (sin(deg2rad(43.65)) - sin(deg2rad(43.64)));
+check('the area of a shape bounded by latitudes and longitudes is exact',
+    abs(formulizeMapShapeElementHandler::areaOf($square) - $exactSquare) < 0.001, true);
+check('corners in the other direction give the same area',
+    abs(formulizeMapShapeElementHandler::areaOf('[[43.64,-79.38],[43.65,-79.38],[43.65,-79.37],[43.64,-79.37]]') - $exactSquare) < 0.001, true);
+// a right triangle at the equator, with one degree sides, is within a fraction of a percent of the flat one
+$flatTriangle = 0.5 * pow($radius * M_PI / 180, 2);
+check('a triangle at the equator is the size of the flat triangle, to within 0.1%',
+    abs(formulizeMapShapeElementHandler::areaOf('[[0,0],[0,1],[1,0]]') / $flatTriangle - 1) < 0.001, true);
+check('no area for no shape', formulizeMapShapeElementHandler::areaOf(''), false);
+
+// the size a Map Shape Area element keeps, in its unit, rounded to its decimal places, and written as the database
+// gives back its decimal field, so an unchanged size compares equal and isn't written again
+if (!xoops_getmodulehandler('mapShapeAreaElement', 'formulize') OR !class_exists('formulizeMapShapeAreaElementHandler')) {
+    fwrite(STDERR, "Could not load the Map Shape Area element.\n");
+    exit(2);
+}
+check('a size in hectares', formulizeMapShapeAreaElementHandler::sizeOf($square, 'hectares', 2), sprintf('%.4F', round($exactSquare / 10000, 2)));
+check('a size in acres', formulizeMapShapeAreaElementHandler::sizeOf($square, 'acres', 2), sprintf('%.4F', round($exactSquare / 4046.8564224, 2)));
+check('a size in square kilometres', formulizeMapShapeAreaElementHandler::sizeOf($square, 'square_kilometres', 4), sprintf('%.4F', round($exactSquare / 1000000, 4)));
+check('a size in square metres, as a whole number', formulizeMapShapeAreaElementHandler::sizeOf($square, 'square_metres', 0), sprintf('%.4F', round($exactSquare)));
+check('a size from a list of values uses the first', formulizeMapShapeAreaElementHandler::sizeOf(array($square), 'hectares', 2), sprintf('%.4F', round($exactSquare / 10000, 2)));
+check('no size for no shape, rather than none', formulizeMapShapeAreaElementHandler::sizeOf('', 'hectares', 2), null);
+check('no size in a unit there is no such thing as', formulizeMapShapeAreaElementHandler::sizeOf($square, 'furlongs', 2), null);
 
 printf("%d passed, %d failed\n", $GLOBALS['__pass'], $GLOBALS['__fail']);
 exit($GLOBALS['__fail'] ? 1 : 0);

@@ -3433,6 +3433,18 @@ img {
     }
 }
 
+/* A Map Shape element's map, buttons and drawing hint. The map fills its container
+   and the hint is a long line, so in a floated .col2, which is as wide as its
+   contents, the map was as narrow as its buttons and jumped to the full width when
+   the hint appeared. This is the width of the text boxes. In the drawer, max-width
+   keeps it to the panel. */
+@media (min-width: 768px) {
+    .col2 .formulize-map-shape-field {
+        width: 700px;
+        max-width: 100%;
+    }
+}
+
 /* Header cells sat at the top of their table cell; keep that. */
 .formulize-grid .formulize-grid__cell--corner,
 .formulize-grid .formulize-grid__cell--columnheader,

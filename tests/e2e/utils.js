@@ -677,6 +677,52 @@ export async function openApplicationAccordion(page, appName) {
 }
 
 /**
+ * Open a form's details on the admin home page, the way a person does, by clicking its name, and return them, ready to
+ * click something in them. Settings, Permissions, Procedures, Clone and Delete are only in a form's details. The form's
+ * application has to be open already, see openApplicationAccordion().
+ *
+ * The form is found by the name in its own box, because its name also shows, hidden, in other forms' Connections lists.
+ * The box is marked selected-form as its details open, so the class shows whether the click was handled. In CI a click
+ * has gone unhandled, and the details never opened, so it clicks again, but only while the box isn't selected, because
+ * a click on a selected box closes its details. Then it waits for the details to finish growing open.
+ * @param {Page} page - Playwright page object
+ * @param {string|number} form - The form's title, or its id
+ * @returns {Promise<Locator>} The form's details
+ */
+export async function openFormDetails(page, form) {
+	const formBox = /^\d+$/.test(String(form))
+		? page.locator(`div.form-listing-box[formid="${form}"]`)
+		: page.locator('div.form-listing-box').filter({
+			has: page.locator('.form-name-text').filter({ hasText: new RegExp(`^${String(form).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) })
+		});
+	await expect(formBox).toBeVisible();
+	await expect(async () => {
+		if (!(await formBox.evaluate(box => box.classList.contains('selected-form')))) {
+			await formBox.locator('.form-name-text').click();
+		}
+		await expect(formBox).toHaveClass(/\bselected-form\b/, { timeout: 2000 });
+	}).toPass({ timeout: 20000 });
+	await waitForJQueryAnimations(page);
+	return formBox.locator('.form-listing-details');
+}
+
+/**
+ * Go from the admin home page to one of a form's tabs, through the link for it in the form's details, such as
+ * Permissions or Procedures, and wait for that page to be ready. See openFormDetails().
+ * @param {Page} page - Playwright page object
+ * @param {string|number} form - The form's title, or its id
+ * @param {string} linkName - The link's words, such as 'Permissions'
+ */
+export async function goToFormTabFromDetails(page, form, linkName) {
+	const details = await openFormDetails(page, form);
+	await Promise.all([
+		page.waitForURL(/[?&]page=form&/),
+		details.getByRole('link', { name: linkName, exact: true }).click(),
+	]);
+	await waitForAdminPageReady(page);
+}
+
+/**
  * Open the settings popup of a page of a multi-page screen, from the Pages tab. The page's drawer has to be closed, because
  * clicking an open drawer closes it. A drawer that's closing and one that's opening are both on the page for a moment, so
  * "Edit this page" on its own can match two links. This uses the one in the page's own drawer, so a click that the accordion
@@ -1288,23 +1334,12 @@ export async function deleteMuseumForm(page, fid, opts = {}) {
 	// name, not the box itself, because the box's centre may land on the Elements/Screens links inside
 	// it, which would navigate away instead of opening the panel.
 	const formBox = page.locator(`div.form-listing-box[formid="${fid}"]`);
-	await expect(formBox).toBeVisible();
-	// The click handler marks the box selected-form as it opens the panel, so the class shows whether the click
-	// was handled. In CI a click has gone unhandled, and the panel never opened. So click again, but only while
-	// the box isn't selected, because a click on a selected box closes its panel.
-	await expect(async () => {
-		if (!(await formBox.evaluate(box => box.classList.contains('selected-form')))) {
-			await formBox.locator('.form-name-text').click();
-		}
-		await expect(formBox).toHaveClass(/\bselected-form\b/, { timeout: 2000 });
-	}).toPass({ timeout: 20000 });
+	const details = await openFormDetails(page, fid);
 
 	// Each form's Delete link carries its fid in the target attribute, so this addresses exactly the
 	// form we made and not any other form in the Museum application.
-	const deleteLink = page.locator(`a.deleteformlink[target="${fid}"]`);
+	const deleteLink = details.locator(`a.deleteformlink[target="${fid}"]`);
 	await expect(deleteLink).toBeVisible();
-	// The panel grows open with an animation too, so let it finish before clicking inside it
-	await waitForJQueryAnimations(page);
 
 	// The click raises a confirm() dialog warning that the data will be lost. Playwright dismisses
 	// dialogs by default (which would cancel the delete), so accept it explicitly.

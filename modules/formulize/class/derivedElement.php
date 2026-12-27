@@ -182,6 +182,18 @@ class formulizeDerivedElementHandler extends formulizeElementsHandler {
 	}
 
 	/**
+	 * The formula that works out the element's value: the code someone wrote for it, which is kept in a file (see
+	 * formulizeDerivedElement::getVar()). Having this method is what makes the values of an element type worked out by a
+	 * formula, see formulize_elementTypeHasFormula().
+	 * @param object $elementObject The element.
+	 * @return string The formula.
+	 */
+	public function derivedValueFormula($elementObject) {
+		$ele_value = $elementObject->getVar('ele_value');
+		return is_array($ele_value) ? strval($ele_value[0] ?? '') : '';
+	}
+
+	/**
 	 * A method to remove values from the ele_value array prior to insert into the database, so we don't have any duplication of the stored values.
 	 * File is the only source of truth. Object is a convenience in code.
 	 * A derived element's ele_value[0] is always code, so whatever setVar wrote to the file is stripped here.
@@ -343,11 +355,9 @@ class formulizeDerivedElementHandler extends formulizeElementsHandler {
 	// $value is the value that was retrieved from the database for this element in the active entry.  It is a raw value, no processing has been applied, it is exactly what is in the database (as prepared in the prepareDataForSaving method and then written to the DB)
 	// $entry_id is the ID of the entry being loaded
 	function loadValue($element, $value, $entry_id) {
-		if(isset($GLOBALS['formulize_asynchronousFormDataInAPIFormat'][$entry_id][$element->getVar('ele_handle')])) {
-			$ele_value[15] = $GLOBALS['formulize_asynchronousFormDataInAPIFormat'][$entry_id][$element->getVar('ele_handle')];
-		} else {
-			$ele_value[15] = $value;	// there is not a number 15 position in ele_value for derived values...we add the value to print in this position so we don't mess up any other information that might need to be carried around
-		}
+		// the value worked out again while the entry is being changed, if it has been, or else the one saved
+		list($inProgress, $inProgressValue) = formulize_inProgressValue($element, $entry_id);
+		$ele_value[15] = $inProgress ? $inProgressValue : $value;	// there is not a number 15 position in ele_value for derived values...we add the value to print in this position so we don't mess up any other information that might need to be carried around
 		return $ele_value;
 	}
 
@@ -363,14 +373,18 @@ class formulizeDerivedElementHandler extends formulizeElementsHandler {
 	// $screen is the screen object that is in effect, if any (may be null)
 	function render($ele_value, $caption, $markupName, $isDisabled, $element, $entry_id, $screen=false, $owner=null) {
 
-		if($entry_id != "new") {
-			$form_ele = new xoopsFormLabel($caption, $this->makeValueSafeForReadOnlyDisplay(
-				formulize_numberFormat($ele_value[15], $element->getVar('ele_id')),
-				$element->getVar('ele_handle'), $entry_id), $markupName);
-		} else {
-			$form_ele = new xoopsFormLabel($caption, _formulize_VALUE_WILL_BE_CALCULATED_AFTER_SAVE, $markupName);
+		// a new entry has a value only when it was worked out from the values on the page, which loadValue() doesn't read
+		// for a new entry. See formulize_formulaCanRunInNewEntry().
+		if($entry_id == "new") {
+			list($inProgress, $inProgressValue) = formulize_inProgressValue($element, $entry_id);
+			if(!$inProgress) {
+				return new xoopsFormLabel($caption, _formulize_VALUE_WILL_BE_CALCULATED_AFTER_SAVE, $markupName);
+			}
+			$ele_value[15] = $inProgressValue;
 		}
-		return $form_ele;
+		return new xoopsFormLabel($caption, $this->makeValueSafeForReadOnlyDisplay(
+			formulize_numberFormat($ele_value[15], $element->getVar('ele_id')),
+			$element->getVar('ele_handle'), $entry_id), $markupName);
 	}
 
 	// this method returns any custom validation code (javascript) that should figure out how to validate this element
