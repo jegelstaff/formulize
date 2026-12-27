@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 import { login, saveAdminForm, waitForAdminPageReady, addElementForm, ElementType, setCodeMirrorValue, createMuseumForm,
 	deleteMuseumFormsTitled, showPermissionsFor, waitForFormulizeFormToken, leavePage, dbQuery, dbPrefix, sqlEscape, openApplicationAccordion,
-	waitForJQueryAnimations } from '../../utils';
+	openFormDetails } from '../../utils';
 const { execFileSync } = require('child_process');
 const { webContainer } = require('../../docker-containers');
 
@@ -340,15 +340,10 @@ test('A cloned form keeps its static content', async ({ page }) => {
 	await page.goto('/modules/formulize/admin/ui.php?page=home');
 	await waitForAdminPageReady(page);
 	await openApplicationAccordion(page, 'Museum');
-	const formBox = page.locator(`div.form-listing-box[formid="${fid}"]`);
-	await expect(formBox).toBeVisible();
-	await formBox.locator('.form-name-text').click();
-	// the Clone link is in the form's details, which grow open
-	await expect(formBox).toHaveClass(/\bselected-form\b/);
-	await waitForJQueryAnimations(page);
+	const details = await openFormDetails(page, fid);
 	await Promise.all([
 		page.waitForEvent('load'),
-		formBox.locator('a.cloneform').click(),
+		details.locator('a.cloneform').click(),
 	]);
 	await expect.poll(() => dbQuery(`SELECT id_form FROM ${dbPrefix()}_formulize_id WHERE form_title = '${sqlEscape(CLONED_TITLE)}'`).length).toBe(1);
 	const [clonedFid] = dbQuery(`SELECT id_form FROM ${dbPrefix()}_formulize_id WHERE form_title = '${sqlEscape(CLONED_TITLE)}'`)[0];
