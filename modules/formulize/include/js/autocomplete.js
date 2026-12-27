@@ -131,18 +131,31 @@ function formulizeMappedAutocompleteValues(fieldNames) {
 
 // The new entry isn't among the options the page has, so ask for what its option would be
 function formulizeSelectNewAutocompleteEntry(elementId, multiple, settings, newEntryId) {
-	jQuery.getJSON(settings.optionUrl, { entryId: newEntryId }, function(option) {
-		if(!option) {
-			return;
+	// The entry is saved by now, so if it can't be selected, say so. Otherwise the box is just empty, and people could make the entry again.
+	var offerToTryAgain = function() {
+		if(window.confirm(formulizeAutocompleteText('newEntryNotSelected'))) {
+			formulizeSelectNewAutocompleteEntry(elementId, multiple, settings, newEntryId);
 		}
-		formulizePrepareAutocompleteResults(elementId, [option]);
-		if(multiple) {
-			formulizeAddMultiAutocompleteValue(elementId, option.value, option.label);
-		} else {
-			jQuery('#'+elementId+'_user').val(option.label);
-			setAutocompleteValue(elementId, option.value, 1, multiple);
-			window[elementId+'_clearbox'] = false; // see formulize_renderQuickSelect() in class/selectElement.php
-		}
+	};
+	jQuery.ajax({
+		url: settings.optionUrl,
+		data: { entryId: newEntryId },
+		dataType: 'json',
+		success: function(option) {
+			if(!option) { // the server found no such entry, or the user can't see it
+				offerToTryAgain();
+				return;
+			}
+			formulizePrepareAutocompleteResults(elementId, [option]);
+			if(multiple) {
+				formulizeAddMultiAutocompleteValue(elementId, option.value, option.label);
+			} else {
+				jQuery('#'+elementId+'_user').val(option.label);
+				setAutocompleteValue(elementId, option.value, 1, multiple);
+				window[elementId+'_clearbox'] = false; // see formulize_renderQuickSelect() in class/selectElement.php
+			}
+		},
+		error: offerToTryAgain
 	});
 }
 
@@ -268,7 +281,8 @@ window.formulizeAutocompleteLang = window.formulizeAutocompleteLang || {
 	remove: 'Remove',
 	removeItem: 'Remove %s',
 	confirmMessage: 'Remove %s from the selected items?',
-	confirmMessageGeneric: 'Remove this item from the selected items?'
+	confirmMessageGeneric: 'Remove this item from the selected items?',
+	newEntryNotSelected: 'The new entry was saved, but it could not be selected here. Try again?\n\nIf you choose Cancel, you can select it once you have saved this form.'
 };
 
 function formulizeAutocompleteText(key, substitution) {

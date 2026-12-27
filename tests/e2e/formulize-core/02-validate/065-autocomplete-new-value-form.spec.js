@@ -202,6 +202,30 @@ test.describe.serial('Filling in the whole entry for a new value in an autocompl
 		await expect(entryArea(page).getByRole('button', { name: `Add ${ORDER_TITLE}`, exact: true })).toBeVisible();
 	});
 
+	test('when the new entry can\'t be selected, people are told, and can try again', async ({ page }) => {
+		await login(page, 'admin');
+		await page.goto(orderListUrl());
+		await openEntry(page, page.getByRole('button', { name: `Add ${ORDER_TITLE}`, exact: true }));
+		await fillInDetailsFor(page, 'nf065_customer', 'Hedy Lamarr');
+		await field(page, 'nf065_phone').fill('555 0106');
+		await waitForDrawerFormToken(page);
+
+		// the connection drops twice, when the page asks for the new entry and when they try again. It's the whole context's
+		// requests that are cut off, because the site's service worker makes them.
+		await page.context().route(/op=get_linked_option/, route => route.abort(), { times: 2 });
+		const messages = [];
+		const tryAgain = async dialog => { messages.push(dialog.message()); await dialog.accept(); };
+		page.on('dialog', tryAgain);
+		await drawerButton(page, 'Save and Close').click();
+		await expect(autocompleteBox(page, 'nf065_customer')).toHaveValue('Hedy Lamarr');
+		expect(messages.length).toBe(2);
+		expect(messages[0]).toContain('The new entry was saved, but it could not be selected here.');
+		expect(customers('Hedy Lamarr').length).toBe(1);
+
+		await leavePage(page, orderListUrl());
+		page.off('dialog', tryAgain);
+	});
+
 	test('it works over a form on a page of its own, for a new entry in that same form', async ({ page }) => {
 		await login(page, 'admin');
 		const [[formSid]] = dbQuery(`SELECT defaultform FROM ${dbPrefix()}_formulize_id WHERE id_form = ${customerFid}`);
