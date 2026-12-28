@@ -240,6 +240,17 @@ Screen Widths**: one choice for each type of screen. Lists start at the full wid
 the other types at the look's page width, until you change it. Screens you have already made keep the
 width they have.
 
+## Backing up your looks
+
+Your looks, and the logos and favicons you upload for them, are saved as files on the server, in each
+theme's `appearance` folder, such as `themes/Lyris/appearance`. They aren't in the database. When you
+back up your site, or move it to another server, include each theme's `appearance` folder along with
+the database. If you only restore the database, screens show Formulize's plain styling and no logo.
+
+If you use `git` on your website, commit those folders to your branch, along with the other files
+Formulize writes. See
+[Deploying a website](/documentation/deploying_a_website/#if-youre-using-git-commit-changes-regularly-to-your-branch).
+
 ## For theme authors
 
 A theme has looks, and can be edited here, when it provides sample screens for the preview. The

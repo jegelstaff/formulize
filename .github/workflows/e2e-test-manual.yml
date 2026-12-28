@@ -483,6 +483,14 @@ jobs:
           cp -r modules/formulize/templates/screens/* tests/e2e/final-state/modules/formulize/templates/screens/ || echo "templates/screens folder empty or not accessible"
         fi
 
+        # Copy each theme's appearance folder: its looks, the uploaded logos and icons, and which look the site uses
+        for dir in themes/*/appearance; do
+          if [ -d "$dir" ]; then
+            mkdir -p "tests/e2e/final-state/$dir"
+            cp -r "$dir"/. "tests/e2e/final-state/$dir/" || echo "$dir not accessible"
+          fi
+        done
+
     - name: Clean up containers
       if: always()
       run: |

@@ -1,0 +1,45 @@
+# Checks that nothing in a theme's appearance folder is in the repository except
+# the looks that come with the theme. Everything else in those folders belongs to
+# one site: its Default look (looks/default.css), its appearance.css, which records
+# the look the site uses, activated.lock, and the logos and icons it uploaded. Sites
+# commit those files to their own branches, so the folder isn't in .gitignore, and
+# this check stops one site's files from reaching Formulize itself, where an update
+# would write them over every other site's. See ai-context/themes-anari-and-lyris.md.
+#
+# To run the same check locally, run the script in the step below from the root
+# of the repository.
+
+name: Appearance files check
+
+on:
+  pull_request:
+    paths:
+      - themes/*/appearance/**
+      - .github/workflows/appearance-files-check.yml
+  push:
+    branches:
+      - master
+    paths:
+      - themes/*/appearance/**
+      - .github/workflows/appearance-files-check.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Check that only the looks that come with a theme are in its appearance folder
+        run: |
+          status=0
+          while IFS= read -r file; do
+            if [[ ! "$file" =~ ^themes/[^/]+/appearance/looks/[a-z0-9][a-z0-9-]*\.css$ || "$file" == */looks/default.css ]]; then
+              echo "::error file=$file::$file belongs to one site, not to Formulize. Only the looks that come with a theme go in the repository. Remove it with git rm --cached."
+              status=1
+            fi
+          done < <(git ls-files themes | grep -E '^themes/[^/]+/appearance/')
+          exit $status

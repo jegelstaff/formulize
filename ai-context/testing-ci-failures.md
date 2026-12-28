@@ -8,7 +8,7 @@ For how CI runs the suite, see [Concurrency](testing-robust-specs.md#concurrency
 - **Job logs and artifacts need admin rights.** Ask a maintainer to download them.
 - **Each environment is a job of its own,** with its own artifacts, named for it, such as `playwright-report-mariadb-chromium-lyris`. Check which job failed before downloading. A failure in any of them fails the run, so look at each job to see which.
 - **`playwright-report-<environment>`** has the HTML reports and the traces, in a folder for each Playwright step: `01-setup`, `02-validate`, `03-validate-sequential`, `04-appearance`, or `filtered`. Each run empties its report folder when it starts, which is why each step has its own.
-- **`final-state-<environment>`** has the database dump, `logs/`, the `code/` folder and the screen templates, as they were at the end of the run. `logs/formulize_log_active.log` gives a timeline of every request, and it can show that a click never produced a request. `logs/web-server.log` is Apache's access and error log, and the only record of requests that don't load Formulize, such as the release of entry locks.
+- **`final-state-<environment>`** has the database dump, `logs/`, the `code/` folder, the screen templates and each theme's `appearance/` folder, as they were at the end of the run. `logs/formulize_log_active.log` gives a timeline of every request, and it can show that a click never produced a request. `logs/web-server.log` is Apache's access and error log, and the only record of requests that don't load Formulize, such as the release of entry locks.
 
 ## Reading the evidence
 

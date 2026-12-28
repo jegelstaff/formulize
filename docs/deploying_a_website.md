@@ -113,6 +113,8 @@ Regardless of how you get the files on your server, the next steps are the same:
 
 As you use Formulize, some configuration changes are stored in files on the server. These files will show up in ```git``` as changes.
 
+They include each theme's `appearance` folder, such as `themes/Lyris/appearance`, which holds your [looks](/documentation/appearance_editor/) and the logos and favicons you uploaded. Older versions of Formulize kept that folder out of `git`, so after you update, check that it's committed. Without it, a copy of your site made from your branch and your database would have no looks and no logo.
+
 Periodically, you should review the changes, and commit them to your branch. It's generally a good idea to automate this to run nightly, using ```cron``` and a bash script. That way, you have a regular history of changes.
 
 For details of how to update your Formulize site using ```git```, check out the [Updating Formulize](../deploying_a_website/updating_formulize) page.

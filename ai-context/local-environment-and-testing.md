@@ -69,7 +69,7 @@ Each environment in a CI run keeps the system as it was at the end, as an artifa
 
 2. Make a separate checkout, such as a git worktree. Give it a `.env` with its own `COMPOSE_PROJECT_NAME`, `FORMULIZE_WEB_PORT` and `FORMULIZE_DB_PORT`, using ports that nothing else has. Never copy the files over a site that's in use.
 3. Copy the artifact's files over the checkout. They're laid out as in the repository.
-4. Run `git checkout -- modules/formulize/templates/screens`. The artifact has that run's copies of the default screen templates, and they'd replace the ones in your branch.
+4. Run `git checkout -- modules/formulize/templates/screens themes`. The artifact has that run's copies of the default screen templates and of the looks that come with Lyris, and they'd replace the ones in your branch. The site's own looks aren't tracked, so they stay.
 5. Run `docker compose up -d`. MariaDB loads the dump from `docker/mariadb/seed/` only when its volume is new. Check with `docker compose ps` that your own containers started, because if a port was taken, another copy of Formulize may be what answers on it.
 6. If your branch has a higher `dbversion` than the run did, run the module update in the admin.
 
