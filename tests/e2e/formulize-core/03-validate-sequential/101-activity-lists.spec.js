@@ -523,6 +523,67 @@ test('the value of an element is shown alone, or with its name', async ({ page, 
 	await expect(nameAndValue(settings, 'Status')).toBeChecked();
 });
 
+test('a list can have an emoji or a Font Awesome icon instead of the clock', async ({ page, browser }) => {
+	await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
+	const iconOf = async () => {
+		const curator = await as(browser, 'curator1');
+		await goHome(curator);
+		const badge = card(curator, RECENT).locator('.fz-card__header .fz-badge--icon');
+		await expect(badge).toHaveCount(1);
+		return { curator, badge };
+	};
+	let settings = await openListSettings(page, RECENT);
+	const icon = settings.getByRole('group', { name: 'Icon', exact: true });
+	await expect(icon.getByRole('radio', { name: 'The clock' })).toBeChecked();
+	await expect(settings.locator('.activity-icon-picker')).toBeHidden();
+
+	// typing an emoji chooses it
+	await icon.getByRole('textbox', { name: 'An emoji' }).fill('⭐');
+	await expect(icon.getByRole('radio', { name: 'An emoji' })).toBeChecked();
+	await saveAdminForm(page);
+	let { curator, badge } = await iconOf();
+	await expect(badge).toHaveText('⭐');
+	await expect(badge.locator('svg')).toHaveCount(0);
+	await curator.close();
+
+	// a Font Awesome icon, found by searching
+	settings = await openListSettings(page, RECENT);
+	await settings.getByRole('group', { name: 'Icon', exact: true }).getByRole('radio', { name: 'A Font Awesome icon' }).check();
+	const picker = settings.locator('.activity-icon-picker');
+	await expect(picker).toBeVisible();
+	await picker.getByRole('textbox', { name: 'Search the icons' }).fill('star solid');
+	await picker.getByRole('button', { name: 'star (solid)', exact: true }).click();
+	await expect(picker.getByRole('button', { name: 'star (solid)', exact: true })).toHaveAttribute('aria-pressed', 'true');
+	await expect(picker.locator('.activity-icon-chosen')).toContainText('star (solid)');
+	await saveAdminForm(page);
+	settings = await openListSettings(page, RECENT);
+	await expect(settings.getByRole('group', { name: 'Icon', exact: true }).getByRole('radio', { name: 'A Font Awesome icon' })).toBeChecked();
+	await expect(settings.locator('.activity-icon-chosen')).toContainText('star (solid)');
+	// with one chosen already, the icons to choose from wait for Change
+	const search = settings.getByRole('textbox', { name: 'Search the icons' });
+	await expect(search).toBeHidden();
+	await settings.getByRole('button', { name: 'Change', exact: true }).click();
+	await expect(search).toBeVisible();
+	await expect(search).toBeFocused();
+	await expect(search).toHaveValue('');
+	// the chosen one is marked when it's found
+	await search.fill('star solid');
+	await expect(settings.getByRole('button', { name: 'star (solid)', exact: true })).toHaveAttribute('aria-pressed', 'true');
+	({ curator, badge } = await iconOf());
+	await expect(badge.locator('svg[data-icon="star"]')).toHaveCount(1);
+	await curator.close();
+
+	// words aren't an emoji, so the list goes back to the clock
+	await settings.getByRole('group', { name: 'Icon', exact: true }).getByRole('textbox', { name: 'An emoji' }).fill('<b>hello</b>');
+	await saveAdminForm(page);
+	settings = await openListSettings(page, RECENT);
+	await expect(settings.getByRole('group', { name: 'Icon', exact: true }).getByRole('radio', { name: 'The clock' })).toBeChecked();
+	({ curator, badge } = await iconOf());
+	await expect(badge.locator('svg circle')).toHaveCount(1);
+	await expect(badge).not.toContainText('hello');
+	await curator.close();
+});
+
 test('each list says how soon after an entry is made a change is still part of making it', async ({ page, browser }) => {
 	await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
 	const seconds = drawer => drawer.getByLabel(SECONDS);

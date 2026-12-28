@@ -2,7 +2,7 @@
 <section class="formulize-activity-list fz-card" data-activity-list="<{$activityList.id}>" data-url="<{$activityList.url}>">
 	<div class="fz-card__header fz-pb-3 fz-border-b">
 		<div class="fz-flex fz-items-center fz-gap-3 fz-min-w-0">
-			<span class="fz-badge fz-badge--icon fz-badge--accent fz-text-accent fz-rounded-lg" style="height: calc(var(--fz-spacing) * 8)" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.6"/></svg></span>
+			<span class="fz-badge fz-badge--icon fz-badge--accent fz-text-accent fz-rounded-lg" style="height: calc(var(--fz-spacing) * 8)" aria-hidden="true"><{if $activityList.icon_class}><i class="<{$activityList.icon_class}> fz-text-base"></i><{elseif $activityList.icon_emoji}><span class="fz-text-lg"><{$activityList.icon_emoji}></span><{else}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.6"/></svg><{/if}></span>
 			<h2 class="fz-card__title fz-text-lg"><{$activityList.title}></h2>
 		</div>
 		<div class="fz-cluster fz-shrink-0">

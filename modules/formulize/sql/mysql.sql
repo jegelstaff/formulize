@@ -502,6 +502,7 @@ CREATE TABLE formulize_activity_lists (
   position int(11) NOT NULL default 0,
   title varchar(255) NOT NULL default '',
   list_handle varchar(255) NOT NULL default '',
+  icon varchar(64) CHARACTER SET utf8mb4 NOT NULL default '',
   show_new tinyint(1) NOT NULL default 1,
   show_updated tinyint(1) NOT NULL default 1,
   show_deleted tinyint(1) NOT NULL default 0,

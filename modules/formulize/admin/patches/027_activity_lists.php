@@ -17,12 +17,22 @@ function formulize_patch_027_activity_lists($prev_dbversion, $required_dbversion
     }
 
     $sql = array();
+    // a list's icon came later than the table, so a site that has the table without it gets it added
+    $listsTable = $xoopsDB->prefix('formulize_activity_lists');
+    $tableExists = $xoopsDB->queryF("SHOW TABLES LIKE '$listsTable'");
+    if ($tableExists AND $xoopsDB->getRowsNum($tableExists) > 0) {
+        $iconExists = $xoopsDB->queryF("SHOW COLUMNS FROM $listsTable LIKE 'icon'");
+        if (!$iconExists OR $xoopsDB->getRowsNum($iconExists) == 0) {
+            $sql[] = "ALTER TABLE $listsTable ADD `icon` varchar(64) CHARACTER SET utf8mb4 NOT NULL default '' AFTER list_handle";
+        }
+    }
     $sql[] = "CREATE TABLE IF NOT EXISTS " . $xoopsDB->prefix('formulize_activity_lists') . " (
         list_id int(11) unsigned NOT NULL auto_increment,
         fid int(11) NOT NULL default 0,
         position int(11) NOT NULL default 0,
         title varchar(255) NOT NULL default '',
         list_handle varchar(255) NOT NULL default '',
+        icon varchar(64) CHARACTER SET utf8mb4 NOT NULL default '',
         show_new tinyint(1) NOT NULL default 1,
         show_updated tinyint(1) NOT NULL default 1,
         show_deleted tinyint(1) NOT NULL default 0,

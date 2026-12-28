@@ -22,6 +22,15 @@ Each list is a card on the All Applications page, above the applications. You ca
 
 A form can have several lists. Drag them by their headings to put them in order.
 
+### The icon
+
+Each card has an icon beside its title. It's a clock unless you choose something else under **Icon**:
+
+- **An emoji.** Type or paste one into the box. To type one, press Control, Command and Space on a Mac, or the Windows key and full stop on Windows. The box takes only emoji, so anything else, such as words, leaves the clock.
+- **A Font Awesome icon.** Search for one, such as "check" or "calendar", and click it. These are the free [Font Awesome](https://fontawesome.com/search?ic=free) icons.
+
+If the Font Awesome icons don't appear, the computer can't reach Font Awesome's website, use.fontawesome.com, where they come from. People whose computers can't reach it won't see the icon on the card either.
+
 ### Which entries are in the list
 
 - **New**, **updated** and **deleted** entries. Deleted entries are only available when the form's revision history is on, which is on its Settings tab. Only entries deleted from then on can be shown. While revision history is on, Formulize keeps the last contents of entries that are deleted.

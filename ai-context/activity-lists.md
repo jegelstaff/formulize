@@ -24,6 +24,10 @@ For the docs intended for people who set them up, see [Activity lists](../docs/a
 - **Entry groups are stored with their template group,** in `formulize_activity_list_groups`. `setGroups()` adds them, `copyGroupPermissions()` copies them to new ones, and the tab doesn't show them. See [entries-are-users-and-groups](entries-are-users-and-groups.md#template-groups-in-settings-that-list-groups).
 - **People who aren't logged in get nothing from "their own entries".** They're all user 0, so it would be everyone's. See [anonymous-entry-access](anonymous-entry-access.md).
 
+## Icons
+
+A list's icon is the clock unless it has an emoji or a Font Awesome icon, stored in `icon` as `emoji:⭐` or `fa:solid:star`. `normalizeIcon()` is the only thing that decides what's allowed, so read it before writing an icon anywhere. Font Awesome comes from its own servers, at the version `formulize_fontAwesomeScriptURL()` names. The picker on the Activity Lists tab loads that version and gets the names of the icons from inside it, through `window.___FONT_AWESOME___`, which isn't a published interface, so check the picker when the version changes. The card writes the short style names, such as `fas fa-star`, which work in versions 5 and 6.
+
 ## Handles
 
 Template screens name a list by its handle, so handles are unique across every form, and a number is always an id. A handle is made from the title while the list has none, the way a form's is, and then it only changes when someone changes it. A list that still has the title it was made with has no handle yet.

@@ -83,6 +83,10 @@ foreach($activityLists_handler->getListsForForm($fid) as $list) {
 		$needsReload = true; // so the page shows what was saved
 	}
 	$list->setVar('list_handle', $handle);
+	// the clock, an emoji, or a Font Awesome icon. See formulizeActivityListsHandler::normalizeIcon()
+	$iconKind = (string) $submittedValue('icon_kind', $listId);
+	$icon = $iconKind == 'emoji' ? 'emoji:'.$submittedValue('icon_emoji', $listId) : ($iconKind == 'fa' ? 'fa:'.$submittedValue('icon_fa', $listId) : '');
+	$list->setVar('icon', formulizeActivityListsHandler::normalizeIcon($icon));
 	$list->setVar('show_new', $submittedValue('show_new', $listId) ? 1 : 0);
 	$list->setVar('show_updated', $submittedValue('show_updated', $listId) ? 1 : 0);
 	if($formObject->getVar('store_revisions')) {

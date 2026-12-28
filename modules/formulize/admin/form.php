@@ -1205,12 +1205,13 @@ function formulize_activityTabContent($formObject, $screens) {
 		$listId = intval($list->getVar('list_id'));
 		$sections[$listId] = array(
 			'name' => $list->getVar('title'),
-			// goes at the top right of the list's drawer
-			'header' => '<a class="delete-activity-list" href="" target="'.$listId.'" data-confirm="'.htmlspecialchars(_AM_ACTIVITY_DELETE_CONFIRM).'"><img src="../images/editdelete.gif" alt=""> '._AM_ACTIVITY_DELETE.'</a>',
 			'content' => array(
 				'list_id' => $listId,
 				'title' => $list->getVar('title', 'e'),
 				'handle' => $list->getVar('list_handle', 'e'),
+				'icon_kind' => substr($icon = formulizeActivityListsHandler::normalizeIcon($list->getVar('icon', 'n')), 0, 3) == 'fa:' ? 'fa' : ($icon ? 'emoji' : 'clock'),
+				'icon_fa' => substr($icon, 0, 3) == 'fa:' ? htmlspecialchars(substr($icon, 3)) : '',
+				'icon_emoji' => substr($icon, 0, 6) == 'emoji:' ? htmlspecialchars(substr($icon, 6)) : '',
 				'show_new' => $list->getVar('show_new'),
 				'show_updated' => $list->getVar('show_updated'),
 				'show_deleted' => $list->getVar('show_deleted'),
@@ -1237,6 +1238,7 @@ function formulize_activityTabContent($formObject, $screens) {
 		'entryScreenOptions' => $screenOptions(array('screens', 'legacy'), _AM_ACTIVITY_DEFAULT_FORM_SCREEN),
 		'listScreenOptions' => $screenOptions(array('listOfEntries', 'calendar', 'map', 'template'), _AM_ACTIVITY_DEFAULT_LIST_SCREEN),
 		'scopeOptions' => array('all' => _AM_ACTIVITY_SCOPE_ALL, 'group' => _AM_ACTIVITY_SCOPE_GROUP, 'mine' => _AM_ACTIVITY_SCOPE_MINE),
-		'revisionsOn' => $formObject->getVar('store_revisions') ? 1 : 0
+		'revisionsOn' => $formObject->getVar('store_revisions') ? 1 : 0,
+		'fontAwesomeURL' => formulize_fontAwesomeScriptURL()
 	);
 }

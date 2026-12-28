@@ -27,6 +27,7 @@ class formulizeActivityList extends FormulizeObject {
 		$this->initVar('position', XOBJ_DTYPE_INT, 0, false);
 		$this->initVar('title', XOBJ_DTYPE_TXTBOX, '', false, 255);
 		$this->initVar('list_handle', XOBJ_DTYPE_TXTBOX, '', false, 255); // empty until the list has been given a title of its own
+		$this->initVar('icon', XOBJ_DTYPE_TXTBOX, '', false, 64); // see formulizeActivityListsHandler::normalizeIcon()
 		$this->initVar('show_new', XOBJ_DTYPE_INT, 1, false);
 		$this->initVar('show_updated', XOBJ_DTYPE_INT, 1, false);
 		$this->initVar('show_deleted', XOBJ_DTYPE_INT, 0, false);
@@ -104,6 +105,28 @@ class formulizeActivityListsHandler {
 			$suffix .= '_copy';
 		}
 		return $candidate;
+	}
+
+	/**
+	 * A list's icon, as it's stored: an empty string for the clock, which is the default, fa:<style>:<name> for a Font Awesome icon,
+	 * such as fa:solid:star, or emoji:<the emoji>. Anything else is the clock. The Font Awesome icons are the free ones in the version
+	 * formulize_fontAwesomeScriptURL() loads. The name isn't checked against them, because only the browser has the list.
+	 * @param string $icon The icon, as it was chosen
+	 * @return string The icon, as it's stored
+	 */
+	static function normalizeIcon($icon) {
+		$icon = trim((string) $icon);
+		if(preg_match('/^fa:(solid|regular|brands):[a-z0-9]+(-[a-z0-9]+)*$/', $icon) AND strlen($icon) <= 64) {
+			return $icon;
+		}
+		if(substr($icon, 0, 6) == 'emoji:') {
+			// one emoji can be several characters joined together, such as a family or a flag, but it's never words or markup
+			$emoji = trim(substr($icon, 6));
+			if($emoji !== '' AND mb_strlen($emoji) <= 12 AND strlen($icon) <= 64 AND !preg_match('/[\p{L}\p{N}\s<>&"\'\\\\]/u', $emoji)) {
+				return 'emoji:'.$emoji;
+			}
+		}
+		return '';
 	}
 
 	/**
@@ -191,6 +214,7 @@ class formulizeActivityListsHandler {
 			'position' => intval($list->getVar('position')),
 			'title' => $this->db->quoteString($list->getVar('title', 'n')),
 			'list_handle' => $this->db->quoteString($list->getVar('list_handle', 'n')),
+			'icon' => $this->db->quoteString(self::normalizeIcon($list->getVar('icon', 'n'))),
 			'show_new' => $list->getVar('show_new') ? 1 : 0,
 			'show_updated' => $list->getVar('show_updated') ? 1 : 0,
 			'show_deleted' => $list->getVar('show_deleted') ? 1 : 0,
@@ -477,8 +501,12 @@ class formulizeActivityListsHandler {
 
 		$canMarkSeen = ($contents['unseen'] AND $this->tracksWhatUserHasSeen());
 		$tpl = new icms_view_Tpl();
+		$icon = self::normalizeIcon($list->getVar('icon', 'n'));
 		$tpl->assign('activityList', array(
 			'id' => $listId,
+			// the template draws the clock unless there's one of these. Font Awesome's short names for its styles work in versions 5 and 6.
+			'icon_class' => substr($icon, 0, 3) == 'fa:' ? preg_replace(array('/^solid:/', '/^regular:/', '/^brands:/'), array('fas fa-', 'far fa-', 'fab fa-'), substr($icon, 3)) : '',
+			'icon_emoji' => substr($icon, 0, 6) == 'emoji:' ? htmlspecialchars(substr($icon, 6)) : '',
 			'title' => htmlspecialchars(undoAllHTMLChars(trans($list->getVar('title', 'n')))),
 			'total' => $contents['total'],
 			'unseen' => $contents['unseen'] ? sprintf(_formulize_ACTIVITY_UNSEEN, $contents['unseen']) : '',
