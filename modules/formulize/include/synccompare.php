@@ -419,69 +419,14 @@ class SyncCompareCatalog {
                 }
             }
         }
-        // if a group id key is embedded in a field, we should strip it. Yuck!
-        // need to try and detect what method of extraction of id we need to perform
-        if(isset($syncGroupsInCommonLists['group_id_embedded'][$tableName])) {
-            foreach($syncGroupsInCommonLists['group_id_embedded'][$tableName] as $groupFieldName) {
-                // possible situations... comma separated list of groupids, which might have trailing and preceeding commas, or not
-                // a serialized array, which has a numeric key, and for each of those a 'groups' key which is probably an array of group ids, but must be unserialized if it's not an array and then after unserialization it will be an array of group ids
-                // a serialized array, which has a key 3, or a key formlink_scope, which is a comma separated group id list, and does not have trailing commas or preceeding commas
-                $usRecord = unserialize($data[$groupFieldName]);
-                if(is_array($usRecord)) {
-                    if(isset($usRecord[0]) AND is_array($usRecord[0]) AND isset($usRecord[0]['groups']) AND isset($usRecord[0]['buttontext']) AND isset($usRecord[0]['applyto'])) {
-                        foreach($usRecord as $i=>$customActionMetadata) {
-                            if(!is_array($usRecord[$i]['groups'])) {
-                                $usRecord[$i]['groups'] = unserialize($usRecord[$i]['groups']);
-                            }
-                            /*print "customactions groups switch: ";
-                            print_r($usRecord[$i]['groups']);
-                            print "<br>";*/
-                            $usRecord[$i]['groups'] = array_intersect($usRecord[$i]['groups'], array_keys($this->groupsToSync));
-                            /*print_r($usRecord[$i]['groups']);
-                            print "<br>";*/
-                        }
-                    } elseif(isset($data['ele_type']) AND anySelectElementType($data['ele_type']) AND isset($usRecord[3]) AND is_string($usRecord[3]) AND preg_replace("/[^,0-9]/", "", $usRecord[3]) === $usRecord[3]) {
-                        /*print "selectbox $groupFieldName switch: ";
-                        print $usRecord[3];
-                        print "<br>";*/
-                        $usRecord[3] = $this->stripGroupsFromCommaList($usRecord[3]);
-                        /*print $usRecord[3];
-                        print "<br>";*/
-                    } elseif(isset($data['ele_type']) AND anyCheckboxElementType($data['ele_type']) AND isset($usRecord['formlink_scope']) AND is_string($usRecord['formlink_scope']) AND preg_replace("/[^,0-9]/", "", $usRecord['formlink_scope']) === $usRecord['formlink_scope']) {
-                        /*print "checkbox $groupFieldName switch: ";
-                        print $usRecord['formlink_scope'];
-                        print "<br>";*/
-                        $usRecord['formlink_scope'] = $this->stripGroupsFromCommaList($usRecord['formlink_scope']);
-                        /*print $usRecord['formlink_scope'];
-                        print "<br>";*/
-                    }
-                    $data[$groupFieldName] = serialize($usRecord);
-                } elseif(is_string($data[$groupFieldName]) AND strstr($data[$groupFieldName],',') !== false AND preg_replace("/[^,0-9]/", "", $data[$groupFieldName]) === $data[$groupFieldName]) {
-                    /*print "checkbox $groupFieldName switch: ";
-                    print $data[$groupFieldName];
-                    print "<br>";*/
-                    $data[$groupFieldName] = $this->stripGroupsFromCommaList($data[$groupFieldName]);
-                    /*print $data[$groupFieldName];
-                    print "<br>";*/
-                }
-            }
+        // if the record names groups in its settings, take out the ones that we're not synching
+        if(isset($syncGroupsInCommonLists['group_references'][$tableName])) {
+            include_once XOOPS_ROOT_PATH.'/modules/formulize/class/elements.php';
+            $data = formulizeGroupReferences::changeGroupsInRow($tableName, $data, function($groups) {
+                return array_intersect($groups, array_keys($this->groupsToSync));
+            });
         }
-        return $data; // record passes, possibly with modifications based on group_id_embedded
-    }
-
-    private function stripGroupsFromCommaList($commaSeparatedList) {
-        if(!is_string($commaSeparatedList) OR count($this->groupsToSync)==0) { return $commaSeparatedList; }
-        $trailingPreceeding = (substr($commaSeparatedList, 0, 1) == ',' AND substr($commaSeparatedList, -1) == ',') ? true : false;
-        if($trailingPreceeding) {
-            $commaSeparatedList = trim($commaSeparatedList,',');
-        }
-        $commaSeparatedList = explode(',',$commaSeparatedList);
-        $commaSeparatedList = array_intersect($commaSeparatedList, array_keys($this->groupsToSync));
-        $commaSeparatedList = implode(',',$commaSeparatedList);
-        if($trailingPreceeding) {
-            $commaSeparatedList = ','.$commaSeparatedList.',';
-        }
-        return $commaSeparatedList;
+        return $data; // record passes, possibly with groups taken out of its settings
     }
 
     private function tableExists($tableName) {

@@ -102,6 +102,13 @@ class formulizeCheckboxElement extends formulizeElement {
 #[AllowDynamicProperties]
 class formulizeCheckboxElementHandler extends formulizeBaseClassForListsElementHandler {
 
+	/**
+	 * Where linked checkboxes' ele_value names groups - see formulizeGroupReferences
+	 */
+	public static $eleValueGroupReferences = array(
+		'formlink_scope' => array('shape' => 'scope'),
+	);
+
     var $db;
     var $clickable; // used in formatDataForList
     var $striphtml; // used in formatDataForList
@@ -162,7 +169,9 @@ class formulizeCheckboxElementHandler extends formulizeBaseClassForListsElementH
         }
 
         // setup group list. Entry groups are left out, because saving the element adds them for each template group that is selected
-        $dataToSendToTemplate['formlink_scope_options'] = array('all'=>_AM_ELE_FORMLINK_SCOPE_ALL) + formulizeHandler::getGroupOptionsForAdminLists();
+        $dataToSendToTemplate['formlink_scope_options'] = array('all'=>_AM_ELE_FORMLINK_SCOPE_ALL)
+            + (in_array('none', $dataToSendToTemplate['formlink_scope']) ? array('none'=>_AM_ELE_FORMLINK_SCOPE_NONE) : array()) // offered only when it's the setting, so that saving the element keeps it
+            + formulizeHandler::getGroupOptionsForAdminLists();
 
         // the form and elements the options come from, and which elements lists and spreadsheets show. The override of
         // the source element is on the Advanced tab, because it is rarely needed.

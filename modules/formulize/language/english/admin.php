@@ -647,6 +647,7 @@ define("_AM_FORMLINK_NONE_TEXTBOX", "No association in effect");
 define("_AM_ELE_FORMLINK_SCOPE", "If the options are linked -- or are {FULLNAMES} or {USERNAMES} -- limit them to values from the groups selected here.");
 define("_AM_ELE_FORMLINK_SCOPE_DESC", "<p>This option causes the active user's group memberships to further limit the options.  In that case, groups you select will be ignored if the active user is not also a member of the group.</p>");
 define("_AM_ELE_FORMLINK_SCOPE_ALL", "Use all groups");
+define("_AM_ELE_FORMLINK_SCOPE_NONE", "No groups (nothing is included)");
 define("_AM_ELE_FORMLINK_SCOPELIMIT_INTRO", "Limit the scope to groups the active user is a member of?");
 define("_AM_ELE_FORMLINK_SCOPELIMIT_NO", "No. Use all selected groups.");
 define("_AM_ELE_FORMLINK_SCOPELIMIT_YES", "Yes. Only use groups that the current user is a member of");

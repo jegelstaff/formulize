@@ -139,7 +139,7 @@ class formulizeCheckboxLinkedElementHandler extends formulizeCheckboxElementHand
 	public function getDefaultEleValue() {
 		$ele_value = array();
 		$ele_value[ELE_VALUE_SELECT_OPTIONS] = ''; // an element reference for the source of the options for the linked element
-		$ele_value[ELE_VALUE_SELECT_LINK_LIMITGROUPS] = 'all'; // by default, all groups are included
+		$ele_value['formlink_scope'] = 'all'; // by default, all groups are included
 		return $ele_value;
 	}
 

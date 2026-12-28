@@ -571,28 +571,10 @@ class formulizePermHandler {
 			$gperm_handler = xoops_gethandler('groupperm');
 			$copied = $gperm_handler->copyGroupIdRights($sourceGroupId, $targetGroupId, $modid);
 
-			// Delete existing filters for target group and copy from source
-			$copied = $copied && $xoopsDB->queryF("DELETE FROM " . $xoopsDB->prefix("formulize_group_filters") .
-				" WHERE groupid = $targetGroupId");
-
-			$sql = "INSERT INTO " . $xoopsDB->prefix("formulize_group_filters") .
-				" (fid, groupid, filter) " .
-				"SELECT fid, $targetGroupId, filter " .
-				"FROM " . $xoopsDB->prefix("formulize_group_filters") .
-				" WHERE groupid = $sourceGroupId";
-			$copied = $copied && $xoopsDB->queryF($sql); // OK if no rows to copy
-
-			// Delete existing menu entry permissions for target group and copy from source
-			// (menu permissions are a Formulize-only concept, so always copied regardless of $modid)
-			$copied = $copied && $xoopsDB->queryF("DELETE FROM " . $xoopsDB->prefix("formulize_menu_permissions") .
-				" WHERE group_id = $targetGroupId");
-
-			$sql = "INSERT INTO " . $xoopsDB->prefix("formulize_menu_permissions") .
-				" (menu_id, group_id, default_screen) " .
-				"SELECT menu_id, $targetGroupId, default_screen " .
-				"FROM " . $xoopsDB->prefix("formulize_menu_permissions") .
-				" WHERE group_id = $sourceGroupId";
-			$copied = $copied && $xoopsDB->queryF($sql); // OK if no rows to copy
+			// The tables with a row for each group that's given something, such as per-group filters and menu links. They're
+			// Formulize's own, so they're copied whatever $modid is. Which they are is declared, see formulizeGroupReferences::copyRows()
+			include_once XOOPS_ROOT_PATH . '/modules/formulize/class/groupReferences.php';
+			$copied = $copied && formulizeGroupReferences::copyRows($sourceGroupId, $targetGroupId);
 
 			// Copy groupscope settings with relative mapping across all forms
 			if ($copied) {
@@ -802,9 +784,11 @@ class formulizePermHandler {
 
 	/**
 	 * Synchronize group references in a single element's settings using a group map.
-	 * For each group-based setting (ele_display, ele_disabled, ele_value[3], ele_value['formlink_scope']):
+	 * For each setting that names groups:
 	 *   - If a source group IS present, ensure all its target groups are also present
 	 *   - If a source group is NOT present, ensure none of its target groups are present
+	 *
+	 * Which settings those are is declared, see formulizeGroupReferences.
 	 *
 	 * This is the general utility for keeping group references in sync. Used by both
 	 * template group synchronization and the copy group permissions admin page.
@@ -819,94 +803,32 @@ class formulizePermHandler {
 		if (empty($groupMap)) {
 			return false;
 		}
-
 		include_once XOOPS_ROOT_PATH . '/modules/formulize/class/elements.php';
+		return formulizeGroupReferences::changeGroupsInElement($element, function($groups) use ($groupMap) {
+			return formulizeGroupReferences::matchTargetsToSources($groups, $groupMap);
+		});
+	}
 
-		$ele_display = $element->getVar('ele_display');
-		$ele_disabled = $element->getVar('ele_disabled');
-		$ele_type = $element->getVar('ele_type');
-		$ele_value = $element->getVar('ele_value');
-		$modified = false;
-
-		// Synchronize a comma-delimited group string like ",5,12,15,"
-		$syncCommaDelimited = function($value) use ($groupMap) {
-			if (!is_string($value) || $value === "1" || $value === "0" || $value === "") {
-				return array($value, false);
-			}
-			$changed = false;
-			foreach ($groupMap as $sourceGroupId => $targetGroupIds) {
-				$sourcePresent = strstr($value, ",$sourceGroupId,") !== false;
-				foreach ($targetGroupIds as $targetGroupId) {
-					$targetPresent = strstr($value, ",$targetGroupId,") !== false;
-					if ($sourcePresent && !$targetPresent) {
-						$value .= "$targetGroupId,";
-						$changed = true;
-					} elseif (!$sourcePresent && $targetPresent) {
-						$value = str_replace(",$targetGroupId,", ",", $value);
-						$changed = true;
-					}
-				}
-			}
-			return array($value, $changed);
-		};
-
-		// Synchronize a plain comma-separated list like "5,12,15"
-		$syncCommaSeparated = function($value) use ($groupMap) {
-			if (!is_string($value) || $value === "") {
-				return array($value, false);
-			}
-			$groups = explode(",", $value);
-			$changed = false;
-			foreach ($groupMap as $sourceGroupId => $targetGroupIds) {
-				$sourcePresent = in_array($sourceGroupId, $groups);
-				foreach ($targetGroupIds as $targetGroupId) {
-					$targetPresent = in_array($targetGroupId, $groups);
-					if ($sourcePresent && !$targetPresent) {
-						$groups[] = $targetGroupId;
-						$changed = true;
-					} elseif (!$sourcePresent && $targetPresent) {
-						$groups = array_values(array_diff($groups, array($targetGroupId)));
-						$changed = true;
-					}
-				}
-			}
-			return array(implode(",", $groups), $changed);
-		};
-
-		// Sync ele_display
-		list($newDisplay, $displayChanged) = $syncCommaDelimited($ele_display);
-		if ($displayChanged) {
-			$element->setVar('ele_display', $newDisplay);
-			$modified = true;
+	/**
+	 * Synchronize group references in the settings that aren't elements', the same way as synchronizeGroupReferencesInElement:
+	 * which groups see each custom button, and which groups each saved view is published to. The changes are saved.
+	 *
+	 * @param array $groupMap Maps source group IDs to arrays of target group IDs
+	 * @return bool False if anything couldn't be saved
+	 */
+	static function synchronizeGroupReferencesInScreensAndViews($groupMap) {
+		if (empty($groupMap)) {
+			return true;
 		}
-
-		// Sync ele_disabled
-		list($newDisabled, $disabledChanged) = $syncCommaDelimited($ele_disabled);
-		if ($disabledChanged) {
-			$element->setVar('ele_disabled', $newDisabled);
-			$modified = true;
-		}
-
-		// Sync ele_value[3] for select-type elements
-		if (anySelectElementType($ele_type) && isset($ele_value[3])) {
-			list($newFilterGroups, $filterChanged) = $syncCommaSeparated($ele_value[3]);
-			if ($filterChanged) {
-				$ele_value[3] = $newFilterGroups;
-				$element->setVar('ele_value', $ele_value);
-				$modified = true;
+		include_once XOOPS_ROOT_PATH . '/modules/formulize/class/elements.php';
+		$success = true;
+		foreach (array_keys(formulizeGroupReferences::declaration()) as $table) {
+			if ($table != 'formulize') { // the elements table
+				$success = formulizeGroupReferences::changeGroupsInTable($table, function($groups) use ($groupMap) {
+					return formulizeGroupReferences::matchTargetsToSources($groups, $groupMap);
+				}) AND $success;
 			}
 		}
-
-		// Sync ele_value['formlink_scope'] for checkbox elements
-		if (anyCheckboxElementType($ele_type) && isset($ele_value['formlink_scope'])) {
-			list($newScope, $scopeChanged) = $syncCommaSeparated($ele_value['formlink_scope']);
-			if ($scopeChanged) {
-				$ele_value['formlink_scope'] = $newScope;
-				$element->setVar('ele_value', $ele_value);
-				$modified = true;
-			}
-		}
-
-		return $modified;
+		return $success;
 	}
 }

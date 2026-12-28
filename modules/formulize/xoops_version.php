@@ -413,25 +413,44 @@ $modversion['formulize_group_tables'] = array(
     "formulize_tokens"
 );
 
-// fields that indicate a critical group that the record in the table is about
-// so we would not sync records related to this group when only syncing groups in common
-$modversion['formulize_group_id_fields'] = array(
-    "group_permission" => array('groupid'),
-    "formulize_entry_owner_groups" => array('groupid'),
-    "formulize_groupscope_settings" => array('groupid', 'view_groupid'),
-    "formulize_group_filters" => array('groupid'),
-    "formulize_notification_conditions" => array('not_cons_groupid'),
-    "formulize_menu_permissions" => array('group_id')
+// Tables with a row for each group that's given something, or that something is said about: a permission, a menu link, a
+// membership. Copying a group's permissions, deleting a group, and syncing only the groups in common all work from this,
+// through formulizeGroupReferences (class/groupReferences.php). For each table, the columns that hold a group's id, and how
+// its rows are copied from one group to another:
+//   rows         copied as they are, with the other group's id in the first column, after that group's own rows are deleted
+//   permissions  copied by the core's groupperm handler, because copying them can be limited to one module
+//   scope        copied by copyGroupPermissions(), because it maps the groups that each group can see
+//   never        not copied, because they're about who's in a group or what it owns, not what it's given
+// A group's rows are deleted with it, in every one of these tables and every column listed. A synced row whose group isn't
+// one of the groups in common isn't brought in.
+$modversion['formulize_group_rows'] = array(
+    'groups_users_link' => array('columns' => array('groupid'), 'copy' => 'never'), // who's in the group
+    'group_permission' => array('columns' => array('gperm_groupid'), 'copy' => 'permissions'),
+    'formulize_entry_owner_groups' => array('columns' => array('groupid'), 'copy' => 'never'), // the entries it owns
+    // a group's own scope, and other groups' scopes that let them see this group's entries
+    'formulize_groupscope_settings' => array('columns' => array('groupid', 'view_groupid'), 'copy' => 'scope'),
+    'formulize_group_filters' => array('columns' => array('groupid'), 'copy' => 'rows'),
+    'formulize_menu_permissions' => array('columns' => array('group_id'), 'copy' => 'rows'),
+    // a notification someone set up for the group, which isn't a permission
+    'formulize_notification_conditions' => array('columns' => array('not_cons_groupid'), 'copy' => 'never'),
 );
 
-// fields that are foreign keys to groups, but the record in the table is not about the group
-// so we would sync changes in this record, except for the group-related info, when we're only syncing groups in common
-// PROBLEM IS THERE ARE DIFFERENT METHODS FOR UNEARTHING THE DAMNED GROUP ID!
-// REPURPOSE THE MANAGEPERMISSIONS LOGIC FOR GETTING AT THE VALUES??
-$modversion['formulize_group_id_embedded'] = array(
-    "formulize"=>array("ele_value","ele_display","ele_disabled"),
-    "formulize_screen_listofentries"=>array("customactions"),
-    "formulize_saved_views"=>array("sv_pubgroups")
+// Settings that name groups inside a list or a serialized value, where the record is not about the group. Copying group
+// permissions, keeping entry groups the same as their template groups, and syncing only the groups in common all work
+// from this, through formulizeGroupReferences (class/groupReferences.php), which documents the shapes. What an element
+// type keeps in its own ele_value is declared on its handler, as a static $eleValueGroupReferences.
+$modversion['formulize_group_references'] = array(
+	'formulize' => array('key' => 'ele_id', 'columns' => array(
+		'ele_value' => array('shape' => 'per_type'),
+		'ele_display' => array('shape' => 'switch'),
+		'ele_disabled' => array('shape' => 'switch'),
+	)),
+	'formulize_screen_listofentries' => array('key' => 'sid', 'columns' => array(
+		'customactions' => array('shape' => 'button_groups'),
+	)),
+	'formulize_saved_views' => array('key' => 'sv_id', 'columns' => array(
+		'sv_pubgroups' => array('shape' => 'list'),
+	)),
 );
 
 /*

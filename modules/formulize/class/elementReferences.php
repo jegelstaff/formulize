@@ -90,22 +90,24 @@ class formulizeElementReferences {
 	/**
 	 * What an element type declares about the references in its ele_value.
 	 * @param string $type The element type.
+	 * @param string $property The static property on the type's handler that declares them. formulizeGroupReferences reads
+	 *   the references to groups with this too.
 	 * @return array ele_value key => its declaration
 	 */
-	public static function eleValueDeclaration($type) {
+	public static function eleValueDeclaration($type, $property = 'eleValueReferences') {
 		static $declarations = array();
-		if(!isset($declarations[$type])) {
-			$declarations[$type] = array();
+		if(!isset($declarations[$property][$type])) {
+			$declarations[$property][$type] = array();
 			$file = XOOPS_ROOT_PATH.'/modules/formulize/class/'.basename((string) $type).'Element.php';
 			if(file_exists($file)) {
 				require_once $file;
 				$class = 'formulize'.ucfirst($type).'ElementHandler';
-				if(class_exists($class, false) AND property_exists($class, 'eleValueReferences') AND is_array($class::$eleValueReferences)) {
-					$declarations[$type] = $class::$eleValueReferences;
+				if(class_exists($class, false) AND property_exists($class, $property) AND is_array($class::$$property)) {
+					$declarations[$property][$type] = $class::$$property;
 				}
 			}
 		}
-		return $declarations[$type];
+		return $declarations[$property][$type];
 	}
 
 	/**

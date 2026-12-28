@@ -760,6 +760,48 @@ export async function showPermissionsFor(page, groups) {
 }
 
 /**
+ * The tables with a row for each group, and the columns with a group's id, as $modversion['formulize_group_rows'] in
+ * xoops_version.php declares them. Keep the two the same.
+ */
+export const GROUP_ROW_TABLES = {
+	groups_users_link: ['groupid'],
+	group_permission: ['gperm_groupid'],
+	formulize_entry_owner_groups: ['groupid'],
+	formulize_groupscope_settings: ['groupid', 'view_groupid'],
+	formulize_group_filters: ['groupid'],
+	formulize_menu_permissions: ['group_id'],
+	formulize_notification_conditions: ['not_cons_groupid'],
+};
+
+/**
+ * How many rows each table with a row for each group has for a group, such as after it's deleted
+ * @param {number} groupId
+ * @returns {Object} table => count
+ */
+export function groupRowCounts(groupId) {
+	return Object.fromEntries(Object.entries(GROUP_ROW_TABLES).map(([table, columns]) => [table,
+		parseInt(dbQuery(`SELECT COUNT(*) FROM ${dbPrefix()}_${table} WHERE ${columns.map(column => `${column} = ${parseInt(groupId, 10)}`).join(' OR ')}`)[0][0], 10)]));
+}
+
+/**
+ * Copy one group's permissions to others, on the Permissions page of the admin UI's Users tab, the way a webmaster does.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} from - The name of the group to copy from
+ * @param {string[]} to - The names of the groups to copy to
+ */
+export async function copyPermissions(page, from, to) {
+	await page.goto('/modules/formulize/admin/ui.php?page=users&view=permissions');
+	await page.getByRole('combobox').selectOption({ label: from });
+	for (const name of to) {
+		await page.getByRole('checkbox', { name, exact: true }).check();
+	}
+	page.once('dialog', dialog => dialog.accept());
+	await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Copy' }).click()]);
+	await expect(page.getByRole('heading', { name: 'Copy Group Permissions' })).toBeVisible();
+	await expect(page.getByText('Error: could not')).toHaveCount(0);
+}
+
+/**
  * Show one user's permissions on a form's Permissions tab. "Show permissions for the user" saves the page first, and
  * the reload only comes once the save is done, so until then the page being left is still there, with the panels of
  * whatever groups it showed. This waits for the reload, and for the user's panel.
@@ -2803,6 +2845,34 @@ export async function expectArtifactOriginsMap(page) {
 	await page.locator('img.leaflet-marker-icon[title="Roman Coin"]').click();
 	await expect(page.locator('.leaflet-popup-content')).toContainText('Roman Coin');
 	await expect(page.locator('.leaflet-popup-content')).toContainText('A very lovely Roman Coin.');
+}
+
+/**
+ * Save the list as it is as a new view, the way a person does: "Save view" opens a window that asks for a name in a
+ * dialog, then closes itself and has the list save the view.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} name
+ * @param {string[]} publishTo - The names of the groups to publish it to, if any
+ */
+export async function saveCurrentViewAs(page, name, publishTo = []) {
+	const popupPromise = page.context().waitForEvent('page');
+	await clickListAction(page, 'Save view');
+	const popup = await popupPromise;
+	await popup.waitForLoadState();
+	if (publishTo.length) {
+		await popup.locator('select[name="pubgrouplist[]"]').selectOption(publishTo.map(label => ({ label })));
+	}
+	popup.once('dialog', dialog => dialog.accept(name));
+	const closed = popup.waitForEvent('close');
+	closed.catch(() => {});
+	try {
+		await popup.getByRole('button', { name: 'Save the current view settings with these options' }).click({ noWaitAfter: true });
+	} catch (error) {
+		if (!popup.isClosed()) throw error;
+	}
+	await closed;
+	// the view is saved when the list reloads, which it then shows the view in
+	await expect(currentViewName(page)).toHaveText(new RegExp(name));
 }
 
 /**

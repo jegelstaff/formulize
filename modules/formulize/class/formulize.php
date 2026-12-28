@@ -301,7 +301,7 @@ class formulizeHandler {
 **Important notes:**
 - 'Users' elements are useful for providing lists of users, but they are also useful for setting up customized permissions, because there are other features in Formulize which can control the access to individual form entries based on whether that entry has a user selected in a 'Users' element.
 **Properties common to all 'Users' elements:**
-- sourceGroups (optional, an array of group ids from which the users in the list should be drawn. Use the list_groups tool see a list of all the groups and their ids. Use the list_group_members tool to see a list of users who are members of a specific group. If this is not specified, or the array is empty, then all users in the system will be shown, regardless of their group membership.)
+- sourceGroups (optional, an array of group ids from which the users in the list should be drawn. Use the list_groups tool see a list of all the groups and their ids. Use the list_group_members tool to see a list of users who are members of a specific group. For form-based groups, use the template group, which draws the users from all of its entry groups. An entry group cannot be used on its own. If this is not specified, or the array is empty, then all users in the system will be shown, regardless of their group membership.)
 **Basic examples:**
 - A list of all users in the system (no properties): { }
 - A list of users from groups 3 and 6: { sourceGroups: [3, 6] }";
@@ -2449,7 +2449,15 @@ class formulizeHandler {
 		}
 		formulizePermHandler::refreshEntryGroupsInScopes($templateGroupsOfNewGroups);
 
-		// c) Synchronize element display/disabled/filter settings across all elements
+		// c) Add the new entry groups to the custom buttons and saved views that have their template groups. Only the new ones,
+		// because entry groups can be chosen without their template group in those settings, and should stay chosen
+		$newEntryGroupMap = array();
+		foreach (array_intersect($templateToEntryGroupMap, $newGroupIds) as $templateGroupId => $entryGroupId) {
+			$newEntryGroupMap[$templateGroupId] = array($entryGroupId);
+		}
+		formulizePermHandler::synchronizeGroupReferencesInScreensAndViews($newEntryGroupMap);
+
+		// d) Synchronize element display/disabled/filter settings across all elements
 		// Uses the same logic as individual element saves - ensures entry groups mirror template groups
 		$allForms = $form_handler->getAllForms(true);
 		foreach ($allForms as $thisForm) {

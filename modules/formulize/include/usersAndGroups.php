@@ -1519,24 +1519,12 @@ function deleteGroupById($groupId) {
 	if (!$groupId) {
 		return false;
 	}
-	$gulTable        = $xoopsDB->prefix('groups_users_link');
-	$gpermTable      = $xoopsDB->prefix('group_permission');
-	$eogTable        = $xoopsDB->prefix('formulize_entry_owner_groups');
-	$menuPermTable   = $xoopsDB->prefix('formulize_menu_permissions');
-	$groupFilterTable = $xoopsDB->prefix('formulize_group_filters');
-	$groupscopeTable = $xoopsDB->prefix('formulize_groupscope_settings');
-	$groupsTable     = $xoopsDB->prefix('groups');
-
-	$xoopsDB->queryF("DELETE FROM `$gulTable`         WHERE groupid = $groupId");
-	$xoopsDB->queryF("DELETE FROM `$gpermTable`       WHERE gperm_groupid = $groupId");
-	$xoopsDB->queryF("DELETE FROM `$eogTable`         WHERE groupid = $groupId");
-	$xoopsDB->queryF("DELETE FROM `$menuPermTable`    WHERE group_id = $groupId");
-	$xoopsDB->queryF("DELETE FROM `$groupFilterTable` WHERE groupid = $groupId");
-	// Both columns: groupid is this group's own scope setting, view_groupid is some OTHER group's scope
-	// pointing AT this one. Removing only the first would leave that other group scoped to a group that no
-	// longer exists, which resolves to no entries and looks like a permissions bug rather than a leftover.
-	$xoopsDB->queryF("DELETE FROM `$groupscopeTable`  WHERE groupid = $groupId OR view_groupid = $groupId");
-	$xoopsDB->queryF("DELETE FROM `$groupsTable`      WHERE groupid = $groupId");
+	// its members, permissions, menu links and everything else in a table with a row for each group, as declared. That
+	// includes other groups' scopes that let them see this group's entries, which would otherwise be scoped to a group that
+	// no longer exists, which resolves to no entries and looks like a permissions bug rather than a leftover.
+	include_once XOOPS_ROOT_PATH . '/modules/formulize/class/groupReferences.php';
+	formulizeGroupReferences::deleteRows($groupId);
+	$xoopsDB->queryF("DELETE FROM `".$xoopsDB->prefix('groups')."` WHERE groupid = $groupId");
 	return true;
 }
 

@@ -151,5 +151,6 @@ The standard radio element's render method supports several extra features that 
 ## Tips
 
 * Everything the handler methods must do is documented in comments inside the standard element class files. __provinceListElement.php__ is a compact example of a complete element type built from scratch; __ynElement.php__ is a compact example of extending another type (it extends the radio element).
+* If your element has a setting that names groups, declare it on the handler, in a static property called __$eleValueGroupReferences__. Then the setting is kept up to date when group permissions are copied. See __selectElement.php__ for an example, and __groupReferences.php__ for the ways groups can be stored.
 * Test your element as all the different kinds of users: make entries, edit entries, view them in a list, search and filter on your element's column, and check the element in a disabled state (viewing an entry without edit permission).
 * Keep your custom class files in your own version control. They live inside the Formulize module folder, so make sure your deployment process preserves them when you upgrade Formulize.

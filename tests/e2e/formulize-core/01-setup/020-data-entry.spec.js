@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 import { E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD, E2E_TEST_BASE_URL } from '../config';
-import { login, saveFormulizeForm, conditionalElementReady, openElementAccordion, saveAdminForm, applyColumnChanges, openAllColumnSections, leavePage, autocompleteBox, dbQuery, dbPrefix,
-	openMainMenu, ensureMainMenuOpen, saveAndCloseEntry, showListSearches, clickListAction, openChangeColumns, currentViewName, entryArea, entryButton,
+import { saveCurrentViewAs, login, saveFormulizeForm, conditionalElementReady, openElementAccordion, saveAdminForm, applyColumnChanges, openAllColumnSections, leavePage, autocompleteBox, dbQuery, dbPrefix,
+	openMainMenu, ensureMainMenuOpen, saveAndCloseEntry, showListSearches, clickListAction, openChangeColumns, entryArea, entryButton,
 	autocompleteSuggestion, goToEntryPage, openEntry, goToAdmin, LIST_PAGE_SIZE } from '../../utils';
 
 // the list of a form's entries
@@ -819,26 +819,6 @@ test.describe('Change entry owner', () => {
 	})
 })
 
-
-// Save the list as it is as a new view, the way a person does: "Save view" opens a window that asks for a name in a
-// dialog, then closes itself and has the list save the view.
-async function saveCurrentViewAs(page, name) {
-	const popupPromise = page.context().waitForEvent('page');
-	await clickListAction(page, 'Save view');
-	const popup = await popupPromise;
-	await popup.waitForLoadState();
-	popup.once('dialog', dialog => dialog.accept(name));
-	const closed = popup.waitForEvent('close');
-	closed.catch(() => {});
-	try {
-		await popup.getByRole('button', { name: 'Save the current view settings with these options' }).click({ noWaitAfter: true });
-	} catch (error) {
-		if (!popup.isClosed()) throw error;
-	}
-	await closed;
-	// the view is saved when the list reloads, which it then shows the view in
-	await expect(currentViewName(page)).toHaveText(new RegExp(name));
-}
 
 test.describe('Saved views', () => {
 	// Views a curator keeps, which name elements in their columns, searches and sorting. 03-validate-sequential
