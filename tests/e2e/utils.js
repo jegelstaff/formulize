@@ -322,7 +322,7 @@ export async function saveFormulizeForm(page, buttonText = 'Save', timeout = 120
 	// The saving message is shown just before the page goes, and WebKit can leave before a check sees it.
 	await Promise.all([
 		page.waitForEvent('load', { timeout }),
-		page.getByRole('button', { name: buttonText }).click(),
+		page.getByRole('button', { name: buttonText, exact: true }).click(),
 	]);
 	// Ensure the save was not refused
 	await expect(page.getByText('Your changes were not saved.')).not.toBeVisible({ timeout: 10000 });
