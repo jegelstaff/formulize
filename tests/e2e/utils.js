@@ -2062,9 +2062,11 @@ export function dbQuery(sql) {
 	// a shell would treat backticks (MySQL identifier quotes, e.g. `groups`) as command substitution.
 	// The character set is named, because the mysql client in the MySQL image talks latin1 unless told otherwise, and Node
 	// reads what comes back as UTF-8.
+	// The password goes in MYSQL_PWD, which both clients read, because the mysql client warns about a password on its
+	// command line, on stderr, every time it runs, and that fills the job log.
 	const out = execFileSync(
 		'docker',
-		['exec', dbContainer(), DB_CLIENT, '-uroot', `-p${DB_ROOT_PASS}`, '--default-character-set=utf8mb4', '-N', '-e', sql, DB_NAME],
+		['exec', '-e', `MYSQL_PWD=${DB_ROOT_PASS}`, dbContainer(), DB_CLIENT, '-uroot', '--default-character-set=utf8mb4', '-N', '-e', sql, DB_NAME],
 		{ encoding: 'utf8' }
 	);
 	const trimmed = out.replace(/\n$/, '');
