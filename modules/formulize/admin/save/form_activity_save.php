@@ -48,6 +48,8 @@ $deleteListId = isset($_POST['activity_delete']) ? intval($_POST['activity_delet
 $conditionToDelete = isset($_POST['activity_conditionsdelete']) ? (string) $_POST['activity_conditionsdelete'] : '';
 $lastPosition = 0;
 
+$changedGroupIds = array(); // groups a list was given or taken from, whose entry groups need the same lists
+
 $submittedValue = function($setting, $listId, $default = '') {
 	return isset($_POST['activity_'.$setting][$listId]) ? $_POST['activity_'.$setting][$listId] : $default;
 };
@@ -125,10 +127,18 @@ foreach($activityLists_handler->getListsForForm($fid) as $list) {
 		$needsReload = ($needsReload OR $parsedConditions[1]);
 	}
 
-	if(!$activityLists_handler->insert($list)
-		OR !$activityLists_handler->setGroups($listId, array_intersect($validGroupIds, array_map('intval', (array) $submittedValue('groups', $listId, array()))))) {
+	$changedGroups = $activityLists_handler->insert($list) ? $activityLists_handler->setGroups($listId, array_intersect($validGroupIds, array_map('intval', (array) $submittedValue('groups', $listId, array())))) : false;
+	if($changedGroups === false) {
 		print sprintf(_AM_ACTIVITY_ERROR_SAVE, $list->getVar('title'));
+	} else {
+		$changedGroupIds = array_merge($changedGroupIds, $changedGroups);
 	}
+}
+
+// entry groups get their lists from their form-based group, the way they get its permissions and menu links. This copies all
+// of a form-based group's settings to its entry groups, so it's only done when a list was given to it or taken from it.
+if($changedGroupIds) {
+	formulizeHandler::propagateTemplateGroupPermissions(array_unique($changedGroupIds));
 }
 
 if(!empty($_POST['activity_new'])) {

@@ -250,31 +250,45 @@ class formulizeActivityListsHandler {
 	}
 
 	/**
-	 * Set which groups are given a list. When a form-based group is one of them, its entry groups are given the list too,
-	 * and entry groups lose it when their form-based group does, because only form-based groups are offered in the admin UI.
+	 * Set which groups are given a list: the regular and form-based groups chosen on the Activity Lists tab. Entry groups aren't offered
+	 * there, because they get their lists from their form-based group, the way they get its permissions and menu links. So their rows
+	 * are left alone here, and any entry group in $groupIds is ignored. When a form-based group is added or taken away, pass it to
+	 * formulizeHandler::propagateTemplateGroupPermissions() afterwards, which copies its lists to its entry groups, through
+	 * formulizeGroupReferences::copyRows(). The tab's save does that once, for all its lists. See ai-context/activity-lists.md
 	 * @param int $listId The list's id
-	 * @param array $groupIds The regular and form-based groups chosen. Entry groups in here are ignored.
-	 * @return bool
+	 * @param array $groupIds The regular and form-based groups chosen
+	 * @return array|false The groups that were added or taken away, or false if they could not be saved
 	 */
 	function setGroups($listId, $groupIds) {
 		$listId = intval($listId);
-		$templateToEntryGroups = formulizeHandler::getTemplateToEntryGroupMap();
-		$allEntryGroups = $templateToEntryGroups ? array_merge(...array_values(array_map('array_values', $templateToEntryGroups))) : array();
-		$groupIds = array_diff(array_filter(array_map('intval', (array) $groupIds)), $allEntryGroups);
-		foreach($groupIds as $groupId) {
-			if(isset($templateToEntryGroups[$groupId])) {
-				$groupIds = array_merge($groupIds, $templateToEntryGroups[$groupId]);
+		$table = $this->db->prefix('formulize_activity_list_groups');
+		$groupsTable = $this->db->prefix('groups');
+		$entryGroups = "SELECT groupid FROM $groupsTable WHERE entry_id > 0";
+		$before = array();
+		if($result = $this->db->query("SELECT groupid FROM $table WHERE list_id = $listId AND groupid NOT IN ($entryGroups)")) {
+			while($row = $this->db->fetchArray($result)) {
+				$before[] = intval($row['groupid']);
 			}
 		}
-		$table = $this->db->prefix('formulize_activity_list_groups');
-		if(!$this->db->query("DELETE FROM $table WHERE list_id = $listId")) {
+		$groupIds = array_values(array_unique(array_filter(array_map('intval', (array) $groupIds))));
+		if($groupIds AND $result = $this->db->query("SELECT groupid FROM $groupsTable WHERE entry_id > 0 AND groupid IN (".implode(',', $groupIds).")")) {
+			while($row = $this->db->fetchArray($result)) {
+				$groupIds = array_diff($groupIds, array(intval($row['groupid'])));
+			}
+		}
+		$added = array_diff($groupIds, $before);
+		$takenAway = array_diff($before, $groupIds);
+		if($takenAway AND !$this->db->query("DELETE FROM $table WHERE list_id = $listId AND groupid IN (".implode(',', $takenAway).")")) {
 			return false;
 		}
 		$rows = array();
-		foreach(array_unique(array_map('intval', $groupIds)) as $groupId) {
+		foreach($added as $groupId) {
 			$rows[] = "($listId, $groupId)";
 		}
-		return $rows ? (bool) $this->db->query("INSERT INTO $table (list_id, groupid) VALUES ".implode(', ', $rows)) : true;
+		if($rows AND !$this->db->query("INSERT INTO $table (list_id, groupid) VALUES ".implode(', ', $rows))) {
+			return false;
+		}
+		return array_values(array_merge($added, $takenAway));
 	}
 
 	/**

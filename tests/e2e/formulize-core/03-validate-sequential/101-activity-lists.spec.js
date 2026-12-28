@@ -2,7 +2,7 @@ const { test, expect } = require('@playwright/test');
 import { E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD } from '../config';
 import {
 	login, leavePage, saveAdminForm, waitForAdminPageReady, waitForJQueryAnimations, createMuseumForm, deleteMuseumFormsTitled, openEntry, entryArea,
-	saveAndCloseEntry, saveFormulizeForm, clickListAction, dbQuery, dbPrefix, sqlEscape, ON_LYRIS, setCodeMirrorValue,
+	saveAndCloseEntry, saveFormulizeForm, clickListAction, dbQuery, dbPrefix, sqlEscape, ON_LYRIS, setCodeMirrorValue, copyPermissions, groupRowCounts,
 } from '../../utils';
 import { inheritPermissionsFromArtifacts } from '../01-setup/museum-forms';
 
@@ -30,6 +30,7 @@ const OWN_UPDATES = 'My updated requests';
 const HOMEPAGE = '/modules/formulize/application.php?id=all';
 const TEMPLATE_SCREEN = 'Activity template';
 const TOGETHER = 'What is new'; // two of the lists in one card, in the template screen
+const COPY_GROUP = 'Activity list copy test'; // a group made to copy permissions to, and deleted again
 
 let fid = 0;
 const listIds = {};
@@ -38,6 +39,9 @@ const value = sql => { const rows = dbQuery(sql); return rows.length ? rows[0][0
 // by the start of its name, because markup typed into it is stored escaped
 const entryIdOf = name => value(`SELECT entry_id FROM ${dbPrefix()}_formulize_activity_requests WHERE activity_requests_request LIKE '${sqlEscape(name)}%'`);
 const activityTab = () => `/modules/formulize/admin/ui.php?page=form&fid=${fid}&tab=activity-lists`;
+const groupIdOf = name => value(`SELECT groupid FROM ${dbPrefix()}_groups WHERE name = '${sqlEscape(name)}'`);
+/** The names of the groups a list is given, entry groups included */
+const groupsWithList = title => dbQuery(`SELECT g.name FROM ${dbPrefix()}_formulize_activity_list_groups AS l INNER JOIN ${dbPrefix()}_groups AS g ON g.groupid = l.groupid WHERE l.list_id = ${listIds[title]}`).map(row => row[0]);
 
 /** The card for an activity list */
 const card = (page, title) => page.locator('.formulize-activity-list').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
@@ -145,9 +149,22 @@ async function changeRequest(page, name, values) {
 // Two changes in the same second can't be told apart, and a person can't make them that fast
 const aMomentLater = page => page.waitForTimeout(1100);
 
+/** Delete the group that permissions were copied to, on the Groups page, if it's there */
+async function deleteCopyGroup(page) {
+	await page.goto('/modules/formulize/groups.php');
+	const row = page.getByRole('row').filter({ hasText: COPY_GROUP });
+	if (await row.count()) {
+		await row.getByRole('checkbox').check();
+		page.once('dialog', dialog => dialog.accept());
+		await page.getByRole('button', { name: 'Delete' }).click();
+		await expect(row).toHaveCount(0);
+	}
+}
+
 test.afterAll(async ({ browser }) => {
 	const page = await browser.newPage();
 	await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
+	await deleteCopyGroup(page); // left over from a test that didn't finish
 	await deleteMuseumFormsTitled(page, [FORM]);
 	await page.close();
 });
@@ -199,8 +216,18 @@ test('the Activity Lists tab offers regular and form-based groups, and no deleti
 	await expect(nameAndValue(settings, 'Status')).toBeChecked();
 
 	// the entry groups of the form-based group are given it too
-	const groupsWithTheList = dbQuery(`SELECT g.name FROM ${dbPrefix()}_formulize_activity_list_groups AS l INNER JOIN ${dbPrefix()}_groups AS g ON g.groupid = l.groupid WHERE l.list_id = ${listIds[RECENT]}`).map(row => row[0]);
-	expect(groupsWithTheList).toEqual(expect.arrayContaining(['Departments - All Users', 'Ancient History - All Users', 'Modern History - All Users']));
+	expect(groupsWithList(RECENT)).toEqual(expect.arrayContaining(['Departments - All Users', 'Ancient History - All Users', 'Modern History - All Users']));
+
+	// and lose it when the form-based group does, without the other form-based group's entry groups losing it
+	settings = await openListSettings(page, RECENT);
+	await settings.getByLabel('Departments - Staff', { exact: true }).check();
+	await saveAdminForm(page);
+	await expect.poll(() => groupsWithList(RECENT)).toEqual(expect.arrayContaining(['Departments - Staff', 'Ancient History - Staff', 'Modern History - Staff']));
+	settings = await openListSettings(page, RECENT);
+	await settings.getByLabel('Departments - Staff', { exact: true }).uncheck();
+	await saveAdminForm(page);
+	await expect.poll(() => groupsWithList(RECENT).filter(name => name.endsWith(' - Staff'))).toEqual([]);
+	expect(groupsWithList(RECENT)).toEqual(expect.arrayContaining(['Departments - All Users', 'Ancient History - All Users', 'Modern History - All Users']));
 });
 
 test('a second list of the same form, with conditions, for another group', async ({ page }) => {
@@ -862,6 +889,26 @@ test('people who are not logged in get no lists, and can not mark one as seen', 
 	const response = await page.request.post(redraw, { form: { list_id: listIds[RECENT] } });
 	expect(await response.text()).toBe('');
 	expect(await (await page.request.get(`${redraw}&list_id=${listIds[RECENT]}`)).text()).toBe('');
+});
+
+test('copying a group\'s permissions copies its activity lists, and deleting a group deletes them', async ({ page }) => {
+	await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
+	if (!groupIdOf(COPY_GROUP)) {
+		await page.goto('/modules/formulize/groups.php');
+		await page.locator('#formulize_addButton').click();
+		await page.getByRole('textbox', { name: 'Group Name' }).fill(COPY_GROUP);
+		await saveFormulizeForm(page, 'Save');
+		await leavePage(page, '/modules/formulize/groups.php');
+	}
+	expect(groupsWithList(TO_APPROVE)).not.toContain(COPY_GROUP);
+	await copyPermissions(page, 'All Curators', [COPY_GROUP]);
+	expect(groupsWithList(TO_APPROVE)).toContain(COPY_GROUP);
+	expect(groupsWithList(RECENT)).not.toContain(COPY_GROUP); // All Curators isn't given that one
+
+	const groupId = groupIdOf(COPY_GROUP);
+	await deleteCopyGroup(page);
+	expect(groupRowCounts(groupId).formulize_activity_list_groups).toBe(0);
+	expect(groupsWithList(TO_APPROVE)).toContain('All Curators');
 });
 
 test('putting the lists in order, and deleting one', async ({ page }) => {
