@@ -120,7 +120,8 @@ async function openMap(page) {
 
 /**
  * The middle of the part of a map that's in the window, after scrolling it into view. A map can be taller than the
- * window, and a click outside the window lands nowhere.
+ * window, and a click outside the window lands nowhere. It's kept as a place on the map, measured from the map's top
+ * left corner, and not as a place in the window, because the page can move once drawing has started. See clickCorners().
  */
 async function visibleMiddleOf(page, map) {
 	await map.scrollIntoViewIfNeeded();
@@ -128,15 +129,18 @@ async function visibleMiddleOf(page, map) {
 	const viewport = page.viewportSize();
 	const top = Math.max(box.y, 0);
 	const bottom = Math.min(box.y + box.height, viewport.height);
-	return { x: box.x + box.width / 2, y: (top + bottom) / 2 };
+	return { map, x: box.width / 2, y: (top + bottom) / 2 - box.y };
 }
 
 /**
- * Click at each of these corners, given as offsets from the middle of the map
+ * Click at each of these corners, given as offsets from the middle of the map. The map is found again before each click,
+ * the way a person aims at it where it is. Clicking a map can move the page: in WebKit the first click scrolled it about
+ * 96px, while the top of the map was under Lyris's bar at the top of the page, and the corners after it missed.
  */
 async function clickCorners(page, middle, corners) {
 	for (const [dx, dy] of corners) {
-		await page.mouse.click(middle.x + dx, middle.y + dy);
+		const box = await middle.map.boundingBox();
+		await page.mouse.click(box.x + middle.x + dx, box.y + middle.y + dy);
 		await page.waitForTimeout(250);
 	}
 }

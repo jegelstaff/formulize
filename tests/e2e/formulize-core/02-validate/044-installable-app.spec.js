@@ -181,7 +181,9 @@ test.describe('Installing the site as an app', () => {
 		// there is a page to go back to, so the back button is unhidden
 		const back = page.locator('[data-formulize-app-back]').first();
 		expect(await back.evaluate(el => el.hidden)).toBe(false);
-		await Promise.all([page.waitForURL(/\/user\.php$/), back.evaluate(el => el.click())]);
+		// clicked from a timer, so the script has answered before the page goes. A click that navigates straight away can take the
+		// page with it before the answer comes back, which fails the evaluate ("Execution context was destroyed").
+		await Promise.all([page.waitForURL(/\/user\.php$/), back.evaluate(el => { setTimeout(() => el.click(), 0); })]);
 
 		await page.evaluate(() => {
 			const link = document.createElement('a');
