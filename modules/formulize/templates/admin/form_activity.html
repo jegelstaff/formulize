@@ -51,14 +51,23 @@
 		return names;
 	}
 
-	function iconMarkup(value) {
+	// the elements are made, rather than written as HTML, so nothing in a name can become markup
+	function iconElement(value) {
 		var parts = value.split(':');
-		return '<i class="fa-' + parts[0] + ' fa-' + parts[1] + '"></i>';
+		var icon = document.createElement('i');
+		icon.className = 'fa-' + parts[0] + ' fa-' + parts[1];
+		return icon;
 	}
 
 	function showChosen(picker) {
 		var value = picker.querySelector('.activity-icon-fa').value;
-		picker.querySelector('.activity-icon-chosen').innerHTML = value ? iconMarkup(value) + ' ' + value.split(':')[1] + ' (' + value.split(':')[0] + ')' : '';
+		var chosen = picker.querySelector('.activity-icon-chosen');
+		chosen.textContent = '';
+		if(value) {
+			var parts = value.split(':');
+			chosen.appendChild(iconElement(value));
+			chosen.appendChild(document.createTextNode(' ' + parts[1] + ' (' + parts[0] + ')'));
+		}
 		picker.querySelector('.activity-icon-current').style.display = value ? '' : 'none';
 	}
 
@@ -87,13 +96,21 @@
 			return words.every(function(word) { return icon.name.indexOf(word) != -1 || icon.style == word; });
 		});
 		var chosen = picker.querySelector('.activity-icon-fa').value;
-		var html = '';
+		var grid = picker.querySelector('.activity-icon-grid');
+		grid.textContent = '';
 		matches.slice(0, MOST).forEach(function(icon) {
 			var value = icon.style + ':' + icon.name;
 			var label = icon.name + ' (' + icon.style + ')';
-			html += '<button type="button" class="activity-icon-option" data-fa-choice="' + value + '" title="' + label + '" aria-label="' + label + '" aria-pressed="' + (value == chosen ? 'true' : 'false') + '">' + iconMarkup(value) + '</button>';
+			var button = document.createElement('button');
+			button.type = 'button';
+			button.className = 'activity-icon-option';
+			button.setAttribute('data-fa-choice', value);
+			button.setAttribute('title', label);
+			button.setAttribute('aria-label', label);
+			button.setAttribute('aria-pressed', value == chosen ? 'true' : 'false');
+			button.appendChild(iconElement(value));
+			grid.appendChild(button);
 		});
-		picker.querySelector('.activity-icon-grid').innerHTML = html;
 		status.textContent = !matches.length ? picker.getAttribute('data-none') : (matches.length > MOST ? picker.getAttribute('data-showing').replace('%1$s', MOST).replace('%2$s', matches.length) : '');
 	}
 
