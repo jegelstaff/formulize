@@ -3,6 +3,7 @@
 define("_AM_CATGENERAL", "Formulaires principaux");
 // les liens au premier niveau du menu, à côté des applications, en tant que section de application.php?id=all
 define("_AM_MENU_TOP_LEVEL_LINKS", "Liens");
+define("_AM_MENU_HOME", "Accueil"); // the link at the top of the menu, unless the site gives it another name
 define("_AM_CONFIRM_DEL", "Etes vous certain de désirer effacer ce formulaire !  Veuillez confirmer.");
 define("_AM_CONFIRM_DEL_FF_FORM", "Etes vous certain de désirer effacer ce set de formulaire dans le framework!  Veuillez confirmer.");
 define("_AM_CONFIRM_DEL_FF_FRAME", "Etes vous certain de désirer effacer ce framework! Veuillez confirmer.");
@@ -837,5 +838,24 @@ define("_formulize_MAP_SHAPE_AREA_UNIT_ACRES", "acres");
 define("_formulize_MAP_SHAPE_AREA_UNIT_SQUARE_KILOMETRES", "km²");
 define("_formulize_MAP_SHAPE_AREA_UNIT_SQUARE_MILES", "mi²");
 define("_formulize_MAP_SHAPE_AREA_UNIT_SQUARE_METRES", "m²");
+
+// listes d'activité, sur la page d'accueil et dans les écrans de type template
+define("_formulize_ACTIVITY_NEW", "Nouveau");
+define("_formulize_ACTIVITY_UPDATED", "Modifié");
+define("_formulize_ACTIVITY_DELETED", "Supprimé");
+define("_formulize_ACTIVITY_ENTRY", "Entrée %s"); // %s est le numéro de l'entrée, pour une entrée qui n'a pas de nom
+define("_formulize_ACTIVITY_TOTAL", "entrées au total"); // suit un nombre
+define("_formulize_ACTIVITY_UNSEEN", "%s non vue(s)"); // %s est le nombre d'entrées modifiées depuis que la personne les a vues
+define("_formulize_ACTIVITY_LINE_UNSEEN", "Modifié depuis que vous l'avez vu");
+define("_formulize_ACTIVITY_EMPTY", "Il n'y a rien ici pour le moment.");
+define("_formulize_ACTIVITY_VIEW_ALL", "Tout voir");
+define("_formulize_ACTIVITY_MARK_SEEN", "Tout marquer comme vu");
+// le menu dans le coin d'une liste, pour choisir les entrées de qui elle montre
+define("_formulize_ACTIVITY_SCOPE_SHOWN", "Entrées montrées : %s"); // %s est l'un des trois ci-dessous, ou _formulize_ACTIVITY_SCOPE_MIXED
+define("_formulize_ACTIVITY_SCOPE_HEADING", "Entrées montrées");
+define("_formulize_ACTIVITY_SCOPE_MINE", "Les miennes");
+define("_formulize_ACTIVITY_SCOPE_GROUP", "Celles de mes groupes");
+define("_formulize_ACTIVITY_SCOPE_ALL", "Celles de tout le monde");
+define("_formulize_ACTIVITY_SCOPE_MIXED", "Mélangées"); // plusieurs listes dans une carte, qui ne montrent pas toutes les mêmes entrées
 
 include_once XOOPS_ROOT_PATH.'/modules/formulize/language/english/main.php';

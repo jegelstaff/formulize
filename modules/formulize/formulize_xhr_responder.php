@@ -85,12 +85,51 @@ if($op != "check_for_unique_value"
 	 AND $op != 'embed_session_check'
 	 AND $op != 'get_element_usage'
 	 AND $op != 'get_quicksearch_options'
+	 AND $op != 'activity_list'
   ) {
   exit();
 }
 
 // unpack params based on op, and do whatever we're supposed to do
 switch($op) {
+
+	// One activity list, drawn again, so the lists on a page can be brought up to date without loading the page again
+	// (include/js/activity-lists.js). A card of several lists together (renderCombined()) has their ids, separated by commas,
+	// and combined, title, limit and icon in the address. A POST marks everything in the card as seen first, which is what
+	// the "Mark all as seen" button does, so a combined card marks each of its lists. A POST with a scope is a choice from the
+	// menu of whose entries to show, and is made for each list instead. Prints nothing if none of the lists are
+	// for the current user, or if the request can't be trusted. The token is checked without being used up, because the
+	// other lists on the page share it. See ai-context/activity-lists.md
+	case 'activity_list':
+		$activityLists_handler = xoops_getmodulehandler('activityLists', 'formulize');
+		$lists = array();
+		foreach(array_slice(explode(',', isset($_REQUEST['list_id']) ? (string) $_REQUEST['list_id'] : ''), 0, 50) as $listId) {
+			if(intval($listId) > 0 AND $list = $activityLists_handler->get(intval($listId)) AND $activityLists_handler->userGetsList($list)) {
+				$lists[] = $list;
+			}
+		}
+		if(!$lists) {
+			break;
+		}
+		if($_SERVER['REQUEST_METHOD'] == 'POST') {
+			$scope = isset($_POST['scope']) ? (string) $_POST['scope'] : '';
+			if(!$xoopsUser OR ($scope === '' AND !$activityLists_handler->tracksWhatUserHasSeen()) OR !icms::$security->check(true, false, 'formulize_activity_token')) {
+				break;
+			}
+			foreach($lists as $list) {
+				if($scope !== '') {
+					$activityLists_handler->chooseScope($list, $scope); // refused for a list that doesn't offer it
+				} else {
+					$activityLists_handler->markAllSeen($xoopsUser->getVar('uid'), $list->getVar('list_id'));
+				}
+			}
+		}
+		if(isset($_GET['combined'])) {
+			print $activityLists_handler->renderCombined($lists, isset($_GET['title']) ? substr((string) $_GET['title'], 0, 255) : '', isset($_GET['limit']) ? intval($_GET['limit']) : 0, isset($_GET['icon']) ? (string) $_GET['icon'] : '');
+		} else {
+			print $activityLists_handler->render($lists[0]);
+		}
+		break;
 
 	// Reports whether the browser kept a cookie that lets an embedded screen be submitted.
 	//

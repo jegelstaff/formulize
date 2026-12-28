@@ -122,9 +122,10 @@ function formulizeAdminCheckboxListValues(container) {
 
 // In a list of checkboxes with the class formulize-checkbox-list, click one, then hold Shift and click another, and
 // every checkbox between them is ticked or unticked to match the second one. Either click can be on the box or its label.
+// A list can have two checkboxes in each row, and then each column of them is a set of its own, by the name they have.
 var formulizeLastClickedCheckboxInList = null;
 function formulizeCheckboxListClicked(box, shiftKey) {
-	var boxes = jQuery(box).closest('.formulize-checkbox-list').find('input:checkbox');
+	var boxes = jQuery(box).closest('.formulize-checkbox-list').find('input:checkbox').filter(function() { return this.name == box.name; });
 	if(shiftKey && formulizeLastClickedCheckboxInList && boxes.index(formulizeLastClickedCheckboxInList) != -1) {
 		var start = boxes.index(box);
 		var end = boxes.index(formulizeLastClickedCheckboxInList);

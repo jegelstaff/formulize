@@ -100,6 +100,11 @@ class FormulizeObject extends XoopsObject {
 			'formulize_group_filters' => [
 				'filter'
 			],
+			'formulize_activity_lists' => [
+				'conditions',
+				'columns',
+				'named_columns'
+			],
 			'formulize_advanced_calculations' => [
 				'steps',
   			'steptitles',
@@ -1110,6 +1115,135 @@ class formulizeHandler {
 		$screen->assignVar('sid', $newSid);
 
 		return $screen;
+	}
+
+	/**
+	 * Create or update an activity list. The Activity Lists tab's save and the MCP tools both use this, so they can't come to save a list
+	 * differently. Only the properties given are changed. See ai-context/activity-lists.md
+	 *
+	 * Properties are internal values: title, list_handle, icon, show_new, show_updated, show_deleted, seconds_to_create, conditions (the four
+	 * parallel arrays), unseen_only, scope, scope_choice, columns and named_columns (element ids), entry_limit, day_limit, viewentryscreen,
+	 * viewallscreen (screen ids, 0 for the form's default), on_homepage, position, and groups (group ids, the complete list). A new list needs fid.
+	 *
+	 * The handle is settled the way the tab does it: until a list has a handle, it's made from the title, unless the list still has the title
+	 * it was made with. After that it only changes when it's given, since template screens use it.
+	 *
+	 * The groups that were added or taken away are returned, not passed on to entry groups, because passing on copies everything a form-based
+	 * group has, and should be done once per save: call formulizeHandler::propagateTemplateGroupPermissions() with them once everything is saved.
+	 *
+	 * @param array $properties The properties to set
+	 * @param int $listId The list to update, or 0 to create one
+	 * @throws Exception If the form can't be changed, or a value doesn't belong to the form. Nothing is saved then.
+	 * @return array The list, and the groups that were added or taken away
+	 */
+	public static function upsertActivityList($properties = array(), $listId = 0) {
+		global $xoopsUser;
+		icms_loadLanguageFile('formulize', 'admin');
+		$activityLists_handler = xoops_getmodulehandler('activityLists', 'formulize');
+		$form_handler = xoops_getmodulehandler('forms', 'formulize');
+		$listId = intval($listId);
+		if($listId) {
+			if(!$list = $activityLists_handler->get($listId)) {
+				throw new Exception(sprintf(_AM_ACTIVITY_ERROR_NOT_FOUND, $listId));
+			}
+		} else {
+			$list = $activityLists_handler->create();
+			$list->setVar('fid', isset($properties['fid']) ? intval($properties['fid']) : 0);
+		}
+		$fid = intval($list->getVar('fid'));
+		if(!$fid OR !$formObject = $form_handler->get($fid)) {
+			throw new Exception(sprintf(_AM_ACTIVITY_ERROR_NO_FORM, $fid));
+		}
+		if($formObject->getVar('tableform')) {
+			throw new Exception(_AM_ACTIVITY_ERROR_TABLE_FORM);
+		}
+		if($formObject->getVar('lockedform')) {
+			throw new Exception(_AM_ACTIVITY_ERROR_FORM_LOCKED);
+		}
+		$gperm_handler = xoops_gethandler('groupperm');
+		if(!$xoopsUser OR !$gperm_handler->checkRight('edit_form', $fid, $xoopsUser->getGroups(), getFormulizeModId())) {
+			throw new Exception(_AM_ACTIVITY_ERROR_PERMISSION);
+		}
+
+		// everything is checked before anything is saved. The elements are all the form's elements, including any that no group is shown, as the tab offers them.
+		$element_handler = xoops_getmodulehandler('elements', 'formulize');
+		$formElementIds = array();
+		$validElementIds = array();
+		foreach($element_handler->getObjects(null, $fid) as $element) {
+			$formElementIds[] = intval($element->getVar('ele_id'));
+			if($element->hasData) {
+				$validElementIds[] = intval($element->getVar('ele_id'));
+			}
+		}
+		foreach(array('columns', 'named_columns') as $setting) {
+			if(isset($properties[$setting])) {
+				$properties[$setting] = array_values(array_unique(array_map('intval', (array) $properties[$setting])));
+				if($invalid = array_diff($properties[$setting], $validElementIds)) {
+					throw new Exception(sprintf(_AM_ACTIVITY_ERROR_ELEMENT, reset($invalid), $formObject->getVar('title')));
+				}
+			}
+		}
+		if(isset($properties['conditions']) AND is_array($properties['conditions']) AND !empty($properties['conditions'][0])) {
+			foreach((array) $properties['conditions'][0] as $elementId) {
+				if(!formulizeDataHandler::isMetadataField($elementId) AND !in_array(intval($elementId), $formElementIds)) {
+					throw new Exception(sprintf(_AM_ACTIVITY_ERROR_CONDITION_ELEMENT, $elementId, $formObject->getVar('title')));
+				}
+			}
+		}
+		$screen_handler = xoops_getmodulehandler('screen', 'formulize');
+		$screenTypes = array('viewentryscreen' => array('multiPage', 'form'), 'viewallscreen' => array('listOfEntries', 'calendar', 'map', 'template'));
+		$screenErrors = array('viewentryscreen' => _AM_ACTIVITY_ERROR_ENTRY_SCREEN, 'viewallscreen' => _AM_ACTIVITY_ERROR_VIEW_ALL_SCREEN);
+		foreach($screenTypes as $setting => $types) {
+			if(!empty($properties[$setting])) {
+				$screen = $screen_handler->get(intval($properties[$setting]));
+				if(!$screen OR intval($screen->getVar('fid')) != $fid OR !in_array($screen->getVar('type'), $types)) {
+					throw new Exception(sprintf($screenErrors[$setting], intval($properties[$setting]), $formObject->getVar('title')));
+				}
+			}
+		}
+		// a list that already shows deletions keeps doing so while revision history is off, as the tab leaves it, so its settings can be sent back unchanged
+		if(!empty($properties['show_deleted']) AND !$list->getVar('show_deleted') AND !$formObject->getVar('store_revisions')) {
+			throw new Exception(_AM_ACTIVITY_ERROR_DELETED);
+		}
+
+		foreach(array('title', 'icon', 'show_new', 'show_updated', 'show_deleted', 'seconds_to_create', 'unseen_only', 'scope', 'scope_choice',
+			'entry_limit', 'day_limit', 'viewentryscreen', 'viewallscreen', 'on_homepage', 'position') as $setting) {
+			if(array_key_exists($setting, $properties)) {
+				$list->setVar($setting, $properties[$setting]);
+			}
+		}
+		foreach(array('conditions', 'columns', 'named_columns') as $setting) {
+			if(array_key_exists($setting, $properties)) {
+				$list->setVar($setting, serialize(is_array($properties[$setting]) ? $properties[$setting] : array()));
+			}
+		}
+		if(!$listId) {
+			if(!array_key_exists('title', $properties) OR trim((string) $properties['title']) === '') {
+				$list->setVar('title', _AM_ACTIVITY_NEW_TITLE);
+			}
+			if(!array_key_exists('position', $properties)) {
+				$lastPosition = 0;
+				foreach($activityLists_handler->getListsForForm($fid) as $otherList) {
+					$lastPosition = max($lastPosition, intval($otherList->getVar('position')));
+				}
+				$list->setVar('position', $lastPosition + 1);
+			}
+			if(!$listId = $activityLists_handler->insert($list)) {
+				throw new Exception(sprintf(_AM_ACTIVITY_ERROR_SAVE, $list->getVar('title', 'n')));
+			}
+		}
+
+		$handle = array_key_exists('list_handle', $properties) ? trim((string) $properties['list_handle']) : $list->getVar('list_handle', 'n');
+		if($handle === '' AND ($list->getVar('list_handle', 'n') !== '' OR $list->getVar('title', 'n') !== _AM_ACTIVITY_NEW_TITLE)) {
+			$handle = $list->getVar('title', 'n');
+		}
+		$list->setVar('list_handle', $handle === '' ? '' : $activityLists_handler->makeHandleUnique($handle, $listId));
+		$changedGroups = array();
+		if(!$activityLists_handler->insert($list)
+			OR (array_key_exists('groups', $properties) AND ($changedGroups = $activityLists_handler->setGroups($listId, (array) $properties['groups'])) === false)) {
+			throw new Exception(sprintf(_AM_ACTIVITY_ERROR_SAVE, $list->getVar('title', 'n')));
+		}
+		return array($activityLists_handler->get($listId), $changedGroups);
 	}
 
 	/**

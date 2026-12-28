@@ -1,0 +1,251 @@
+<{* the activity lists of a form, see ai-context/activity-lists.md. No element names have hyphens, since that tells the saving system that this is a property of an object to update *}>
+
+<form id="form-<{$number}>" class="formulize-admin-form">
+<{php}>print $GLOBALS['xoopsSecurity']->getTokenHTML()<{/php}>
+<input type="hidden" name="formulize_admin_handler" value="form_activity">
+<input type="hidden" name="formulize_admin_key" value="<{$content.fid}>">
+<input type="hidden" name="activity_new" value="">
+<input type="hidden" name="activity_delete" value="">
+<input type="hidden" name="activity_order" value="">
+<input type="hidden" name="activity_conditionsdelete" value="">
+
+<div class="panel-content content">
+	<p style="margin-bottom: 1.5em;"><a href="" class="new-activity-list"><img src="../images/filenew2.png" alt=""> <{$smarty.const._AM_ACTIVITY_ADD}></a></p>
+	<{if !$content.activityLists}>
+		<p><{$smarty.const._AM_ACTIVITY_NONE}></p>
+	<{/if}>
+</div>
+
+<div>
+<{include file="db:admin/ui-accordion.html" sectionTemplate="db:admin/form_activity_sections.html" sections=$content.activityLists reorderable=true}>
+</div>
+
+</form>
+
+<{* for the icons an activity list can have. See formulize_fontAwesomeScriptURL() *}>
+<script defer src="<{$content.fontAwesomeURL}>"></script>
+<script type="text/javascript">
+// Choosing an activity list's icon: the clock, an emoji, or a Font Awesome icon from a grid that can be searched. The names of the
+// icons come from the Font Awesome on the page, so they're the ones the cards can show. ___FONT_AWESOME___ is how its script keeps
+// them, which isn't a published interface, so a new version of Font Awesome may need this changed. Plain JavaScript, since the
+// admin UI's jQuery is 1.4.2.
+(function() {
+	var form = document.getElementById("form-<{$number}>");
+	var MOST = 120; // icons drawn at once
+	var names = null;
+
+	// every free icon, once each: an icon's other names for it are left out
+	function iconNames() {
+		if(names) { return names; }
+		var library = window.___FONT_AWESOME___ && window.___FONT_AWESOME___.styles;
+		if(!library) { return null; }
+		names = [];
+		[['solid', 'fas'], ['regular', 'far'], ['brands', 'fab']].forEach(function(style) {
+			var icons = library[style[1]] || {};
+			Object.keys(icons).forEach(function(name) {
+				var otherNames = (icons[name] && icons[name][2]) || [];
+				if(otherNames.indexOf(name) == -1) { names.push({ style: style[0], name: name }); }
+			});
+		});
+		names.sort(function(a, b) { return a.name < b.name ? -1 : (a.name > b.name ? 1 : (a.style < b.style ? -1 : 1)); });
+		return names;
+	}
+
+	// the elements are made, rather than written as HTML, so nothing in a name can become markup
+	function iconElement(value) {
+		var parts = value.split(':');
+		var icon = document.createElement('i');
+		icon.className = 'fa-' + parts[0] + ' fa-' + parts[1];
+		return icon;
+	}
+
+	function showChosen(picker) {
+		var value = picker.querySelector('.activity-icon-fa').value;
+		var chosen = picker.querySelector('.activity-icon-chosen');
+		chosen.textContent = '';
+		if(value) {
+			var parts = value.split(':');
+			chosen.appendChild(iconElement(value));
+			chosen.appendChild(document.createTextNode(' ' + parts[1] + ' (' + parts[0] + ')'));
+		}
+		picker.querySelector('.activity-icon-current').style.display = value ? '' : 'none';
+	}
+
+	// the search box and the icons, which stay hidden while an icon that was saved is shown, until Change is clicked
+	function browserIsOpen(picker) {
+		return picker.querySelector('.activity-icon-browser').style.display != 'none';
+	}
+	function openBrowser(picker) {
+		picker.querySelector('.activity-icon-browser').style.display = '';
+		picker.querySelector('.activity-icon-change').style.display = 'none';
+		if(!picker.querySelector('.activity-icon-option')) { drawGrid(picker); }
+	}
+
+	// the icons that match what's typed, every word of it
+	function drawGrid(picker, tries) {
+		var all = iconNames();
+		var status = picker.querySelector('.activity-icon-status');
+		if(!all) {
+			// Font Awesome's script runs once the page has loaded, and it can't if its server can't be reached
+			if((tries || 0) < 50) { setTimeout(function() { drawGrid(picker, (tries || 0) + 1); }, 100); return; }
+			status.textContent = picker.getAttribute('data-unavailable');
+			return;
+		}
+		var words = picker.querySelector('.activity-icon-search').value.toLowerCase().split(/\s+/).filter(function(word) { return word; });
+		var matches = all.filter(function(icon) {
+			return words.every(function(word) { return icon.name.indexOf(word) != -1 || icon.style == word; });
+		});
+		var chosen = picker.querySelector('.activity-icon-fa').value;
+		var grid = picker.querySelector('.activity-icon-grid');
+		grid.textContent = '';
+		matches.slice(0, MOST).forEach(function(icon) {
+			var value = icon.style + ':' + icon.name;
+			var label = icon.name + ' (' + icon.style + ')';
+			var button = document.createElement('button');
+			button.type = 'button';
+			button.className = 'activity-icon-option';
+			button.setAttribute('data-fa-choice', value);
+			button.setAttribute('title', label);
+			button.setAttribute('aria-label', label);
+			button.setAttribute('aria-pressed', value == chosen ? 'true' : 'false');
+			button.appendChild(iconElement(value));
+			grid.appendChild(button);
+		});
+		status.textContent = !matches.length ? picker.getAttribute('data-none') : (matches.length > MOST ? picker.getAttribute('data-showing').replace('%1$s', MOST).replace('%2$s', matches.length) : '');
+	}
+
+	function changed() {
+		if(typeof setDisplay == 'function') { setDisplay('savewarning', 'block'); }
+	}
+
+	function pickerOf(element) {
+		var fieldset = element.closest('fieldset');
+		return fieldset ? fieldset.querySelector('.activity-icon-picker') : null;
+	}
+
+	Array.prototype.forEach.call(form.querySelectorAll('.activity-icon-picker'), function(picker) {
+		showChosen(picker);
+		if(picker.style.display != 'none' && browserIsOpen(picker)) { drawGrid(picker); }
+	});
+
+	form.addEventListener('click', function(event) {
+		var change = event.target.closest ? event.target.closest('.activity-icon-change') : null;
+		if(change) {
+			var changing = pickerOf(change);
+			openBrowser(changing);
+			changing.querySelector('.activity-icon-search').focus();
+			return;
+		}
+		var option = event.target.closest ? event.target.closest('.activity-icon-option') : null;
+		if(!option) { return; }
+		var picker = pickerOf(option);
+		picker.querySelector('.activity-icon-fa').value = option.getAttribute('data-fa-choice');
+		Array.prototype.forEach.call(picker.querySelectorAll('.activity-icon-option'), function(other) {
+			other.setAttribute('aria-pressed', other == option ? 'true' : 'false');
+		});
+		showChosen(picker);
+		changed();
+	});
+	form.addEventListener('change', function(event) {
+		var target = event.target;
+		if(target.name && target.name.indexOf('activity_icon_kind[') == 0) {
+			var picker = pickerOf(target);
+			picker.style.display = target.value == 'fa' ? '' : 'none';
+			if(target.value == 'fa' && browserIsOpen(picker) && !picker.querySelector('.activity-icon-option')) { drawGrid(picker); }
+		}
+	});
+	form.addEventListener('input', function(event) {
+		var target = event.target;
+		if(target.classList.contains('activity-icon-search')) {
+			drawGrid(pickerOf(target));
+		} else if(target.classList.contains('activity-icon-emoji')) {
+			// typing an emoji chooses it
+			var emoji = target.closest('fieldset').querySelector('input[type=radio][value=emoji]');
+			if(!emoji.checked) { emoji.checked = true; emoji.dispatchEvent(new Event('change', { bubbles: true })); }
+		}
+	});
+})();
+</script>
+<script type="text/javascript">
+(function() {
+	var activityForm = $("#form-<{$number}>");
+	var accordion = $("#accordion-<{$number}>");
+
+	$(".savebutton").click(function() {
+		// the drawers are named for the ids of the lists
+		var order = [];
+		accordion.children("div").each(function() {
+			order.push($(this).attr('id').split('-').pop());
+		});
+		activityForm.find("[name=activity_order]").val(order.join(','));
+	});
+
+	// The handle follows the title as it's typed, the way a new form's does, until the list is saved with one or someone types their own
+	function showHandleInCode(listId, handle) {
+		// as it will be once it's saved. See formulizeActivityListsHandler::makeHandleUnique()
+		handle = handle.replace(/[ -]/g, '_').replace(/[^a-zA-Z0-9_]/g, '').toLowerCase().replace(/^_+|_+$/g, '');
+		handle = /^[0-9]+$/.test(handle) ? 'list_' + handle : handle;
+		activityForm.find(".activity-variable-" + listId).text(handle ? handle : listId);
+		activityForm.find(".activity-code-" + listId).text(handle ? "'" + handle + "'" : listId);
+	}
+	activityForm.find(".activity-title").bind('keyup change', function() {
+		var listId = $(this).attr('data-list');
+		var handleBox = $("#activity_handle_" + listId);
+		if(handleBox.attr('data-follows-title') == '1') {
+			var handle = $(this).val().toLowerCase().replace(/[^a-z0-9]/g, '_').replace(/_{2,}/g, '_').substring(0, 40).replace(/^_+|_+$/g, '');
+			handleBox.val(handle);
+			showHandleInCode(listId, handle);
+		}
+	});
+	activityForm.find(".activity-handle").bind('keyup change', function() {
+		$(this).attr('data-follows-title', '0');
+		showHandleInCode($(this).attr('data-list'), $(this).val());
+	});
+
+	// The value of an element is shown alone or with its name, so ticking one box unticks the other. A click with Shift can tick several,
+	// so go through every row once it's done.
+	activityForm.find("[id^=activity_columns_]").bind('click', function(e) {
+		var list = $(this);
+		var clicked = $(e.target).closest('label').find('input').get(0);
+		if(!clicked) { return; }
+		setTimeout(function() {
+			list.find(".activity-element-row").each(function() {
+				var ticked = $(this).find('input:checked');
+				if(ticked.length == 2) {
+					ticked.each(function() { this.checked = (this.name == clicked.name); });
+				}
+			});
+		}, 0);
+	});
+
+	accordion.bind("sortupdate", function() {
+		setDisplay('savewarning', 'block');
+	});
+
+	activityForm.find(".new-activity-list").click(function() {
+		activityForm.find("[name=activity_new]").val(1);
+		$(".savebutton").click();
+		return false;
+	});
+
+	activityForm.find(".delete-activity-list").click(function() {
+		if(confirm($(this).attr('data-confirm'))) {
+			activityForm.find("[name=activity_delete]").val($(this).attr('target'));
+			$(".savebutton").click();
+		}
+		return false;
+	});
+
+	// saving is what adds the condition that's been typed in, and draws boxes for another
+	activityForm.find("[name=addcon]").click(function() {
+		$(".savebutton").click();
+		return false;
+	});
+
+	activityForm.find("a.conditionsdelete").click(function() {
+		activityForm.find("[name=activity_conditionsdelete]").val($(this).attr('target'));
+		$(".savebutton").click();
+		return false;
+	});
+}());
+</script>

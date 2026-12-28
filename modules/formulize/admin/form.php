@@ -1131,6 +1131,15 @@ if ($fid != "new") {
 
     $i++;
 
+    // Activity lists go by when entries were made and changed, which a form over another table doesn't record.
+    if (!$tableform AND !$newtableform) {
+        $adminPage['tabs'][$i]['name'] = _AM_APP_ACTIVITY;
+        $adminPage['tabs'][$i]['slug'] = 'activity-lists';
+        $adminPage['tabs'][$i]['template'] = "db:admin/form_activity.html";
+        $adminPage['tabs'][$i]['content'] = formulize_activityTabContent($formObject, $screens) + $common;
+        $i++;
+    }
+
     $adminPage['tabs'][$i]['name'] = "Screens";
     $adminPage['tabs'][$i]['template'] = "db:admin/form_screens.html";
     $adminPage['tabs'][$i]['content'] = $screens + $common;
@@ -1150,3 +1159,87 @@ $breadcrumbtrail[1]['text'] = "Home";
 $breadcrumbtrail[2]['url'] = "page=application&aid=$aid&tab=forms";
 $breadcrumbtrail[2]['text'] = $appName;
 $breadcrumbtrail[3]['text'] = $formName;
+
+/**
+ * What the Activity Lists tab of a form's admin page needs
+ * @param object $formObject The form
+ * @param array $screens The form's screens by type, as admin/form.php gathers them
+ * @return array The content for templates/admin/form_activity.html
+ */
+function formulize_activityTabContent($formObject, $screens) {
+	$fid = intval($formObject->getVar('id_form'));
+
+	// the same groups as the Permissions tab. Entry groups are left out, and are given whatever their form-based group is when the tab is saved.
+	$groupOptions = formulizeHandler::getGroupOptionsForAdminLists();
+	$groupSections = array();
+	if(is_array(reset($groupOptions))) {
+		foreach($groupOptions as $heading => $groups) {
+			$groupSections[] = array('heading' => $heading, 'groups' => $groups);
+		}
+	} else {
+		$groupSections[] = array('heading' => '', 'groups' => $groupOptions);
+	}
+
+	$element_handler = xoops_getmodulehandler('elements', 'formulize');
+	$columnOptions = array();
+	foreach($element_handler->getObjects(null, $fid) as $element) {
+		if($element->hasData) {
+			$heading = $element->getVar('ele_colhead') ? $element->getVar('ele_colhead') : $element->getVar('ele_caption');
+			$columnOptions[intval($element->getVar('ele_id'))] = printSmart(trans(undoAllHTMLChars(strip_tags($heading))), 80);
+		}
+	}
+
+	$screenOptions = function($types, $default) use ($screens) {
+		$options = array(0 => $default);
+		foreach($types as $type) {
+			foreach((isset($screens[$type]) ? $screens[$type] : array()) as $screen) {
+				$options[intval($screen['sid'])] = undoAllHTMLChars(trans($screen['title']));
+			}
+		}
+		return $options;
+	};
+
+	$activityLists_handler = xoops_getmodulehandler('activityLists', 'formulize');
+	$sections = array();
+	foreach($activityLists_handler->getListsForForm($fid) as $list) {
+		$listId = intval($list->getVar('list_id'));
+		$sections[$listId] = array(
+			'name' => $list->getVar('title'),
+			'content' => array(
+				'list_id' => $listId,
+				'title' => $list->getVar('title', 'e'),
+				'handle' => $list->getVar('list_handle', 'e'),
+				'icon_kind' => substr($icon = formulizeActivityListsHandler::normalizeIcon($list->getVar('icon', 'n')), 0, 3) == 'fa:' ? 'fa' : ($icon ? 'emoji' : 'clock'),
+				'icon_fa' => substr($icon, 0, 3) == 'fa:' ? htmlspecialchars(substr($icon, 3)) : '',
+				'icon_emoji' => substr($icon, 0, 6) == 'emoji:' ? htmlspecialchars(substr($icon, 6)) : '',
+				'show_new' => $list->getVar('show_new'),
+				'show_updated' => $list->getVar('show_updated'),
+				'show_deleted' => $list->getVar('show_deleted'),
+				'seconds_to_create' => $list->getVar('seconds_to_create'),
+				'conditions_ui' => formulize_createFilterUI($activityLists_handler->getConditions($list), "activitylist$listId", $fid, 'form-activity'),
+				'unseen_only' => $list->getVar('unseen_only'),
+				'scope' => $list->getVar('scope'),
+				'scope_choice' => $list->getVar('scope_choice'),
+				'groups' => (array) $list->getVar('groups'),
+				'columns' => array_map('intval', (array) $list->getVar('columns')),
+				'named_columns' => array_map('intval', (array) $list->getVar('named_columns')),
+				'entry_limit' => $list->getVar('entry_limit'),
+				'day_limit' => $list->getVar('day_limit') ? $list->getVar('day_limit') : '',
+				'viewentryscreen' => $list->getVar('viewentryscreen'),
+				'viewallscreen' => $list->getVar('viewallscreen'),
+				'on_homepage' => $list->getVar('on_homepage'),
+			)
+		);
+	}
+
+	return array(
+		'activityLists' => $sections,
+		'groupSections' => $groupSections,
+		'columnOptions' => $columnOptions,
+		'entryScreenOptions' => $screenOptions(array('screens', 'legacy'), _AM_ACTIVITY_DEFAULT_FORM_SCREEN),
+		'listScreenOptions' => $screenOptions(array('listOfEntries', 'calendar', 'map', 'template'), _AM_ACTIVITY_DEFAULT_LIST_SCREEN),
+		'scopeOptions' => array('all' => _AM_ACTIVITY_SCOPE_ALL, 'group' => _AM_ACTIVITY_SCOPE_GROUP, 'mine' => _AM_ACTIVITY_SCOPE_MINE),
+		'revisionsOn' => $formObject->getVar('store_revisions') ? 1 : 0,
+		'fontAwesomeURL' => formulize_fontAwesomeScriptURL()
+	);
+}

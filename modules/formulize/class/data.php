@@ -511,6 +511,20 @@ class formulizeDataHandler {
         foreach($ids as $id) {
             $existing_values = $formObject->onDeletePrep($id);
         }
+		// A revision is saved before each update, so the state an entry is in now is only in the live table. Copy it to the
+		// revisions before it's gone, and note the entry's groups, which are deleted too. The deletion log keeps both, since
+		// they say what was deleted, and who could see it. See ai-context/activity-lists.md
+		$finalRevisions = array();
+		$finalOwnerGroups = array();
+		if($formObject->getVar('store_revisions')) {
+			foreach($ids as $id) {
+				$finalOwnerGroups[$id] = (array) $this->getEntryOwnerGroups($id);
+				formulize_updateRevisionData($formObject, intval($id));
+				$revisions = formulize_getCurrentRevisions($formObject, $id);
+				$finalRevisions[$id] = isset($revisions[$id]) ? intval($revisions[$id]) : 0;
+			}
+			unset($id);
+		}
 		$sql = "DELETE FROM " .$xoopsDB->prefix("formulize_".$formObject->getVar('form_handle')) . " WHERE entry_id = " . implode(" OR entry_id = ", $ids);
 		if(!$deleteSuccess = $xoopsDB->query($sql)) {
 			return false;
@@ -523,12 +537,13 @@ class formulizeDataHandler {
 		if(!$deleteOwernshipSuccess = $xoopsDB->query($sql)) {
 			print "Error: could not delete entry ownership information for form ". formulize_db_escape($this->fid) . ", entries: " . implode(", ", array_filter($ids, 'is_numeric')) . ". Check the DB queries debug info for details.";
 		}
+		xoops_getmodulehandler('activityLists', 'formulize')->forgetEntries($this->fid, $ids);
 		if($formObject->getVar('store_revisions')) {
 			global $xoopsUser;
 			$uid = $xoopsUser ? $xoopsUser->getVar('uid') : 0;
 			$context = serialize(array("get"=>$_GET, "post"=>$_POST));
 			foreach($ids as $id) {
-				$sql = "INSERT INTO " . $xoopsDB->prefix("formulize_deletion_logs") . " (form_id, entry_id, user_id, context) VALUES (" . formulize_db_escape($this->fid) . ", " . $id . ", " . formulize_db_escape($uid) . ", '" . formulize_db_escape($context) . "')";
+				$sql = "INSERT INTO " . $xoopsDB->prefix("formulize_deletion_logs") . " (form_id, entry_id, user_id, context, revision_id, owner_groups) VALUES (" . formulize_db_escape($this->fid) . ", " . $id . ", " . formulize_db_escape($uid) . ", '" . formulize_db_escape($context) . "', " . $finalRevisions[$id] . ", '" . implode(",", array_map('intval', $finalOwnerGroups[$id])) . "')";
 				if(!$deleteLoggingSuccess = $xoopsDB->query($sql)) {
 					print "Error: could not insert delete log entry information for form " . formulize_db_escape($this->fid) . ", entry " . $id . ", user " . formulize_db_escape($uid) . ". Check the DB queries debug info for details.";
 				}

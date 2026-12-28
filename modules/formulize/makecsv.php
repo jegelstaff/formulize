@@ -41,7 +41,7 @@ while(ob_get_level()) {
 // params can come in through the URL
 $fid = intval($_GET['fid']);
 $frid = isset($_GET['frid']) ? intval($_GET['frid']) : "";
-$filter = isset($_GET['filter']) ? $_GET['filter'] : "";
+$filter = (isset($_GET['filter']) AND is_string($_GET['filter'])) ? $_GET['filter'] : "";
 $sortHandle = isset($_GET['sortHandle']) ? $_GET['sortHandle'] : "";
 $sortDir = isset($_GET['sortDir']) ? $_GET['sortDir'] : "";
 $andor = isset($_GET['andor']) ? $_GET['andor'] : "AND";

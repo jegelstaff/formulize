@@ -205,4 +205,7 @@ define("_MI_formulize_AIAPIKEY_DESC", "La clé API du fournisseur choisi. Elle e
 define("_MI_formulize_AIOLLAMABASEURL", "Adresse d'Ollama");
 define("_MI_formulize_AIOLLAMABASEURL_DESC", "L'emplacement où Ollama s'exécute, tel que <i>ce serveur Formulize</i> le voit, et non le navigateur. La valeur par défaut, http://localhost:11434, signifie qu'Ollama est installé sur la même machine que Formulize.");
 
+define("_MI_formulize_MENUHOMELINKSHOWN", "Si le lien Accueil est dans le menu (se change sous l'onglet Menu de l'administration de Formulize)");
+define("_MI_formulize_MENUHOMELINKNAME", "Le nom du lien Accueil dans le menu (se change sous l'onglet Menu de l'administration de Formulize)");
+define("_MI_formulize_MENUHOMELINKTARGET", "Où mène le lien Accueil dans le menu (se change sous l'onglet Menu de l'administration de Formulize)");
 include_once XOOPS_ROOT_PATH . '/modules/formulize/language/english/modinfo.php'; // Include the English version of the module info file to ensure all constants are defined

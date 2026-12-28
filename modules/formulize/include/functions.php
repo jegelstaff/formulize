@@ -15536,6 +15536,17 @@ function formulize_uiScriptPath() {
 }
 
 /**
+ * The Font Awesome that Formulize uses: the free icons, from Font Awesome's own servers. The themes that come with
+ * Formulize (Lyris, Anari and the embed theme) load this same version in their theme.html, so change them with it.
+ * Icons chosen in the admin UI, such as an activity list's, are picked from this version, so they're there on every page.
+ *
+ * @return string The address of its script
+ */
+function formulize_fontAwesomeScriptURL() {
+	return 'https://use.fontawesome.com/releases/v6.7.2/js/all.js';
+}
+
+/**
  * Add Formulize UI, its stylesheet and its script, to the head of the page the
  * theme is drawing. Every page of Formulize's own that uses the classes calls
  * this, before adding Formulize's own stylesheet.
@@ -16530,6 +16541,7 @@ require_once XOOPS_ROOT_PATH . '/modules/formulize/include/functions/linked_sour
 require_once XOOPS_ROOT_PATH . '/modules/formulize/include/functions/alternate_urls.php';
 require_once XOOPS_ROOT_PATH . '/modules/formulize/include/functions/site_themes.php';
 require_once XOOPS_ROOT_PATH . '/modules/formulize/include/functions/element_scripts.php';
+require_once XOOPS_ROOT_PATH . '/modules/formulize/include/functions/activity_lists.php';
 // not in include/functions, because formulize_deleteEntryLock.php requires it too, without the rest of Formulize
 require_once XOOPS_ROOT_PATH . '/modules/formulize/include/entryLocks.php';
 // other necessary files with functions

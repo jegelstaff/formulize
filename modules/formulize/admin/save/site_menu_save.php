@@ -1,7 +1,7 @@
 <?php
 /**
  * Saves the Menu tab of the admin UI (admin/site_menu.php): the links at the top level of the menu, added, changed
- * and deleted, and the order of the top level. save.php has already checked that the user is a Formulize module
+ * and deleted, the order of the top level, and the Home link above it. save.php has already checked that the user is a Formulize module
  * admin and that saving isn't locked. See ai-context/menus.md.
  *
  * @package Formulize
@@ -54,6 +54,20 @@ try {
 				// order on the page isn't the whole menu any more
 				$messages[] = _AM_SITEMENU_ORDER_NOT_SAVED;
 				$reload = true;
+			}
+		}
+
+		if (isset($_POST['homelinkname'])) {
+			$homeLink = $application_handler->getHomeLink();
+			$homeLinkName = trim((string) $_POST['homelinkname']);
+			$homeLinkShown = !empty($_POST['homelinkshown']);
+			// while the link is hidden, where it goes isn't sent, because it doesn't apply. It's kept for when the link is shown again.
+			$homeLinkTarget = isset($_POST['homelinktarget']) ? (string) $_POST['homelinktarget'] : $homeLink['target'];
+			if ($homeLinkName !== $homeLink['name'] OR $homeLinkShown !== $homeLink['shown'] OR $homeLinkTarget !== $homeLink['target']) {
+				if (!$application_handler->saveHomeLink($homeLinkName, $homeLinkShown, $homeLinkTarget)) {
+					$messages[] = _AM_SITEMENU_HOME_NOT_SAVED;
+				}
+				$reload = true; // what the page says about it changes
 			}
 		}
 

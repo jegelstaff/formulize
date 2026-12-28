@@ -9,7 +9,7 @@ description: How to put the applications in your site's menu in order, and add l
 
 The menu down the side of every page lists your applications, each with the links inside it. It
 can also have links of its own beside the applications, to a form, a screen or any web address,
-such as a help page or a dashboard that everyone uses.
+such as a help page or a dashboard that everyone uses. At the top is a [Home link](#the-home-link).
 
 People only see the links that are shown to their groups. An application with no links that they
 can see isn't in their menu at all.
@@ -38,6 +38,25 @@ which groups see it. You change those on its Menu Entries tab.
 the menu, only while it has links, and you can put it anywhere.
 
 A new application goes at the end of the menu until you move it.
+
+## The Home link
+
+The first item in the menu is **Home**. It goes to the **All Applications** page, which shows people their
+[activity lists](../activity_lists/) and all their links in each application. You can have it go somewhere
+else, such as a dashboard you've made. It's always at the top, so it has no handle.
+
+To change it:
+
+1. On **Admin > Menu**, under **What's in the menu**, click **Home**.
+2. Change what you need:
+   - **Text for this link** is its name. Clear it to go back to the original name.
+   - **This link goes to** is the page it opens. Choose a form or screen, or leave it on **All
+     Applications**. Anyone who can't see the form or screen goes to All Applications instead.
+   - **Show this link in the menu** takes it out of the menu when you untick it.
+3. Click **Save your changes**.
+
+People also start on this page when they log in, unless one of their groups has [a start page of its
+own](#sending-people-to-a-page-when-they-log-in). While the Home link is hidden, if they have no start page of their own, they will start on All Applications instead.
 
 ## Adding a link beside the applications
 
@@ -74,6 +93,9 @@ for links inside them.
 - **An application isn't in the menu.** It has no links that the person's groups can see. On the
   Menu tab it says **No links, so it isn't in the menu**. Add links on its Menu Entries tab, and show
   them to the right groups.
+- **Someone doesn't have the Home link.** People with only one link in their menu, and no activity
+  lists, don't get it, because All Applications has nothing else to show them. They do get it if it goes
+  to a screen they can see.
 - **A message says the menu changed since the page was loaded, and the new order wasn't saved.**
   Someone else added or deleted an application or link while you were working, perhaps in another
   tab. The page reloads with the menu as it is now. Put it in order again, and save.

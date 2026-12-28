@@ -355,4 +355,6 @@ define("_US_LOSTPASS_ENTER_CODE", "Saisissez votre code de vérification, ainsi 
 define("_SESSION_TIMEOUT_AT", "Votre session expirera à ");
 define("_SESSION_TIMEOUT_UNSAVED_CHANGES", "Si vous avez des modifications non sauvegardés, sauvegarder-les maintenant.");
 
+define("_ELAPSE", "il y a %s");
+
 include_once ICMS_ROOT_PATH.'/language/english/global.php'; // define any other constants that aren't included here for some reason

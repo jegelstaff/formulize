@@ -2096,6 +2096,11 @@ class formulizeFormsHandler {
 		if(!$savedViews_handler->deleteAllForForm($fid)) {
 			throw new Exception("Could not delete saved views for form $fid");
 		}
+		// activity lists of the form's entries
+		$activityLists_handler = xoops_getmodulehandler('activityLists', 'formulize');
+		if(!$activityLists_handler->deleteAllForForm($fid)) {
+			throw new Exception("Could not delete activity lists for form $fid. ".$this->db->error());
+		}
 		// advanced calculations on the form
 		$advanced_calculation_handler = xoops_getmodulehandler('advancedCalculation', 'formulize');
 		foreach((array) $advanced_calculation_handler->getList($fid) as $advancedCalculation) {

@@ -196,6 +196,7 @@ if (!empty($_POST['delconfirmed'])) {
 			}
 			$xoopsDB->query("DELETE FROM " . $xoopsDB->prefix('users') . " WHERE uid = $uidToDelete");
 			$xoopsDB->query("DELETE FROM " . $xoopsDB->prefix('groups_users_link') . " WHERE uid = $uidToDelete");
+			xoops_getmodulehandler('activityLists', 'formulize')->deleteAllForUser($uidToDelete);
 		}
 	}
 	unset($_POST['delconfirmed']);

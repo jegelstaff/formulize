@@ -5,6 +5,7 @@ define("_formulize_FORM_TITLE", "Contact us by filling out this form.");
 define("_AM_CATGENERAL", "General Forms");
 // the links at the top level of the menu, beside the applications, as a section of application.php?id=all
 define("_AM_MENU_TOP_LEVEL_LINKS", "Links");
+define("_AM_MENU_HOME", "Home"); // the link at the top of the menu, unless the site gives it another name
 define("_AM_NOFORMS_AVAIL", "");
 //define("_formulize_MSG_SUBJECT", $xoopsConfig['sitename'].' - Contact Us Form');
 define("_formulize_MSG_SUBJECT", (isset($xoopsConfig['sitename']) ? '['.$xoopsConfig['sitename'].'] -' : ''));
@@ -1049,3 +1050,22 @@ define("_formulize_MAP_SHAPE_AREA_UNIT_ACRES", "ac");
 define("_formulize_MAP_SHAPE_AREA_UNIT_SQUARE_KILOMETRES", "km²");
 define("_formulize_MAP_SHAPE_AREA_UNIT_SQUARE_MILES", "sq mi");
 define("_formulize_MAP_SHAPE_AREA_UNIT_SQUARE_METRES", "m²");
+
+// activity lists, on the All Applications page and in template screens
+define("_formulize_ACTIVITY_NEW", "New");
+define("_formulize_ACTIVITY_UPDATED", "Updated");
+define("_formulize_ACTIVITY_DELETED", "Deleted");
+define("_formulize_ACTIVITY_ENTRY", "Entry %s"); // %s is the entry's number, for an entry that has no name
+define("_formulize_ACTIVITY_TOTAL", "entries in total"); // follows a number
+define("_formulize_ACTIVITY_UNSEEN", "%s unseen"); // %s is how many entries have changed since the person last looked at them
+define("_formulize_ACTIVITY_LINE_UNSEEN", "Changed since you last saw it");
+define("_formulize_ACTIVITY_EMPTY", "There is nothing here right now.");
+define("_formulize_ACTIVITY_VIEW_ALL", "View all");
+define("_formulize_ACTIVITY_MARK_SEEN", "Mark all as seen");
+// the menu in a list's corner, for choosing whose entries it shows
+define("_formulize_ACTIVITY_SCOPE_SHOWN", "Entries shown: %s"); // %s is one of the three below, or _formulize_ACTIVITY_SCOPE_MIXED
+define("_formulize_ACTIVITY_SCOPE_HEADING", "Entries shown");
+define("_formulize_ACTIVITY_SCOPE_MINE", "Mine");
+define("_formulize_ACTIVITY_SCOPE_GROUP", "My groups'");
+define("_formulize_ACTIVITY_SCOPE_ALL", "Everyone's");
+define("_formulize_ACTIVITY_SCOPE_MIXED", "Mixed"); // several lists in one card, which don't all show the same entries

@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 import { E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD } from '../config';
-import { login, saveAdminForm, saveAdminSettings, waitForAdminPageReady } from '../../utils';
+import { login, openMainMenu, createMuseumForm, deleteMuseumFormsTitled, saveAdminForm, saveAdminSettings, waitForAdminPageReady } from '../../utils';
 
 // The Menu tab of the admin UI (Admin > Menu, admin/site_menu.php): the top level of the menu, which is the
 // applications, "Forms with no app" and the links beside them. These tests put it in order by keyboard and by
@@ -17,6 +17,7 @@ const MCP = '/mcp/index.php/mcp';
 const LINK_SCREEN = 'Menu tab test: collections';
 const LINK_URL = 'Menu tab test: help';
 const LINK_MCP = 'Menu tab test: from MCP';
+const HOME_FORM = 'Menu tab test form';
 
 let startingOrder = [];
 let mcpWasEnabled = null;
@@ -58,12 +59,29 @@ async function arrangeMenuTab(page, order) {
 	expect(await menuTabOrder(page)).toEqual(order);
 }
 
-/** What a person sees at the top level of the menu: each application's name and each link's text, in order. */
+/** What a person sees at the top level of the menu: the Home link, each application's name and each link's text, in order. */
 async function frontEndMenu(page) {
 	await page.goto('/modules/formulize/application.php?id=all');
 	const items = page.locator('#mainmenu > li > a.main-menu__item-link, #mainmenu > details > summary');
 	await expect(items.first()).toBeAttached();
 	return (await items.allTextContents()).map(text => text.trim());
+}
+
+/**
+ * Set the Home link's name, whether it's shown and where it goes, through the Menu tab. Where it goes can only be chosen while
+ * it's shown, so it's shown first. A link that's hidden keeps where it went before, which is what's saved.
+ * @param {string} target - A form or screen, such as sid=12, or an empty string for All Applications
+ */
+async function setHomeLink(page, name, shown, target = '') {
+	await openMenuTab(page);
+	const home = page.locator('#formulize-sitemenu-home > li');
+	await home.locator('summary').click();
+	await home.getByLabel('Text for this link').fill(name);
+	await home.getByLabel('Show this link in the menu').check();
+	await home.getByLabel('This link goes to').selectOption(target);
+	await home.getByLabel('Show this link in the menu').setChecked(shown);
+	await saveAdminForm(page);
+	await openMenuTab(page);
 }
 
 /** Add a link beside the applications, through the Menu tab. */
@@ -185,7 +203,123 @@ test.describe('The Menu tab', () => {
 		const menu = await frontEndMenu(page);
 		expect(menu.indexOf('Museum')).toBeGreaterThanOrEqual(0);
 		expect(menu.indexOf('Museum')).toBeLessThan(menu.indexOf('Staff Management'));
-		expect(menu[0]).toBe('Museum');
+		expect(menu.slice(0, 2)).toEqual(['Home', 'Museum']);
+	});
+
+	test('the Home link is first, and can be renamed and hidden, but not moved', async ({ page, browser }) => {
+		await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
+		await openMenuTab(page);
+		const home = page.locator('#formulize-sitemenu-home > li');
+		await expect(home).toHaveCount(1);
+		await expect(home.locator('.fz-accordion__title')).toHaveText('Home');
+		await expect(home.locator('.fz-accordion__handle')).toHaveCount(0);
+		await home.locator('summary').click();
+		await expect(home.getByText('It can go to the page that shows the Activity Lists and all the menu links for each application')).toBeVisible();
+		await expect(home.getByLabel('This link goes to').locator('option:checked')).toHaveText('All Applications (with activity lists)');
+		await expect(home.getByLabel('Text for this link')).toHaveValue('Home');
+		await expect(home.getByLabel('Show this link in the menu')).toBeChecked();
+		const order = await menuTabOrder(page);
+
+		// it goes to the All Applications page, and is marked as the page they're on
+		const ahstaff = await browser.newPage();
+		await login(ahstaff, 'ahstaff');
+		const link = ahstaff.locator('#mainmenu > li').first().getByRole('link');
+		await expect(link).toHaveText('Home');
+		await expect(link).not.toHaveClass(/--active/);
+		await openMainMenu(ahstaff);
+		await link.click();
+		await expect(ahstaff).toHaveURL(/\/modules\/formulize\/application\.php\?id=all$/);
+		await expect(link).toHaveClass(/--active/);
+
+		// a name with characters that mean something in HTML shows as it was typed
+		const name = 'Start <b>here</b> & "now"';
+		await setHomeLink(page, name, true);
+		await expect(home.locator('.fz-accordion__title')).toHaveText(name);
+		await expect(home.getByLabel('Text for this link')).toHaveValue(name);
+		expect((await frontEndMenu(ahstaff))[0]).toBe(name);
+
+		await setHomeLink(page, name, false);
+		await expect(home.locator('.fz-accordion__meta')).toHaveText('Hidden, so it isn\'t in the menu');
+		expect(await frontEndMenu(ahstaff)).not.toContain(name);
+
+		// hiding it keeps its name, and with no name it goes back to the one it came with
+		await expect(home.getByLabel('Text for this link')).toHaveValue(name);
+		await setHomeLink(page, '', true);
+		await expect(home.locator('.fz-accordion__title')).toHaveText('Home');
+		expect((await frontEndMenu(ahstaff))[0]).toBe('Home');
+		expect(await menuTabOrder(page)).toEqual(order);
+		await ahstaff.close();
+	});
+
+	test('the Home link can go to a form or screen, which is where people without a start page land', async ({ page, browser }) => {
+		// auditor1 has no menu links and no start page, and can see Artifacts but not Surveys. ahstaff can see both, and
+		// their department's groups have Artifacts as their start page.
+		const homeOf = async username => {
+			const person = await browser.newPage();
+			await login(person, username);
+			return { person, landedOn: await person.title(), link: person.locator('#mainmenu').getByRole('link', { name: 'Home', exact: true }) };
+		};
+		await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
+		await openMenuTab(page);
+		const surveys = await screenOption(page, 'Surveys');
+		const artifacts = await screenOption(page, 'Artifacts');
+
+		await setHomeLink(page, '', true, surveys);
+		await expect(page.locator('#sitemenu-home-target')).toHaveValue(surveys);
+		let { person, landedOn, link } = await homeOf('ahstaff');
+		expect(landedOn).toMatch(/^Artifacts/);
+		await openMainMenu(person);
+		await link.click();
+		await expect(person).toHaveTitle(/^Surveys/);
+		await expect(link).toHaveClass(/--active/);
+		await person.close();
+		// it's as if All Applications was chosen, for someone who can't see the screen
+		({ person, link } = await homeOf('auditor1'));
+		await expect(person).toHaveURL(/\/application\.php\?id=all$/);
+		await expect(link).toHaveCount(0);
+		await person.close();
+
+		// visitors can see Surveys, but Formulize's own address still sends them to the front page, where people log in
+		const visitor = await browser.newPage();
+		await visitor.goto('/modules/formulize/');
+		await expect(visitor).toHaveURL(url => url.pathname === '/');
+		await visitor.close();
+
+		await setHomeLink(page, '', true, artifacts);
+		({ person, landedOn, link } = await homeOf('auditor1'));
+		expect(landedOn).toMatch(/^Artifacts/);
+		await expect(link).toHaveCount(1);
+		await expect(link).toHaveClass(/--active/);
+		// hidden, it sends no one anywhere, so they start on All Applications, and where it went can't be chosen until it's shown again
+		await setHomeLink(page, '', false, artifacts);
+		await person.close();
+		({ person, link } = await homeOf('auditor1'));
+		await expect(person).toHaveURL(/\/application\.php\?id=all$/);
+		await expect(link).toHaveCount(0);
+		await person.close();
+		await page.locator('#formulize-sitemenu-home > li summary').click();
+		await expect(page.locator('#sitemenu-home-target')).toBeDisabled();
+		await expect(page.locator('#sitemenu-home-target')).toHaveValue(artifacts);
+		// shown again, it goes where it went before
+		await page.locator('#formulize-sitemenu-home > li').getByLabel('Show this link in the menu').check();
+		await expect(page.locator('#sitemenu-home-target')).toBeEnabled();
+		await saveAdminForm(page);
+		({ person, landedOn } = await homeOf('auditor1'));
+		expect(landedOn).toMatch(/^Artifacts/);
+		await person.close();
+
+		// a form, which is then deleted
+		const form = `fid=${await createMuseumForm(page, HOME_FORM)}`;
+		await setHomeLink(page, '', true, form);
+		await page.goto('/modules/formulize/application.php?id=all');
+		const adminLink = page.locator('#mainmenu').getByRole('link', { name: 'Home', exact: true });
+		await expect(adminLink).not.toHaveAttribute('href', /application\.php/);
+		await deleteMuseumFormsTitled(page, [HOME_FORM]);
+		await page.goto('/modules/formulize/application.php?id=all');
+		await expect(adminLink).toHaveAttribute('href', /\/application\.php\?id=all$/);
+		await openMenuTab(page);
+		await expect(page.locator('#sitemenu-home-target')).toHaveValue('');
+		await setHomeLink(page, '', true);
 	});
 
 	test('an application opens to show its links, which are changed on its own Menu Entries tab', async ({ page }) => {
@@ -244,7 +378,7 @@ test.describe('The Menu tab', () => {
 		await saveAdminForm(page);
 		await login(ahstaff, 'ahstaff');
 		await expect(ahstaff).toHaveTitle(/^Collections/);
-		expect((await frontEndMenu(ahstaff))[0]).toBe(LINK_SCREEN);
+		expect((await frontEndMenu(ahstaff)).slice(0, 2)).toEqual(['Home', LINK_SCREEN]);
 		await ahstaff.close();
 	});
 
@@ -319,13 +453,58 @@ test.describe('The Menu tab', () => {
 		await openMenuTab(page);
 		expect(await menuTabOrder(page)).not.toContain(`link-${menuId}`);
 	});
+
+	test('the MCP tools read and change the Home link', async ({ page, request, browser }) => {
+		await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
+		const home = page.locator('#formulize-sitemenu-home > li');
+
+		// reported beside the menu items, and not as one of them
+		let listed = await callToolOk(request, 'list_menu_items', {});
+		expect(listed.home_link).toMatchObject({ name: 'Home', shown: true, goes_to: { kind: 'all_applications' } });
+		expect(listed.top_level_menu_items.map(item => item.link_text)).not.toContain('Home');
+		// and not when asked about a form it doesn't go to
+		const formId = listed.applications.flatMap(app => app.menu_items).find(item => item.goes_to.form_id).goes_to.form_id;
+		expect((await callToolOk(request, 'list_menu_items', { form_id: formId })).home_link).toBeUndefined();
+
+		// renamed, then hidden, and changing one setting leaves the other alone
+		expect(await callToolOk(request, 'update_home_link', { name: 'Start here' })).toMatchObject({ name: 'Start here', shown: true });
+		const ahstaff = await browser.newPage();
+		await login(ahstaff, 'ahstaff');
+		expect((await frontEndMenu(ahstaff))[0]).toBe('Start here');
+		await openMenuTab(page);
+		await expect(home.locator('.fz-accordion__title')).toHaveText('Start here');
+		expect(await callToolOk(request, 'update_home_link', { shown: false })).toMatchObject({ name: 'Start here', shown: false });
+		expect(await frontEndMenu(ahstaff)).not.toContain('Start here');
+		// a webmaster still gets it while it's hidden
+		expect((await callToolOk(request, 'list_menu_items', {})).home_link).toMatchObject({ name: 'Start here', shown: false });
+
+		// with no name it goes back to the original one
+		expect(await callToolOk(request, 'update_home_link', { name: '', shown: true })).toMatchObject({ name: 'Home', shown: true });
+		expect((await frontEndMenu(ahstaff))[0]).toBe('Home');
+
+		// to a form and back to All Applications
+		expect((await callToolOk(request, 'update_home_link', { target: { form_id: formId } })).goes_to).toMatchObject({ kind: 'form', form_id: formId });
+		expect((await callToolOk(request, 'list_menu_items', { form_id: formId })).home_link.goes_to).toMatchObject({ kind: 'form', form_id: formId });
+		expect((await callToolOk(request, 'update_home_link', { target: 'all_applications' })).goes_to).toMatchObject({ kind: 'all_applications' });
+		await openMenuTab(page);
+		await home.locator('summary').click();
+		await expect(home.getByLabel('This link goes to').locator('option:checked')).toHaveText('All Applications (with activity lists)');
+
+		// refused: nothing to change, somewhere that doesn't exist, and a URL
+		expect((await callTool(request, 'update_home_link', {})).error).not.toBeNull();
+		expect(JSON.stringify((await callTool(request, 'update_home_link', { target: { form_id: 999999 } })).error)).toContain('no form');
+		expect(JSON.stringify((await callTool(request, 'update_home_link', { target: { url: 'https://example.com' } })).error)).toContain('URL');
+		await ahstaff.close();
+	});
 });
 
-// Put back what these tests changed, however far they got: the links they made, the order of the menu, and the
+// Put back what these tests changed, however far they got: the links they made, the Home link, the order of the menu, and the
 // MCP server and API key, if they turned on or made them.
 test.afterAll(async ({ browser }) => {
 	const page = await browser.newPage();
 	await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
+	await setHomeLink(page, '', true);
+	await deleteMuseumFormsTitled(page, [HOME_FORM]);
 	await deleteTopLevelLink(page, LINK_SCREEN);
 	await deleteTopLevelLink(page, LINK_URL);
 	await deleteTopLevelLink(page, LINK_MCP);

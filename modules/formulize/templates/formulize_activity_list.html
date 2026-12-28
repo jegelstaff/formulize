@@ -1,0 +1,61 @@
+<{* one activity list, or several together, drawn by formulizeActivityListsHandler::render() or renderCombined() in class/activityLists.php. Everything assigned here is already safe to show. *}>
+<section class="formulize-activity-list fz-card" data-activity-list="<{$activityList.id}>" data-url="<{$activityList.url}>">
+	<div class="fz-card__header fz-pb-3 fz-border-b">
+		<div class="fz-flex fz-items-center fz-gap-3 fz-min-w-0">
+			<span class="fz-badge fz-badge--icon fz-badge--accent fz-text-accent fz-rounded-lg" style="height: calc(var(--fz-spacing) * 8)" aria-hidden="true"><{if $activityList.icon_class}><i class="<{$activityList.icon_class}> fz-text-base"></i><{elseif $activityList.icon_emoji}><span class="fz-text-lg"><{$activityList.icon_emoji}></span><{else}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.6"/></svg><{/if}></span>
+			<h2 class="fz-card__title fz-text-lg"><{$activityList.title}></h2>
+		</div>
+		<div class="fz-cluster fz-shrink-0">
+<{if $activityList.scope_menu}>
+			<button type="button" class="formulize-activity-scope fz-btn fz-btn--ghost fz-btn--sm" popovertarget="<{$activityList.scope_menu.id}>" style="anchor-name: --<{$activityList.scope_menu.id}>" aria-label="<{$activityList.scope_menu.aria_label}>" title="<{$activityList.scope_menu.aria_label}>"><{$activityList.scope_menu.label}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+			<div class="fz-popover fz-menu" id="<{$activityList.scope_menu.id}>" popover style="position-anchor: --<{$activityList.scope_menu.id}>" data-token="<{$activityList.scope_token}>">
+				<p class="fz-popover__title"><{$smarty.const._formulize_ACTIVITY_SCOPE_HEADING}></p>
+<{foreach item=item from=$activityList.scope_menu.items}>
+				<button type="button" class="formulize-activity-scope-choice fz-menu__item" data-scope="<{$item.scope}>"<{if $item.current}> aria-current="true"<{/if}>><{$item.name}></button>
+<{/foreach}>
+			</div>
+<{/if}>
+<{if $activityList.unseen}>
+			<span class="formulize-activity-unseen-count fz-badge fz-badge--accent"><{$activityList.unseen}></span>
+<{/if}>
+<{if $activityList.total !== null AND !$activityList.unseen_only}>
+			<span class="formulize-activity-total fz-badge fz-badge--plain fz-tabular-nums" title="<{$smarty.const._formulize_ACTIVITY_TOTAL}>"><{$activityList.total}><span class="fz-sr-only"> <{$smarty.const._formulize_ACTIVITY_TOTAL}></span></span>
+<{/if}>
+		</div>
+	</div>
+<{if $activityList.lines}>
+	<ul class="fz-stack fz-gap-4 fz-list-none fz-p-0 fz-m-0">
+<{foreach item=line from=$activityList.lines}>
+		<li class="formulize-activity-line fz-stack fz-gap-1 fz-min-w-0">
+			<div class="fz-flex fz-items-center fz-gap-2 fz-min-w-0">
+<{if $line.unseen AND !$activityList.unseen_only}>
+				<span class="formulize-activity-unseen fz-inline-block fz-shrink-0 fz-rounded-full fz-bg-accent" style="width: calc(var(--fz-spacing) * 2); height: calc(var(--fz-spacing) * 2)" title="<{$smarty.const._formulize_ACTIVITY_LINE_UNSEEN}>"><span class="fz-sr-only"><{$smarty.const._formulize_ACTIVITY_LINE_UNSEEN}></span></span>
+<{/if}>
+<{if $line.url}>
+				<a class="formulize-activity-link fz-text-accent fz-font-semibold fz-min-w-0 fz-wrap-break-word" href="<{$line.url}>"<{if $line.drawer}> data-drawer-entry="<{$line.drawer}>"<{/if}>><{$line.name}></a>
+<{else}>
+				<span class="fz-font-semibold fz-min-w-0 fz-wrap-break-word"><{$line.name}></span>
+<{/if}>
+				<span class="fz-badge fz-badge--<{$line.kind.tone}> fz-shrink-0 fz-ms-auto"><{$line.kind.text}></span>
+			</div>
+<{foreach item=column from=$line.columns}>
+			<div class="fz-text-sm fz-wrap-break-word"><{if $column.heading}><span class="fz-text-muted"><{$column.heading}>:</span> <{/if}><{$column.value}></div>
+<{/foreach}>
+			<div class="fz-text-xs fz-text-muted"><{if $line.source}><span class="formulize-activity-source"><{if $line.source.icon_class}><i class="<{$line.source.icon_class}>" aria-hidden="true"></i> <{elseif $line.source.icon_emoji}><span aria-hidden="true"><{$line.source.icon_emoji}></span> <{else}><svg class="fz-inline-block" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align: -1px"><circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.6"/></svg> <{/if}><{$line.source.title}></span> &middot; <{/if}><{if $line.person}><{$line.person}> &middot; <{/if}><time title="<{$line.when}>"><{$line.ago}></time></div>
+		</li>
+<{/foreach}>
+	</ul>
+<{else}>
+	<div class="fz-empty"><p><{$smarty.const._formulize_ACTIVITY_EMPTY}></p></div>
+<{/if}>
+<{if $activityList.view_all_url OR $activityList.token}>
+	<div class="fz-card__footer" style="margin-top: auto">
+<{if $activityList.view_all_url}>
+		<a class="formulize-activity-view-all fz-btn fz-btn--sm" href="<{$activityList.view_all_url}>"><{$smarty.const._formulize_ACTIVITY_VIEW_ALL}><span class="fz-sr-only">: <{$activityList.title}></span></a>
+<{/if}>
+<{if $activityList.token}>
+		<button type="button" class="formulize-activity-mark-seen fz-btn fz-btn--ghost fz-btn--sm fz-ms-auto" data-token="<{$activityList.token}>"><{$smarty.const._formulize_ACTIVITY_MARK_SEEN}></button>
+<{/if}>
+	</div>
+<{/if}>
+</section>

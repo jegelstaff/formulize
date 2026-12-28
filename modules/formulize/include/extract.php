@@ -2729,6 +2729,15 @@ function formulize_parseFilter($filtertemp, $andor, $linkfids, $fid, $frid, $sco
 	// the passed in filter can have two parts at the highest level, a fundamental filter that is generated from the admin UI through a standard conditions set and is parsed into SQL directly
 	// and the regular filters specified by users and the settings for the screen
 	$fundamental_filters = array();
+	// There can also be SQL for what neither of those can say, a condition on the main form's own fields, which it calls main. Activity lists use it to compare two fields
+	// with each other, and to look in another table. It goes into the query as it is, so it comes in a global, keyed by form id, and never in the filter, because a request
+	// can put any key it likes in an array that reaches the filter. It's taken as it's read, so that nothing gathered while this query is worked out gets it too.
+	// Never put anything someone typed in it. See formulizeActivityListsHandler::gatherEntries()
+	$mainFormSQL = '';
+	if (isset($GLOBALS['formulize_mainFormSQL'][$fid])) {
+		$mainFormSQL = (string) $GLOBALS['formulize_mainFormSQL'][$fid];
+		unset($GLOBALS['formulize_mainFormSQL'][$fid]);
+	}
 	if (is_array($filtertemp) and isset($filtertemp['fundamental_filters'])) {
 		$fundamental_filters = $filtertemp['fundamental_filters'];
 		$filtertemp = $filtertemp['active_filters'];
@@ -3447,6 +3456,15 @@ function formulize_parseFilter($filtertemp, $andor, $linkfids, $fid, $frid, $sco
 				$oneSideFilters[$form_id]['or'] = " ( $basicOneSideFilter ) ";
 			}
 		}
+	}
+
+	if ($mainFormSQL) {
+		// in the where clause for the entries, and with the main form's filters for the count
+		$whereClause .= " AND ( $mainFormSQL ) ";
+		if(!isset($oneSideFilters[$fid])) {
+			$oneSideFilters[$fid] = array('and'=>'');
+		}
+		$oneSideFilters[$fid]['and'] = !empty($oneSideFilters[$fid]['and']) ? $oneSideFilters[$fid]['and'] . " and ( $mainFormSQL ) " : " ( $mainFormSQL ) ";
 	}
 
 	// Identify the connected forms that are being searched in a way that a main form entry with no connected entry at all would satisfy.
