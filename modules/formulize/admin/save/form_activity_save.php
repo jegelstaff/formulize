@@ -97,6 +97,7 @@ foreach($activityLists_handler->getListsForForm($fid) as $list) {
 	$list->setVar('seconds_to_create', is_numeric($secondsToCreate) ? intval($secondsToCreate) : formulizeActivityListsHandler::DEFAULT_SECONDS_TO_CREATE); // 0 is a choice, and blank isn't
 	$list->setVar('unseen_only', $submittedValue('unseen_only', $listId) ? 1 : 0);
 	$list->setVar('scope', (string) $submittedValue('scope', $listId, 'all'));
+	$list->setVar('scope_choice', $submittedValue('scope_choice', $listId) ? 1 : 0);
 	// each element is ticked in one column or the other: its value alone, or its name and value
 	$namedColumns = array_map('intval', (array) $submittedValue('named_columns', $listId, array()));
 	$columns = array_merge($namedColumns, array_map('intval', (array) $submittedValue('columns', $listId, array())));

@@ -1219,6 +1219,7 @@ function formulize_activityTabContent($formObject, $screens) {
 				'conditions_ui' => formulize_createFilterUI($activityLists_handler->getConditions($list), "activitylist$listId", $fid, 'form-activity'),
 				'unseen_only' => $list->getVar('unseen_only'),
 				'scope' => $list->getVar('scope'),
+				'scope_choice' => $list->getVar('scope_choice'),
 				'groups' => (array) $list->getVar('groups'),
 				'columns' => array_map('intval', (array) $list->getVar('columns')),
 				'named_columns' => array_map('intval', (array) $list->getVar('named_columns')),

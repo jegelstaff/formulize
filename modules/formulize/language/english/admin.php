@@ -1670,6 +1670,8 @@ define("_AM_ACTIVITY_SCOPE", "Whose entries?");
 define("_AM_ACTIVITY_SCOPE_ALL", "All the entries the person can see");
 define("_AM_ACTIVITY_SCOPE_GROUP", "Entries by the person's groups");
 define("_AM_ACTIVITY_SCOPE_MINE", "The person's own entries");
+define("_AM_ACTIVITY_SCOPE_CHOICE", "Let people choose whose entries the list shows");
+define("_AM_ACTIVITY_SCOPE_CHOICE_DESC", "The list starts with the entries chosen above, and has a menu in its corner for showing the person's own entries, their groups' entries, or all the entries they can see. It only offers what the form's permissions let them see, so someone who can only see their own entries gets no menu.");
 define("_AM_ACTIVITY_CONDITIONS", "Are there conditions that entries have to meet?");
 define("_AM_ACTIVITY_UNSEEN_ONLY", "Only show entries the user has not yet seen");
 define("_AM_ACTIVITY_UNSEEN_ONLY_DESC", "A user has seen an entry once they open it, or mark the list as seen. If someone else changes the entry, it is unseen again. The changes a user makes themselves count as seen.");

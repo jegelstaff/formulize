@@ -10,11 +10,11 @@ For the docs intended for people who set them up, see [Activity lists](../docs/a
 
 | Piece | Job |
 |---|---|
-| `class/activityLists.php` | The list object, and the handler that owns the four tables. The handler also works out what's in a list for the current user, with `getContents()`, and draws it, with `render()` |
-| `include/functions/activity_lists.php` | Two short functions that call the handler: `formulize_activityList($listHandleOrId)` for template screens, and `formulize_activityLists()`, which draws all the lists for the All Applications page, which the code calls the homepage |
+| `class/activityLists.php` | The list object, and the handler that owns the five tables. The handler also works out what's in a list for the current user, with `getContents()`, and draws it, with `render()` |
+| `include/functions/activity_lists.php` | Short functions that call the handler: `formulize_activityList($listHandleOrId)` and, for template screens,  `formulize_combinedActivityList()` and `formulize_activityLists()`, which draws all the lists for the All Applications page, which the code calls the homepage |
 | `templates/formulize_activity_list.html` | The card. Everything assigned to it is already safe |
 | `include/js/activity-lists.js` | Opens entries in the drawer, and has the lists on the page drawn again after |
-| The `activity_list` op of `formulize_xhr_responder.php` | Draws one list by itself, for the script. A POST marks it as seen first |
+| The `activity_list` op of `formulize_xhr_responder.php` | Draws one card again, for the script. A POST marks its lists as seen first, or with a `scope`, stores the person's choice of whose entries |
 | `templates/admin/form_activity.html`, `admin/save/form_activity_save.php` | The Activity Lists tab |
 
 ## Who gets a list, and what's in it
@@ -23,10 +23,20 @@ For the docs intended for people who set them up, see [Activity lists](../docs/a
 - **Webmasters only get the lists given to one of their groups.** It's a match on group ids and not `checkRight()`, which would give them every list on the site. See [webmaster-permission-bypass](webmaster-permission-bypass.md).
 - **Entry groups are stored with their template group,** in `formulize_activity_list_groups`. `setGroups()` adds them, `copyGroupPermissions()` copies them to new ones, and the tab doesn't show them. See [entries-are-users-and-groups](entries-are-users-and-groups.md#template-groups-in-settings-that-list-groups).
 - **People who aren't logged in get nothing from "their own entries".** They're all user 0, so it would be everyone's. See [anonymous-entry-access](anonymous-entry-access.md).
+- **People can choose whose entries a list shows** when its `scope_choice` is on. `getScopesToChooseFrom()` offers their own always, their groups' with `view_groupscope`, and all with `view_globalscope`, the rights `buildScope()` goes by. `getScopeShown()` is what `getContents()` passes to `buildScope()`: their choice, from `formulize_activity_lists_scope_chosen`, or the list's `scope`, narrowed to what they're allowed. The menu needs at least two choices, and a combined card has it only when every list has the same choices. A choice there is stored for each list. Nothing is stored while masquerading, so the choice only lasts for the request then.
 
 ## Icons
 
 A list's icon is the clock unless it has an emoji or a Font Awesome icon, stored in `icon` as `emoji:⭐` or `fa:solid:star`. `normalizeIcon()` is the only thing that decides what's allowed, so read it before writing an icon anywhere. Font Awesome comes from its own servers, at the version `formulize_fontAwesomeScriptURL()` names. The picker on the Activity Lists tab loads that version and gets the names of the icons from inside it, through `window.___FONT_AWESOME___`, which isn't a published interface, so check the picker when the version changes. The card writes the short style names, such as `fas fa-star`, which work in versions 5 and 6.
+
+## Several lists in one card
+
+`renderCombined()` puts several lists in one card, for a template screen, through `formulize_combinedActivityList()`. There's no setting for it in the admin UI, and nothing is stored: the lists are named in the screen's code. Each list's `getContents()` is worked out as usual, and its lines are made ready to show with its own form's name, columns and links, by `getLinesToShow()`, which `render()` uses too. Then the lines are sorted together by date, an entry in two lists is kept once, and the card is cut to its limit. So each list's own settings decide what it adds, including `unseen_only`, and its entry limit is the most it can add.
+
+- **Marking the card as seen marks each list,** which clears them wherever else they're shown. A list with `unseen_only` off keeps its lines and loses its dots.
+- **The card has no total and no View all,** since there's no one list for them. The unseen count can't be exact when two lists are of the same form, because they can have entries in common beyond the ones shown, so each form counts the list with the most.
+- **The menu for whose entries is on the card only when every list offers it, with the same choices.** When the lists show different scopes, no choice is the current one, and the button says Mixed.
+- **The card is drawn again with its whole recipe in the address:** the ids, separated by commas, as `list_id`, and `combined`, `title`, `limit` and `icon`. The responder uses only the lists the person gets, and escapes the title, so the address can't show them anything else.
 
 ## Handles
 

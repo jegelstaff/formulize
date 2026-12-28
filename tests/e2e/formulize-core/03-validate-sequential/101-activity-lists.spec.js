@@ -14,6 +14,8 @@ import { inheritPermissionsFromArtifacts } from '../01-setup/museum-forms';
  * people do, and what each of them is shown is checked. The form gets its permissions from Artifacts, so ahstaff and
  * mhstaff only see their own department's entries, and the curators see everything.
  *
+ * A template screen puts two of the lists together in one card.
+ *
  * It adds cards to the homepage that other specs go to, so it's sequential. Deleting the form takes them away again.
  */
 test.describe.configure({ mode: 'serial' });
@@ -27,6 +29,7 @@ const NOT_SEEN = 'Not looked at yet';
 const OWN_UPDATES = 'My updated requests';
 const HOMEPAGE = '/modules/formulize/application.php?id=all';
 const TEMPLATE_SCREEN = 'Activity template';
+const TOGETHER = 'What is new'; // two of the lists in one card, in the template screen
 
 let fid = 0;
 const listIds = {};
@@ -709,6 +712,145 @@ test('a list in a template screen, and not on the homepage', async ({ page, brow
 	await openEntry(curator, line(curator, RECENT, 'Chair').getByRole('link', { name: 'Chair' }));
 	await expect(entryArea(curator).getByRole('textbox', { name: 'Request' })).toHaveValue('Chair');
 	await leavePage(curator, HOMEPAGE);
+	await curator.close();
+});
+
+test('several lists together in one card, most recent first', async ({ page, browser }) => {
+	await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
+	const sid = value(`SELECT sid FROM ${dbPrefix()}_formulize_screen WHERE fid = ${fid} AND title = '${TEMPLATE_SCREEN}'`);
+	await page.goto(`/modules/formulize/admin/ui.php?page=screen&fid=${fid}&sid=${sid}&tab=templates`);
+	await waitForAdminPageReady(page);
+	// the list waiting for approval is named first, so an entry in both lists says it's from that one
+	await setCodeMirrorValue(page, 'textarea[name="screens-custom_code"]', `<?php
+$together = formulize_combinedActivityList(array('${handleFor(TO_APPROVE)}', '${handleFor(RECENT)}', 'no_such_list'), '${TOGETHER}', 3, 'emoji:📌');
+$recentAlone = formulize_activityList('${handleFor(RECENT)}');
+$onlyApprovals = formulize_combinedActivityList(array('${handleFor(TO_APPROVE)}'), 'Only approvals');
+`);
+	await setCodeMirrorValue(page, 'textarea[name="screens-template"]', '<div id="together"><{$together}></div><div id="recent-alone"><{$recentAlone}></div><div id="only-approvals">[<{$onlyApprovals}>]</div>');
+	await saveAdminForm(page);
+	const screen = `/modules/formulize/index.php?sid=${sid}`;
+	const together = p => card(p, TOGETHER);
+	const lines = p => together(p).locator('.formulize-activity-line');
+
+	// everything the curator hasn't seen yet is put aside, so the card starts from one entry they have
+	const ahstaff = await as(browser, 'ahstaff');
+	const curator = await as(browser, 'curator1');
+	await addRequest(ahstaff, { Request: 'Kettle', Status: 'Pending', Approver: 'Curator One' });
+	await leavePage(curator, screen);
+	await expect(lines(curator).first()).toContainText('Kettle');
+	await together(curator).getByRole('button', { name: 'Mark all as seen' }).click();
+	await expect(together(curator).getByRole('button', { name: 'Mark all as seen' })).toHaveCount(0);
+
+	await aMomentLater(ahstaff);
+	await addRequest(ahstaff, { Request: 'Shelf', Status: 'Pending', Approver: 'Curator Two' });
+	await aMomentLater(ahstaff);
+	await addRequest(ahstaff, { Request: 'Clock', Status: 'Pending', Approver: 'Curator One' });
+
+	// the newest from both lists, each once, saying which list it's from
+	await leavePage(curator, screen);
+	await expect(together(curator)).toContainText('📌');
+	await expect(lines(curator)).toHaveCount(3);
+	await expect(lines(curator).nth(0)).toContainText('Clock');
+	await expect(lines(curator).nth(0).locator('.formulize-activity-source')).toHaveText(TO_APPROVE);
+	await expect(lines(curator).nth(1)).toContainText('Shelf');
+	await expect(lines(curator).nth(1).locator('.formulize-activity-source')).toHaveText(RECENT);
+	await expect(lines(curator).nth(2)).toContainText('Kettle');
+	await expect(lines(curator).nth(2).locator('.formulize-activity-source')).toHaveText(TO_APPROVE);
+	// Clock is in both lists, and counted once. Kettle was seen before the others came in.
+	await expect(together(curator).locator('.formulize-activity-unseen-count')).toHaveText('2 unseen');
+	await expect(marker(curator, TOGETHER, 'Clock')).toHaveCount(1);
+	await expect(marker(curator, TOGETHER, 'Shelf')).toHaveCount(1);
+	await expect(marker(curator, TOGETHER, 'Kettle')).toHaveCount(0);
+	// there's no one list for all of them to go to
+	await expect(together(curator).locator('.formulize-activity-view-all')).toHaveCount(0);
+	await expect(together(curator).locator('.formulize-activity-total')).toHaveCount(0);
+
+	// marking the card marks each of its lists, wherever else they are
+	await expect(marker(curator, RECENT, 'Shelf')).toHaveCount(1);
+	await together(curator).getByRole('button', { name: 'Mark all as seen' }).click();
+	await expect(together(curator).locator('.formulize-activity-unseen')).toHaveCount(0);
+	await expect(lines(curator)).toHaveCount(3);
+	await leavePage(curator, screen);
+	await expect(together(curator).locator('.formulize-activity-unseen-count')).toHaveCount(0);
+	await expect(card(curator, RECENT).locator('.formulize-activity-unseen')).toHaveCount(0);
+	await goHome(curator);
+	await expect(marker(curator, TO_APPROVE, 'Clock')).toHaveCount(0);
+	await curator.close();
+
+	// someone gets only the lists that are for them, and nothing if none are
+	await leavePage(ahstaff, screen);
+	await expect(lines(ahstaff)).toHaveCount(3);
+	await expect(lines(ahstaff).locator('.formulize-activity-source').filter({ hasText: TO_APPROVE })).toHaveCount(0);
+	await expect(ahstaff.locator('#only-approvals')).toHaveText('[]');
+	await ahstaff.close();
+});
+
+test('people can choose whose entries a list shows, when the list lets them', async ({ page, browser }) => {
+	await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
+	const screen = `/modules/formulize/index.php?sid=${value(`SELECT sid FROM ${dbPrefix()}_formulize_screen WHERE fid = ${fid} AND title = '${TEMPLATE_SCREEN}'`)}`;
+	const menuButton = (p, title) => card(p, title).locator('.formulize-activity-scope');
+	const choose = async (p, title, name) => {
+		await menuButton(p, title).click();
+		await card(p, title).getByRole('button', { name, exact: true }).click();
+		await expect(menuButton(p, title)).toHaveText(name);
+	};
+	const allowChoice = async title => {
+		const settings = await openListSettings(page, title);
+		await settings.getByLabel('Let people choose whose entries the list shows').check();
+		await saveAdminForm(page);
+		await expect((await openListSettings(page, title)).getByLabel('Let people choose whose entries the list shows')).toBeChecked();
+	};
+
+	// a curator's entry is one of ahstaff's groups' entries, and not ahstaff's own
+	const curator = await as(browser, 'curator1');
+	await addRequest(curator, { Request: 'Globe', Status: 'Pending', Approver: 'Curator One' });
+	const ahstaff = await as(browser, 'ahstaff');
+	await leavePage(ahstaff, screen);
+	await expect(line(ahstaff, RECENT, 'Globe')).toBeVisible();
+	await expect(menuButton(ahstaff, RECENT)).toHaveCount(0);
+
+	// the list shows all the entries a person can see, and ahstaff can see their groups'
+	await allowChoice(RECENT);
+	await leavePage(ahstaff, screen);
+	await expect(menuButton(ahstaff, RECENT)).toHaveText("My groups'");
+	await menuButton(ahstaff, RECENT).click();
+	await expect(card(ahstaff, RECENT).locator('.formulize-activity-scope-choice')).toHaveText(['Mine', "My groups'"]);
+	await card(ahstaff, RECENT).getByRole('button', { name: 'Mine', exact: true }).click();
+	await expect(menuButton(ahstaff, RECENT)).toHaveText('Mine');
+	await expect(line(ahstaff, RECENT, 'Globe')).toHaveCount(0);
+	await expect(line(ahstaff, RECENT, 'Clock')).toBeVisible();
+	// and it's kept, for that person
+	await leavePage(ahstaff, screen);
+	await expect(menuButton(ahstaff, RECENT)).toHaveText('Mine');
+	await expect(line(ahstaff, RECENT, 'Globe')).toHaveCount(0);
+	await ahstaff.close();
+
+	// a curator can see everything. A card of several lists only has the menu when they all do.
+	await leavePage(curator, screen);
+	await expect(menuButton(curator, RECENT)).toHaveText("Everyone's");
+	await menuButton(curator, RECENT).click();
+	await expect(card(curator, RECENT).locator('.formulize-activity-scope-choice')).toHaveText(['Mine', "My groups'", "Everyone's"]);
+	await expect(card(curator, RECENT).locator('.formulize-activity-scope-choice[aria-current="true"]')).toHaveText("Everyone's");
+	await expect(menuButton(curator, TOGETHER)).toHaveCount(0);
+
+	// a choice there is made for each of its lists
+	await allowChoice(TO_APPROVE);
+	await leavePage(curator, screen);
+	await expect(menuButton(curator, TOGETHER)).toHaveText("Everyone's");
+	await choose(curator, TOGETHER, 'Mine');
+	await expect(card(curator, TOGETHER).locator('.formulize-activity-line')).toHaveCount(1);
+	await expect(line(curator, TOGETHER, 'Globe')).toBeVisible();
+	await leavePage(curator, screen);
+	await expect(menuButton(curator, RECENT)).toHaveText('Mine');
+	await expect(line(curator, RECENT, 'Clock')).toHaveCount(0);
+
+	// when its lists show different people's entries, none of the choices is the current one
+	await choose(curator, RECENT, "Everyone's");
+	await leavePage(curator, screen);
+	await expect(menuButton(curator, TOGETHER)).toHaveText('Mixed');
+	await menuButton(curator, TOGETHER).click();
+	await expect(card(curator, TOGETHER).locator('.formulize-activity-scope-choice')).toHaveCount(3);
+	await expect(card(curator, TOGETHER).locator('.formulize-activity-scope-choice[aria-current="true"]')).toHaveCount(0);
 	await curator.close();
 });
 

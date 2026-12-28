@@ -1220,6 +1220,8 @@ define("_AM_ACTIVITY_SCOPE", "Les entrées de qui ?");
 define("_AM_ACTIVITY_SCOPE_ALL", "Toutes les entrées que la personne peut voir");
 define("_AM_ACTIVITY_SCOPE_GROUP", "Les entrées des groupes de la personne");
 define("_AM_ACTIVITY_SCOPE_MINE", "Les entrées de la personne elle-même");
+define("_AM_ACTIVITY_SCOPE_CHOICE", "Laisser les gens choisir les entrées de qui la liste montre");
+define("_AM_ACTIVITY_SCOPE_CHOICE_DESC", "La liste commence avec les entrées choisies ci-dessus, et a un menu dans son coin pour montrer les entrées de la personne elle-même, celles de ses groupes, ou toutes les entrées qu'elle peut voir. Elle n'offre que ce que les permissions du formulaire lui permettent de voir : une personne qui ne peut voir que ses propres entrées n'a pas de menu.");
 define("_AM_ACTIVITY_CONDITIONS", "Les entrées doivent-elles remplir des conditions ?");
 define("_AM_ACTIVITY_UNSEEN_ONLY", "Ne montrer que les entrées que l'utilisateur n'a pas encore vues");
 define("_AM_ACTIVITY_UNSEEN_ONLY_DESC", "Un utilisateur a vu une entrée quand il l'ouvre, ou quand il marque la liste comme vue. Si quelqu'un d'autre modifie l'entrée, elle est de nouveau non vue. Les modifications qu'un utilisateur fait lui-même comptent comme vues.");

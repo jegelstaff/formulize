@@ -92,7 +92,8 @@ $modversion['tables'] = array(
 	"formulize_activity_lists",
 	"formulize_activity_list_groups",
 	"formulize_activity_seen",
-	"formulize_activity_lists_marked_seen"
+	"formulize_activity_lists_marked_seen",
+	"formulize_activity_lists_scope_chosen"
 );
 
 $modversion['formulize_exportable_tables'] = array(

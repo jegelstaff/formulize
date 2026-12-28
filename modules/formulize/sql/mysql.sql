@@ -510,6 +510,7 @@ CREATE TABLE formulize_activity_lists (
   conditions text NULL default NULL,
   unseen_only tinyint(1) NOT NULL default 1,
   scope varchar(10) NOT NULL default 'all',
+  scope_choice tinyint(1) NOT NULL default 0,
   columns text NULL default NULL,
   named_columns text NULL default NULL,
   entry_limit smallint(5) NOT NULL default 5,
@@ -543,6 +544,13 @@ CREATE TABLE formulize_activity_lists_marked_seen (
   uid int(11) NOT NULL,
   list_id int(11) unsigned NOT NULL,
   marked_datetime datetime NOT NULL,
+  PRIMARY KEY (uid, list_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE formulize_activity_lists_scope_chosen (
+  uid int(11) NOT NULL,
+  list_id int(11) unsigned NOT NULL,
+  scope varchar(10) NOT NULL default '',
   PRIMARY KEY (uid, list_id)
 ) ENGINE=InnoDB;
 

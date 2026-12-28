@@ -17,13 +17,19 @@ function formulize_patch_027_activity_lists($prev_dbversion, $required_dbversion
     }
 
     $sql = array();
-    // a list's icon came later than the table, so a site that has the table without it gets it added
+    // a list's icon, and whether people can choose whose entries it shows, came later than the table, so a site that has the table without them gets them added
     $listsTable = $xoopsDB->prefix('formulize_activity_lists');
     $tableExists = $xoopsDB->queryF("SHOW TABLES LIKE '$listsTable'");
     if ($tableExists AND $xoopsDB->getRowsNum($tableExists) > 0) {
-        $iconExists = $xoopsDB->queryF("SHOW COLUMNS FROM $listsTable LIKE 'icon'");
-        if (!$iconExists OR $xoopsDB->getRowsNum($iconExists) == 0) {
-            $sql[] = "ALTER TABLE $listsTable ADD `icon` varchar(64) CHARACTER SET utf8mb4 NOT NULL default '' AFTER list_handle";
+        $laterColumns = array(
+            'icon' => "ALTER TABLE $listsTable ADD `icon` varchar(64) CHARACTER SET utf8mb4 NOT NULL default '' AFTER list_handle",
+            'scope_choice' => "ALTER TABLE $listsTable ADD `scope_choice` tinyint(1) NOT NULL default 0 AFTER scope",
+        );
+        foreach ($laterColumns as $column => $alter) {
+            $columnExists = $xoopsDB->queryF("SHOW COLUMNS FROM $listsTable LIKE '$column'");
+            if (!$columnExists OR $xoopsDB->getRowsNum($columnExists) == 0) {
+                $sql[] = $alter;
+            }
         }
     }
     $sql[] = "CREATE TABLE IF NOT EXISTS " . $xoopsDB->prefix('formulize_activity_lists') . " (
@@ -40,6 +46,7 @@ function formulize_patch_027_activity_lists($prev_dbversion, $required_dbversion
         conditions text NULL default NULL,
         unseen_only tinyint(1) NOT NULL default 1,
         scope varchar(10) NOT NULL default 'all',
+        scope_choice tinyint(1) NOT NULL default 0,
         columns text NULL default NULL,
         named_columns text NULL default NULL,
         entry_limit smallint(5) NOT NULL default 5,
@@ -70,6 +77,12 @@ function formulize_patch_027_activity_lists($prev_dbversion, $required_dbversion
         uid int(11) NOT NULL,
         list_id int(11) unsigned NOT NULL,
         marked_datetime datetime NOT NULL,
+        PRIMARY KEY (uid, list_id)
+    ) ENGINE=InnoDB";
+    $sql[] = "CREATE TABLE IF NOT EXISTS " . $xoopsDB->prefix('formulize_activity_lists_scope_chosen') . " (
+        uid int(11) NOT NULL,
+        list_id int(11) unsigned NOT NULL,
+        scope varchar(10) NOT NULL default '',
         PRIMARY KEY (uid, list_id)
     ) ENGINE=InnoDB";
 

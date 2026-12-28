@@ -24,6 +24,8 @@ Returns the HTML of the list. Returns an empty string if there is no list with t
 
 To get all the lists that the user has on the All Applications page, in one grid, use [formulize_activityLists](../formulize_activityLists/).
 
+To put several lists together in one card, use [formulize_combinedActivityList](../formulize_combinedActivityList/).
+
 ## Example
 
 ~~~php

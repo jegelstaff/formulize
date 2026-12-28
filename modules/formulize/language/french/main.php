@@ -850,5 +850,12 @@ define("_formulize_ACTIVITY_LINE_UNSEEN", "Modifié depuis que vous l'avez vu");
 define("_formulize_ACTIVITY_EMPTY", "Il n'y a rien ici pour le moment.");
 define("_formulize_ACTIVITY_VIEW_ALL", "Tout voir");
 define("_formulize_ACTIVITY_MARK_SEEN", "Tout marquer comme vu");
+// le menu dans le coin d'une liste, pour choisir les entrées de qui elle montre
+define("_formulize_ACTIVITY_SCOPE_SHOWN", "Entrées montrées : %s"); // %s est l'un des trois ci-dessous, ou _formulize_ACTIVITY_SCOPE_MIXED
+define("_formulize_ACTIVITY_SCOPE_HEADING", "Entrées montrées");
+define("_formulize_ACTIVITY_SCOPE_MINE", "Les miennes");
+define("_formulize_ACTIVITY_SCOPE_GROUP", "Celles de mes groupes");
+define("_formulize_ACTIVITY_SCOPE_ALL", "Celles de tout le monde");
+define("_formulize_ACTIVITY_SCOPE_MIXED", "Mélangées"); // plusieurs listes dans une carte, qui ne montrent pas toutes les mêmes entrées
 
 include_once XOOPS_ROOT_PATH.'/modules/formulize/language/english/main.php';

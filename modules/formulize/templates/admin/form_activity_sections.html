@@ -76,6 +76,8 @@
 			<label for="activity_scope_<{$id}>"><{$smarty.const._AM_ACTIVITY_SCOPE}></label>
 			<select id="activity_scope_<{$id}>" name="activity_scope[<{$id}>]" size="1"><{html_options options=$content.scopeOptions selected=$sectionContent.scope}></select>
 		</p>
+		<p><label for="activity_scope_choice_<{$id}>"><input type="checkbox" id="activity_scope_choice_<{$id}>" name="activity_scope_choice[<{$id}>]" value="1"<{if $sectionContent.scope_choice}> checked="checked"<{/if}>> <{$smarty.const._AM_ACTIVITY_SCOPE_CHOICE}></label></p>
+		<div class="description"><p><{$smarty.const._AM_ACTIVITY_SCOPE_CHOICE_DESC}></p></div>
 	</fieldset>
 </div>
 

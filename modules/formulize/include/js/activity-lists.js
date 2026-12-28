@@ -10,10 +10,11 @@
 	if (window.formulizeActivityListsReady) { return; } // each list on the page asks for this script
 	window.formulizeActivityListsReady = true;
 
-	// Draw a list again. With a token, mark everything in it as seen first.
-	function redraw(list, token, onError) {
+	// Draw a list again. With a token, mark everything in it as seen first, or with a scope too, show that person's entries from now on.
+	function redraw(list, token, onError, scope) {
 		var data = { list_id: list.getAttribute('data-activity-list') };
 		if (token) { data.formulize_activity_token_REQUEST = token; }
+		if (scope) { data.scope = scope; }
 		// jQuery sends the header that keeps the token from being used up, since the other lists on the page share it
 		window.jQuery.ajax({
 			type: token ? 'POST' : 'GET',
@@ -63,6 +64,13 @@
 		if (button) {
 			button.disabled = true;
 			redraw(button.closest(".formulize-activity-list"), button.getAttribute("data-token"), function () { button.disabled = false; });
+			return;
+		}
+		var choice = target.closest('.formulize-activity-scope-choice');
+		if (choice) {
+			var menu = choice.closest('.fz-menu');
+			if (menu.hidePopover) { menu.hidePopover(); }
+			redraw(choice.closest('.formulize-activity-list'), menu.getAttribute('data-token'), null, choice.getAttribute('data-scope'));
 		}
 	});
 

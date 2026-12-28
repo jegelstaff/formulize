@@ -34,7 +34,8 @@ class formulizeActivityList extends FormulizeObject {
 		$this->initVar('seconds_to_create', XOBJ_DTYPE_INT, formulizeActivityListsHandler::DEFAULT_SECONDS_TO_CREATE, false);
 		$this->initVar('conditions', XOBJ_DTYPE_ARRAY, serialize(array()));
 		$this->initVar('unseen_only', XOBJ_DTYPE_INT, 1, false); // leave out the entries the person has seen
-		$this->initVar('scope', XOBJ_DTYPE_TXTBOX, 'all', false, 10);
+		$this->initVar('scope', XOBJ_DTYPE_TXTBOX, 'all', false, 10); // whose entries, unless the person has chosen otherwise. See getScopeShown()
+		$this->initVar('scope_choice', XOBJ_DTYPE_INT, 0, false); // people can choose whose entries the list shows, from what they're allowed to see
 		$this->initVar('columns', XOBJ_DTYPE_ARRAY, serialize(array())); // element ids
 		$this->initVar('named_columns', XOBJ_DTYPE_ARRAY, serialize(array())); // the columns that are shown with their name
 		$this->initVar('entry_limit', XOBJ_DTYPE_INT, 5, false);
@@ -61,6 +62,7 @@ class formulizeActivityListsHandler {
 
 	var $db;
 	private $markedSeenTimes = array(); // user id => list id => the time, since every entry in a list is compared with it
+	private $chosenScopes = array(); // user id => list id => the scope they chose, or an empty string
 
 	function __construct(&$db) {
 		$this->db =& $db;
@@ -222,6 +224,7 @@ class formulizeActivityListsHandler {
 			'conditions' => $this->db->quoteString(serialize($list->getVar('conditions'))),
 			'unseen_only' => $list->getVar('unseen_only') ? 1 : 0,
 			'scope' => $this->db->quoteString($scope),
+			'scope_choice' => $list->getVar('scope_choice') ? 1 : 0,
 			'columns' => $this->db->quoteString(serialize(array_values(array_map('intval', (array) $list->getVar('columns'))))),
 			'named_columns' => $this->db->quoteString(serialize(array_values(array_map('intval', (array) $list->getVar('named_columns'))))),
 			'entry_limit' => min(max(intval($list->getVar('entry_limit')), 1), self::MAX_ENTRY_LIMIT),
@@ -281,7 +284,7 @@ class formulizeActivityListsHandler {
 	 */
 	function delete($listId) {
 		$listId = intval($listId);
-		foreach(array('formulize_activity_list_groups', 'formulize_activity_lists_marked_seen', 'formulize_activity_lists') as $table) {
+		foreach(array('formulize_activity_list_groups', 'formulize_activity_lists_marked_seen', 'formulize_activity_lists_scope_chosen', 'formulize_activity_lists') as $table) {
 			if(!$this->db->query("DELETE FROM ".$this->db->prefix($table)." WHERE list_id = $listId")) {
 				return false;
 			}
@@ -304,14 +307,15 @@ class formulizeActivityListsHandler {
 	}
 
 	/**
-	 * Delete what's kept about which entries a person has seen, ie: when their account is deleted
+	 * Delete what's kept about which entries a person has seen, and whose entries they chose to see, ie: when their account is deleted
 	 * @param int $uid The user id
 	 * @return bool
 	 */
 	function deleteAllForUser($uid) {
 		$uid = intval($uid);
 		return $this->db->query("DELETE FROM ".$this->db->prefix('formulize_activity_seen')." WHERE uid = $uid")
-			AND $this->db->query("DELETE FROM ".$this->db->prefix('formulize_activity_lists_marked_seen')." WHERE uid = $uid");
+			AND $this->db->query("DELETE FROM ".$this->db->prefix('formulize_activity_lists_marked_seen')." WHERE uid = $uid")
+			AND $this->db->query("DELETE FROM ".$this->db->prefix('formulize_activity_lists_scope_chosen')." WHERE uid = $uid");
 	}
 
 	/**
@@ -399,6 +403,92 @@ class formulizeActivityListsHandler {
 	}
 
 	/**
+	 * The scopes the current user can choose from in a list, which are the ones they're allowed for its form: their own entries,
+	 * their groups' entries if they can see those, and all entries if they can see everything. None if the list doesn't let people
+	 * choose, or the user isn't logged in, since then everyone's own entries are the same entries. See getScopeShown()
+	 * @param object $list The activity list
+	 * @return array Some of 'mine', 'group' and 'all', in that order
+	 */
+	function getScopesToChooseFrom($list) {
+		global $xoopsUser;
+		if(!$list->getVar('scope_choice') OR !$xoopsUser) {
+			return array();
+		}
+		$fid = intval($list->getVar('fid'));
+		$groups = $xoopsUser->getGroups();
+		$gperm_handler = xoops_gethandler('groupperm');
+		$mid = getFormulizeModId();
+		$scopes = array('mine');
+		// the same rights buildScope() goes by. Seeing all entries doesn't let someone ask for their groups', which buildScope() would make their own.
+		if($gperm_handler->checkRight('view_groupscope', $fid, $groups, $mid)) {
+			$scopes[] = 'group';
+		}
+		if($gperm_handler->checkRight('view_globalscope', $fid, $groups, $mid)) {
+			$scopes[] = 'all';
+		}
+		return $scopes;
+	}
+
+	/**
+	 * Whose entries a list shows the current user: the scope they chose, if the list lets them choose, or else the list's own, and
+	 * then no more than they're allowed to see, the way buildScope() narrows it.
+	 * @param object $list The activity list
+	 * @return string 'mine', 'group' or 'all'
+	 */
+	function getScopeShown($list) {
+		global $xoopsUser;
+		$scope = $list->getVar('scope');
+		if(!$scopes = $this->getScopesToChooseFrom($list)) {
+			return $scope;
+		}
+		$chosen = $this->getChosenScope($xoopsUser->getVar('uid'), $list->getVar('list_id'));
+		$scope = $chosen ? $chosen : $scope;
+		while(!in_array($scope, $scopes)) {
+			$scope = $scope == 'all' ? 'group' : 'mine';
+		}
+		return $scope;
+	}
+
+	/**
+	 * The scope a person chose for a list
+	 * @param int $uid The user id
+	 * @param int $listId The list's id
+	 * @return string 'mine', 'group' or 'all', or an empty string if they haven't chosen
+	 */
+	function getChosenScope($uid, $listId) {
+		$uid = intval($uid);
+		$listId = intval($listId);
+		if(!isset($this->chosenScopes[$uid][$listId])) {
+			$result = $this->db->query("SELECT scope FROM ".$this->db->prefix('formulize_activity_lists_scope_chosen')." WHERE uid = $uid AND list_id = $listId");
+			$row = $result ? $this->db->fetchArray($result) : false;
+			$this->chosenScopes[$uid][$listId] = ($row AND in_array($row['scope'], self::SCOPES, true)) ? $row['scope'] : '';
+		}
+		return $this->chosenScopes[$uid][$listId];
+	}
+
+	/**
+	 * Show a list to the current user with the scope they chose, from now on. It's only kept when what they see is being kept
+	 * track of, so a webmaster masquerading as someone sees it for the rest of the request, and doesn't change it for that person.
+	 * @param object $list The activity list
+	 * @param string $scope 'mine', 'group' or 'all'
+	 * @return bool False if the list doesn't let them choose that
+	 */
+	function chooseScope($list, $scope) {
+		global $xoopsUser;
+		if(!in_array($scope, $this->getScopesToChooseFrom($list), true)) {
+			return false;
+		}
+		$uid = intval($xoopsUser->getVar('uid'));
+		$listId = intval($list->getVar('list_id'));
+		$this->chosenScopes[$uid][$listId] = $scope;
+		if(!$this->tracksWhatUserHasSeen()) {
+			return true;
+		}
+		return (bool) $this->db->query("INSERT INTO ".$this->db->prefix('formulize_activity_lists_scope_chosen')." (uid, list_id, scope) VALUES ($uid, $listId, "
+			.$this->db->quoteString($scope).") ON DUPLICATE KEY UPDATE scope = ".$this->db->quoteString($scope));
+	}
+
+	/**
 	 * The most recent deletions from a form, for the entries whose final state is in the revision history. Deletions from before
 	 * that was kept have no revision_id, and there's no way to know what they were or who could see them.
 	 * @param int $fid The form's id
@@ -442,20 +532,184 @@ class formulizeActivityListsHandler {
 	 * @return string The HTML, or an empty string if there's no such list, or it isn't for the current user
 	 */
 	function render($listOrIdOrHandle) {
+		global $xoopsUser;
 		$list = is_object($listOrIdOrHandle) ? $listOrIdOrHandle : $this->get($listOrIdOrHandle);
 		if(!$list OR !$this->userGetsList($list)) {
 			return '';
 		}
+		list($lines, $contents) = $this->getLinesToShow($list);
+		list(, $viewAllURL) = $this->getDestinations($list);
+		return $this->drawCard(array(
+			'id' => intval($list->getVar('list_id')),
+			'title' => htmlspecialchars(undoAllHTMLChars(trans($list->getVar('title', 'n')))),
+			'total' => $contents['total'],
+			'unseen' => $contents['unseen'],
+			'unseen_only' => ($list->getVar('unseen_only') AND $xoopsUser), // there's no need to say so on every line
+			'lines' => $lines,
+			'view_all_url' => htmlspecialchars($viewAllURL),
+			'scope_menu' => $this->getScopeMenu(array($list))
+		), $list->getVar('icon', 'n'));
+	}
+
+	/**
+	 * Draw several activity lists as one card, with all their entries together, most recent first. Each list's own settings decide
+	 * what it puts in, including whether that's only what the person hasn't seen, so a list's entry limit is also the most it can put
+	 * in. Only the lists the current user gets are used. An entry in two of them is shown once, from the one that has it most recently, or else the one named first. Marking the card
+	 * as seen marks each of them. The card lets the person choose whose entries it shows only when every list does, with the same choices.
+	 * See ai-context/activity-lists.md
+	 * @param array $listsOrIdsOrHandles The lists, or their ids or handles
+	 * @param string $title The card's title. It can have text in several languages, as other titles can.
+	 * @param int $limit Optional. The most entries to show. 0 for as many as the longest of the lists shows.
+	 * @param string $icon Optional. The card's icon, as normalizeIcon() takes it. The clock if there's none.
+	 * @return string The HTML, or an empty string if the current user gets none of the lists
+	 */
+	function renderCombined($listsOrIdsOrHandles, $title, $limit = 0, $icon = '') {
+		global $xoopsUser;
+		$lists = array();
+		foreach((array) $listsOrIdsOrHandles as $listOrIdOrHandle) {
+			$list = is_object($listOrIdOrHandle) ? $listOrIdOrHandle : $this->get($listOrIdOrHandle);
+			if($list AND $this->userGetsList($list)) {
+				$lists[intval($list->getVar('list_id'))] = $list; // a list named twice is only used once
+			}
+		}
+		if(!$lists) {
+			return '';
+		}
+		$limit = intval($limit) > 0 ? min(intval($limit), self::MAX_ENTRY_LIMIT) : max(array_map(function($list) { return intval($list->getVar('entry_limit')); }, $lists));
+		$lines = array();
+		$unseenByForm = array();
+		$unseenOnly = (bool) $xoopsUser;
+		foreach($lists as $list) {
+			list($listLines, $contents) = $this->getLinesToShow($list);
+			$source = array_merge(array('title' => htmlspecialchars(undoAllHTMLChars(trans($list->getVar('title', 'n'))))), $this->getIconToShow($list->getVar('icon', 'n')));
+			foreach($listLines as $line) {
+				$line['source'] = $source;
+				$lines[] = $line;
+			}
+			// two lists of the same form can have entries in common, and there's no knowing which beyond the ones shown. So a form counts
+			// what its list with the most has, which is never more than there are.
+			$fid = intval($list->getVar('fid'));
+			$unseenByForm[$fid] = max(isset($unseenByForm[$fid]) ? $unseenByForm[$fid] : 0, $contents['unseen']);
+			$unseenOnly = ($unseenOnly AND $list->getVar('unseen_only'));
+		}
+		usort($lines, function($a, $b) {
+			return strcmp($b['date'], $a['date']) ?: $b['entry_id'] <=> $a['entry_id'];
+		});
+		$shown = array();
+		foreach($lines as $i => $line) {
+			// two lists of the same form can have the same entry. The more recent line is the one to keep, or the first list's, since sorting keeps their order.
+			if(isset($shown[$line['fid']][$line['entry_id']])) {
+				unset($lines[$i]);
+			}
+			$shown[$line['fid']][$line['entry_id']] = true;
+		}
+		return $this->drawCard(array(
+			'id' => implode(',', array_keys($lists)),
+			'title' => htmlspecialchars(undoAllHTMLChars(trans((string) $title))),
+			'total' => null, // the lists' totals would count the entries they have in common twice
+			'unseen' => array_sum($unseenByForm),
+			'unseen_only' => $unseenOnly,
+			'lines' => array_slice(array_values($lines), 0, $limit),
+			'view_all_url' => '', // each line says which list it's from, and goes to its entry
+			'scope_menu' => $this->getScopeMenu($lists),
+			// so that the card can be drawn again the same way. See the activity_list op in formulize_xhr_responder.php
+			'combined' => '&combined=1&limit='.$limit.'&title='.urlencode(substr((string) $title, 0, 255)).'&icon='.urlencode(self::normalizeIcon($icon))
+		), $icon);
+	}
+
+	/**
+	 * Draw a card, with the template
+	 * @param array $card What render() or renderCombined() worked out. Everything in it is ready to show.
+	 * @param string $icon The card's icon, as normalizeIcon() takes it
+	 * @return string The HTML
+	 */
+	private function drawCard($card, $icon) {
 		global $xoTheme, $xoopsUser;
 		icms_loadLanguageFile('formulize', 'main');
+		$combined = isset($card['combined']) ? $card['combined'] : '';
+		unset($card['combined']);
+		$tpl = new icms_view_Tpl();
+		$tpl->assign('activityList', array_merge($card, $this->getIconToShow($icon), array(
+			'unseen' => $card['unseen'] ? sprintf(_formulize_ACTIVITY_UNSEEN, $card['unseen']) : '',
+			// where the page's script asks for the card to be drawn again. See the activity_list op in formulize_xhr_responder.php
+			'url' => htmlspecialchars(XOOPS_URL.'/modules/formulize/formulize_xhr_responder.php?op=activity_list&uid='.($xoopsUser ? intval($xoopsUser->getVar('uid')) : 0).$combined),
+			'token' => ($card['unseen'] AND $this->tracksWhatUserHasSeen()) ? $this->getMarkSeenToken() : '',
+			'scope_token' => $card['scope_menu'] ? $this->getMarkSeenToken() : ''
+		)));
+		if($xoTheme) {
+			formulize_uiAddToTheme();
+			$scriptPath = '/modules/formulize/include/js/activity-lists.js';
+			$xoTheme->addScript($scriptPath.'?v='.formulize_get_file_version($scriptPath));
+		}
+		return $tpl->fetch('db:formulize_activity_list.html');
+	}
 
+	/**
+	 * The menu for choosing whose entries a card shows. A card of several lists gets one only when every list lets the person choose,
+	 * from the same scopes, and a choice there is made for each list. When the lists show different scopes, none of them is the current one.
+	 * @param array $lists The lists in the card
+	 * @return array The menu, ready for the template, or an empty array if there's to be none: items, each with scope, name and current,
+	 *   label, the name of the current scope, aria_label, and id, for the popover
+	 */
+	private function getScopeMenu($lists) {
+		$scopes = null;
+		$shown = array();
+		foreach($lists as $list) {
+			$listScopes = $this->getScopesToChooseFrom($list);
+			if(count($listScopes) < 2 OR ($scopes !== null AND $listScopes != $scopes)) {
+				return array();
+			}
+			$scopes = $listScopes;
+			$shown[$this->getScopeShown($list)] = true;
+		}
+		if(!$scopes) {
+			return array();
+		}
+		icms_loadLanguageFile('formulize', 'main');
+		$names = array('mine' => _formulize_ACTIVITY_SCOPE_MINE, 'group' => _formulize_ACTIVITY_SCOPE_GROUP, 'all' => _formulize_ACTIVITY_SCOPE_ALL);
+		$current = count($shown) == 1 ? key($shown) : '';
+		$items = array();
+		foreach($scopes as $scope) {
+			$items[] = array('scope' => $scope, 'name' => htmlspecialchars($names[$scope]), 'current' => $scope == $current);
+		}
+		$label = $current ? $names[$current] : _formulize_ACTIVITY_SCOPE_MIXED;
+		return array(
+			'items' => $items,
+			'label' => htmlspecialchars($label),
+			'aria_label' => htmlspecialchars(sprintf(_formulize_ACTIVITY_SCOPE_SHOWN, $label)),
+			// the same list can be on a page twice, and a card that's drawn again joins the others, so the name can't come from the list or a count
+			'id' => 'formulize-activity-scope-'.bin2hex(random_bytes(6))
+		);
+	}
+
+	/**
+	 * An icon, ready for the template, which draws the clock unless there's one of these. Font Awesome's short names for its
+	 * styles work in versions 5 and 6.
+	 * @param string $icon The icon, as normalizeIcon() takes it
+	 * @return array icon_class, for a Font Awesome icon, and icon_emoji, for an emoji. Both are empty for the clock.
+	 */
+	private function getIconToShow($icon) {
+		$icon = self::normalizeIcon($icon);
+		return array(
+			'icon_class' => substr($icon, 0, 3) == 'fa:' ? preg_replace(array('/^solid:/', '/^regular:/', '/^brands:/'), array('fas fa-', 'far fa-', 'fab fa-'), substr($icon, 3)) : '',
+			'icon_emoji' => substr($icon, 0, 6) == 'emoji:' ? htmlspecialchars(substr($icon, 6)) : ''
+		);
+	}
+
+	/**
+	 * The lines of an activity list, ready to show to the current user
+	 * @param object $list The activity list
+	 * @return array The lines, most recent first, and what getContents() worked out. Each line has the form and entry ids, and
+	 *   the date it goes by, so that lines from several lists can be put together.
+	 */
+	private function getLinesToShow($list) {
+		icms_loadLanguageFile('formulize', 'main');
 		$fid = intval($list->getVar('fid'));
-		$listId = intval($list->getVar('list_id'));
 		$form_handler = xoops_getmodulehandler('forms', 'formulize');
 		$formObject = $form_handler->get($fid);
 		$contents = $this->getContents($list);
 		$elements = $this->getElementsShown($list);
-		list($entryScreenId, $viewAllURL, $opensInDrawer) = $this->getDestinations($list);
+		list($entryScreenId, , $opensInDrawer) = $this->getDestinations($list);
 		$now = strtotime($this->getDatabaseTime());
 
 		$principalIdentifier = _getElementObject($formObject->getVar('pi'));
@@ -494,36 +748,13 @@ class formulizeActivityListsHandler {
 				'person' => $this->getPersonName($line['uid']),
 				'ago' => formatTimestamp(time() - max(1, $now - $time), 'elapse'),
 				'when' => htmlspecialchars(date(_DATESTRING, $time + formulize_getUserServerOffsetSecs(timestamp: $time))),
+				'fid' => $fid,
 				'entry_id' => $entryId,
+				'date' => $line['date'],
 				'unseen' => $line['unseen']
 			);
 		}
-
-		$canMarkSeen = ($contents['unseen'] AND $this->tracksWhatUserHasSeen());
-		$tpl = new icms_view_Tpl();
-		$icon = self::normalizeIcon($list->getVar('icon', 'n'));
-		$tpl->assign('activityList', array(
-			'id' => $listId,
-			// the template draws the clock unless there's one of these. Font Awesome's short names for its styles work in versions 5 and 6.
-			'icon_class' => substr($icon, 0, 3) == 'fa:' ? preg_replace(array('/^solid:/', '/^regular:/', '/^brands:/'), array('fas fa-', 'far fa-', 'fab fa-'), substr($icon, 3)) : '',
-			'icon_emoji' => substr($icon, 0, 6) == 'emoji:' ? htmlspecialchars(substr($icon, 6)) : '',
-			'title' => htmlspecialchars(undoAllHTMLChars(trans($list->getVar('title', 'n')))),
-			'total' => $contents['total'],
-			'unseen' => $contents['unseen'] ? sprintf(_formulize_ACTIVITY_UNSEEN, $contents['unseen']) : '',
-			'unseen_only' => ($list->getVar('unseen_only') AND $xoopsUser), // there's no need to say so on every line
-			'lines' => $lines,
-			'view_all_url' => htmlspecialchars($viewAllURL),
-			// where the page's script asks for the list to be drawn again. See the activity_list op in formulize_xhr_responder.php
-			'url' => htmlspecialchars(XOOPS_URL.'/modules/formulize/formulize_xhr_responder.php?op=activity_list&uid='.($xoopsUser ? intval($xoopsUser->getVar('uid')) : 0)),
-			'token' => $canMarkSeen ? $this->getMarkSeenToken() : ''
-		));
-
-		if($xoTheme) {
-			formulize_uiAddToTheme();
-			$scriptPath = '/modules/formulize/include/js/activity-lists.js';
-			$xoTheme->addScript($scriptPath.'?v='.formulize_get_file_version($scriptPath));
-		}
-		return $tpl->fetch('db:formulize_activity_list.html');
+		return array($lines, $contents);
 	}
 
 	/**
@@ -620,7 +851,7 @@ class formulizeActivityListsHandler {
 		global $xoopsUser;
 		$contents = array('lines' => array(), 'total' => null, 'unseen' => 0);
 		$fid = intval($list->getVar('fid'));
-		list($scope) = buildScope($list->getVar('scope'), $xoopsUser, $fid);
+		list($scope) = buildScope($this->getScopeShown($list), $xoopsUser, $fid);
 		if(!$xoopsUser AND is_string($scope) AND $scope !== '') {
 			// "Their own entries" means nothing for people who aren't logged in. They're all user 0, so this would be everyone's. See ai-context/anonymous-entry-access.md
 			return $contents;
@@ -903,7 +1134,7 @@ class formulizeActivityListsHandler {
 	}
 
 	/**
-	 * The security token for marking lists as seen. One does for every list on the page.
+	 * The security token for the buttons on the cards: marking lists as seen, and choosing whose entries they show. One does for every list on the page.
 	 * @return string
 	 */
 	private function getMarkSeenToken() {

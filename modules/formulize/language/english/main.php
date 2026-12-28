@@ -1062,3 +1062,10 @@ define("_formulize_ACTIVITY_LINE_UNSEEN", "Changed since you last saw it");
 define("_formulize_ACTIVITY_EMPTY", "There is nothing here right now.");
 define("_formulize_ACTIVITY_VIEW_ALL", "View all");
 define("_formulize_ACTIVITY_MARK_SEEN", "Mark all as seen");
+// the menu in a list's corner, for choosing whose entries it shows
+define("_formulize_ACTIVITY_SCOPE_SHOWN", "Entries shown: %s"); // %s is one of the three below, or _formulize_ACTIVITY_SCOPE_MIXED
+define("_formulize_ACTIVITY_SCOPE_HEADING", "Entries shown");
+define("_formulize_ACTIVITY_SCOPE_MINE", "Mine");
+define("_formulize_ACTIVITY_SCOPE_GROUP", "My groups'");
+define("_formulize_ACTIVITY_SCOPE_ALL", "Everyone's");
+define("_formulize_ACTIVITY_SCOPE_MIXED", "Mixed"); // several lists in one card, which don't all show the same entries

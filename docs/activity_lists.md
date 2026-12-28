@@ -35,6 +35,7 @@ If the Font Awesome icons don't appear, the computer can't reach Font Awesome's 
 
 - **New**, **updated** and **deleted** entries. Deleted entries are only available when the form's revision history is on, which is on its Settings tab. Only entries deleted from then on can be shown. While revision history is on, Formulize keeps the last contents of entries that are deleted.
 - **Whose entries.** Everything the person can see in the form, only their groups' entries, or only their own.
+- **Let people choose whose entries the list shows.** The list then has a menu in its corner, with Mine, My groups' and Everyone's. It starts on the choice above, and each person's choice is kept for them. It only offers what the form's permissions let the person see, so someone who can only see their own entries doesn't get the menu.
 - **Only entries the user hasn't seen.** This is on to start with, so entries leave the list once they've been opened. Turn it off for a list that should show everything, such as what's waiting for approval.
 - **Conditions.** For example, Status = Approved. Use `{USER}` for the person who's looking at the list, so Supervisor = {USER} gives each supervisor a list of their own.
 - **How far back to go.** Leave the number of days blank for a list of things to do, so nothing drops off it before it's done.
@@ -102,6 +103,24 @@ Then in the **Template** section, where you want the list to appear:
 The name after the `$` has to be the same in both places. If you put several lists in one screen, give each one its own name, as the examples in their settings do.
 
 If the list should only be in your template screen, turn off **Show this list on the All Applications page**. See [formulize_activityList](../functions/formulize_activityList/).
+
+## Putting several lists together
+
+A template screen can show several lists as one card, with their entries mixed together, most recent first. Each line says which list it's from. For example, to show what's new in timesheets, expense claims and staff documents:
+
+~~~php
+$whatsNew = formulize_combinedActivityList(array('new_timesheets', 'expense_claims', 'staff_documents'), "What's new", 8);
+~~~
+
+~~~html
+<{$whatsNew}>
+~~~
+
+Set up each list as usual, on its own form. Its settings decide what it adds to the card, so give each one a small number of entries, such as 2, if one form shouldn't be able to fill the card. Turn off **Show this list on the All Applications page** for the ones that are only there to be put together.
+
+People see the entries of the lists that are for them. **Mark all as seen** on the card marks each of its lists as seen.
+
+The card has the menu for choosing whose entries it shows when every one of its lists lets people choose, and the person has the same choices in each form. A choice there is made for each list, so the lists show the same choice where they appear on their own too. Otherwise each list shows the entries it's set up to show. See [formulize_combinedActivityList](../functions/formulize_combinedActivityList/).
 
 ## If a list isn't showing
 
