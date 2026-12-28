@@ -1111,14 +1111,15 @@ class formulizeApplicationsHandler {
 	}
 
 	/**
-	 * The form or screen the Home link goes to for the current user. Someone who can't see the one the site chose goes to All
-	 * Applications instead, so the link works for everyone.
+	 * The form or screen the Home link goes to for the current user, which is also where people start when their groups have no
+	 * start page. Someone who can't see the one the site chose goes to All Applications instead, so the link works for everyone.
+	 * While the link is hidden, it goes nowhere, so people start on All Applications. See ai-context/menus.md
 	 * @return object|false A menu link object that goes there, or false for All Applications
 	 */
 	function getHomeScreenForUser() {
 		global $xoopsUser;
 		$homeLink = $this->getHomeLink();
-		if ($homeLink['target'] === '') {
+		if ($homeLink['target'] === '' OR !$homeLink['shown']) {
 			return false;
 		}
 		$groups = $xoopsUser ? $xoopsUser->getGroups() : array(XOOPS_GROUP_ANONYMOUS);

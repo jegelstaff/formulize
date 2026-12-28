@@ -345,7 +345,7 @@ function formulizeAI_toolSets() {
         // is meant to be additive to Read/Write, not a grab-bag of "everything else".
         'formMgmt' => array(
             'change_form_screen_page_order', 'change_menu_item_order', 'change_menu_order',
-            'create_derived_value_element', 'create_form', 'create_form_screen',
+            'create_activity_list', 'create_derived_value_element', 'create_form', 'create_form_screen',
             'create_groups', 'create_linked_list_element', 'create_list_element',
             'create_list_screen', 'create_map_screen', 'create_map_shape_area_element', 'create_map_shape_element', 'create_menu_item', 'create_selector_element',
             'create_static_content_element', 'create_subform_interface',
@@ -356,9 +356,9 @@ function formulizeAI_toolSets() {
             'query_the_database_directly',
             'read_system_activity_log',
             'set_form_permission_inheritance', 'set_form_permissions',
-            'update_application_code', 'update_application_forms',
+            'update_activity_list', 'update_application_code', 'update_application_forms',
             'update_derived_value_element', 'update_form', 'update_form_code',
-            'update_form_screen', 'update_group_members', 'update_groups',
+            'update_form_screen', 'update_group_members', 'update_groups', 'update_home_link',
             'update_linked_list_element', 'update_list_element', 'update_list_screen',
             'update_map_screen', 'update_map_shape_area_element', 'update_map_shape_element', 'update_menu_item', 'update_selector_element', 'update_static_content_element',
             'update_subform_interface', 'update_table_of_elements',
@@ -371,7 +371,7 @@ function formulizeAI_toolSets() {
         // Manage forms gets only test_connection itself out of this set - see
         // formulizeAI_toolCategoryNames().
         'formInspect' => array(
-            'get_application_details', 'get_element_details', 'get_entries_from_form',
+            'get_activity_list_details', 'get_application_details', 'get_element_details', 'get_entries_from_form',
             'get_form_details', 'get_screen_details',
             'list_a_users_groups', 'list_applications', 'list_form_connections',
             'list_forms', 'list_group_members', 'list_groups', 'list_menu_items',

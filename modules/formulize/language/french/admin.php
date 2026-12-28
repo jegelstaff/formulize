@@ -898,7 +898,7 @@ define("_AM_PERMISSIONS_GROUPSCOPE_TEMPLATE_GROUP_ONE", "%s (1 groupe)");
 define("_AM_SITEMENU_LIST_TITLE", "Le contenu du menu");
 define("_AM_SITEMENU_HOME_DESC", "Le lien en haut du menu. Il peut mener à la page qui montre les listes d'activité et tous les liens du menu pour chaque application, ou au formulaire ou à l'écran de votre choix.");
 define("_AM_SITEMENU_HOME_ALL_APPLICATIONS", "Toutes les applications (avec les listes d'activité)"); // the page the link goes to unless another is chosen, in a list of forms and screens
-define("_AM_SITEMENU_HOME_TARGET_HELP", "C'est aussi là que les gens arrivent quand ils se connectent, sauf si l'un de leurs groupes a sa propre page de démarrage. Les personnes qui ne peuvent pas voir le formulaire ou l'écran choisi vont à Toutes les applications.");
+define("_AM_SITEMENU_HOME_TARGET_HELP", "C'est aussi là que les gens arrivent quand ils se connectent, sauf si l'un de leurs groupes a sa propre page de démarrage. Les personnes qui ne peuvent pas voir le formulaire ou l'écran choisi vont à Toutes les applications. Tant que le lien est masqué, ce choix ne s'applique pas, et les gens arrivent sur Toutes les applications.");
 define("_AM_SITEMENU_HOME_SHOW", "Montrer ce lien dans le menu");
 define("_AM_SITEMENU_HOME_HIDDEN", "Masqué, il n'apparaît donc pas dans le menu");
 define("_AM_SITEMENU_HOME_NOT_SAVED", "Les changements au premier lien du menu n'ont pas pu être enregistrés.");
@@ -1244,6 +1244,16 @@ define("_AM_ACTIVITY_TEMPLATE_CODE", "Pour montrer cette liste dans un écran de
 define("_AM_ACTIVITY_TEMPLATE_VARIABLE", "Mettez ensuite ceci dans la section Template, à l'endroit où la liste doit apparaître :");
 define("_AM_ACTIVITY_TEMPLATE_SAME_NAME", 'Le nom qui suit le $ doit être le même aux deux endroits.');
 define("_AM_ACTIVITY_ERROR_SAVE", "Erreur : la liste d'activité « %s » n'a pas pu être enregistrée.");
+define("_AM_ACTIVITY_ERROR_NOT_FOUND", "Il n'y a pas de liste d'activité avec l'identifiant %s.");
+define("_AM_ACTIVITY_ERROR_NO_FORM", "Il n'y a pas de formulaire avec l'identifiant %s.");
+define("_AM_ACTIVITY_ERROR_TABLE_FORM", "Ce formulaire est fait à partir d'une table que Formulize n'a pas créée, il ne peut donc pas avoir de listes d'activité. Ses entrées n'ont pas de dates de création ni de modification.");
+define("_AM_ACTIVITY_ERROR_FORM_LOCKED", "Le formulaire est verrouillé, ses listes d'activité ne peuvent donc pas être modifiées.");
+define("_AM_ACTIVITY_ERROR_PERMISSION", "Permission refusée : vous n'avez pas la permission de modifier les listes d'activité de ce formulaire.");
+define("_AM_ACTIVITY_ERROR_ELEMENT", "L'élément %1\$s n'est pas un des éléments du formulaire « %2\$s » qui contiennent une valeur, la liste ne peut donc pas le montrer.");
+define("_AM_ACTIVITY_ERROR_CONDITION_ELEMENT", "Les conditions ne peuvent utiliser que les éléments du formulaire de la liste, « %2\$s », et l'élément %1\$s n'en fait pas partie.");
+define("_AM_ACTIVITY_ERROR_ENTRY_SCREEN", "L'écran %1\$s n'est pas un écran de formulaire du formulaire « %2\$s », les entrées ne peuvent donc pas s'y ouvrir.");
+define("_AM_ACTIVITY_ERROR_VIEW_ALL_SCREEN", "L'écran %1\$s n'est pas un écran de liste, de calendrier, de carte ou de gabarit du formulaire « %2\$s », Tout voir ne peut donc pas y mener.");
+define("_AM_ACTIVITY_ERROR_DELETED", "Une liste ne peut montrer les entrées supprimées que si le formulaire garde l'historique des révisions. Activez-le d'abord dans les paramètres du formulaire.");
 define("_AM_ACTIVITY_ERROR_DELETE", "Erreur : la liste d'activité « %s » n'a pas pu être supprimée.");
 
 include_once XOOPS_ROOT_PATH.'/modules/formulize/language/english/admin.php'; // just to catch whatever constants might be missing

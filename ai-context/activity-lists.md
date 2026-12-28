@@ -15,7 +15,8 @@ For the docs intended for people who set them up, see [Activity lists](../docs/a
 | `templates/formulize_activity_list.html` | The card. Everything assigned to it is already safe |
 | `include/js/activity-lists.js` | Opens entries in the drawer, and has the lists on the page drawn again after |
 | The `activity_list` op of `formulize_xhr_responder.php` | Draws one card again, for the script. A POST marks its lists as seen first, or with a `scope`, stores the person's choice of whose entries |
-| `templates/admin/form_activity.html`, `admin/save/form_activity_save.php` | The Activity Lists tab |
+| `templates/admin/form_activity.html`, `admin/save/form_activity_save.php` | The Activity Lists tab. The save reads the page, and saves each list through `formulizeHandler::upsertActivityList()` in `class/formulize.php`, which checks and saves the settings |
+| `get_activity_list_details`, `create_activity_list` and `update_activity_list` in `mcp/tools.php`, and `activity_lists_list()` and `activityListDetails()` in `mcp/resources.php` | The MCP tools. They save through `upsertActivityList()` too, so they can't come to save a list differently from the tab. The details are in exactly the format the other two take |
 
 ## Who gets a list, and what's in it
 

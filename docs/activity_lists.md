@@ -20,7 +20,7 @@ Each list is a card on the All Applications page, above the applications. You ca
 4. Choose which entries are in it, and which elements are shown.
 5. Save your changes.
 
-A form can have several lists. Drag them by their headings to put them in order.
+A form can have several lists. Drag them by their headings to put them in order, then save your changes. On the All Applications page, each form's lists are shown in this order, and the forms come in the order they're in the menu.
 
 ### The icon
 
@@ -82,9 +82,18 @@ On the form's Permissions tab, everyone who should read the announcements needs 
 
 ## Sending people to the All Applications page
 
-The **Home** link at the top of the menu goes to the All Applications page, unless [it's been changed](../menu/#the-home-link). While it does, that's also where people start when they log in, if their groups have no start page.
+The **Home** link at the top of the menu goes to the All Applications page, unless [it's been changed](../menu/#the-home-link). While it does, or while it's hidden, that's also where people start when they log in, if their groups have no start page.
 
-To have people start on All Applications when their groups do have a start page, add another link to the menu that goes to the URL `/modules/formulize/application.php?id=all`, and make it the start page for their groups. See [The menu](../menu/).
+To have a group start on All Applications:
+
+- If the Home link goes to All Applications, or is hidden, take the group off any link that's its start page.
+- If the Home link goes somewhere else, add a link to the menu that goes to the URL `/modules/formulize/application.php?id=all`, and make it the start page for the group.
+
+Someone in several groups with start pages starts on the one highest in the menu. So if the group's members are in other groups with start pages, add the link as well, and put it above those. See [The menu](../menu/).
+
+## Using an AI assistant
+
+An AI assistant connected to Formulize can read a form's activity lists, and a webmaster's assistant can make and change them. Ask it for a list in the same words you'd use here, such as "make a list of the expenses waiting for each approver". See [AI and Formulize](/ai/).
 
 ## Putting a list in a template screen
 

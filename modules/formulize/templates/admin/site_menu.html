@@ -57,7 +57,7 @@
 						<div class="fz-field">
 							<label class="fz-field__label" for="sitemenu-home-target"><{$smarty.const._AM_SITEMENU_FIELD_TARGET}></label>
 							<div class="fz-field__body">
-								<select class="fz-select" id="sitemenu-home-target" name="homelinktarget" aria-describedby="sitemenu-home-target-help">
+								<select class="fz-select" id="sitemenu-home-target" name="homelinktarget" aria-describedby="sitemenu-home-target-help"<{if !$adminPage.sitemenu.home.shown}> disabled<{/if}>>
 									<option value=""><{$smarty.const._AM_SITEMENU_HOME_ALL_APPLICATIONS}></option>
 									<{foreach from=$adminPage.sitemenu.targets key=value item=label}>
 									<option value="<{$value}>"<{if $value == $adminPage.sitemenu.home.target}> selected<{/if}>><{$label}></option>
@@ -66,7 +66,7 @@
 								<p class="fz-field__help" id="sitemenu-home-target-help"><{$smarty.const._AM_SITEMENU_HOME_TARGET_HELP}></p>
 							</div>
 						</div>
-						<label class="fz-choice"><input type="checkbox" class="fz-checkbox" name="homelinkshown" value="1"<{if $adminPage.sitemenu.home.shown}> checked<{/if}>> <{$smarty.const._AM_SITEMENU_HOME_SHOW}></label>
+						<label class="fz-choice"><input type="checkbox" class="fz-checkbox" id="sitemenu-home-shown" name="homelinkshown" value="1"<{if $adminPage.sitemenu.home.shown}> checked<{/if}>> <{$smarty.const._AM_SITEMENU_HOME_SHOW}></label>
 					</div>
 				</details>
 			</li>
@@ -223,6 +223,12 @@
 			}
 			addMenuItem(id === 'new' ? 'null' : id, link);
 		}
+	});
+
+	// where the Home link goes only matters while it's shown. Disabled, it isn't sent, and the save keeps what was chosen for when it's shown again.
+	var homeShown = document.getElementById('sitemenu-home-shown');
+	homeShown.addEventListener('change', function () {
+		document.getElementById('sitemenu-home-target').disabled = !homeShown.checked;
 	});
 
 	var addButton = document.getElementById('formulize-sitemenu-add-button');

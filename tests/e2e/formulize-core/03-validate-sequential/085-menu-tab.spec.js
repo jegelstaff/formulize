@@ -68,7 +68,8 @@ async function frontEndMenu(page) {
 }
 
 /**
- * Set the Home link's name, whether it's shown and where it goes, through the Menu tab.
+ * Set the Home link's name, whether it's shown and where it goes, through the Menu tab. Where it goes can only be chosen while
+ * it's shown, so it's shown first. A link that's hidden keeps where it went before, which is what's saved.
  * @param {string} target - A form or screen, such as sid=12, or an empty string for All Applications
  */
 async function setHomeLink(page, name, shown, target = '') {
@@ -76,6 +77,7 @@ async function setHomeLink(page, name, shown, target = '') {
 	const home = page.locator('#formulize-sitemenu-home > li');
 	await home.locator('summary').click();
 	await home.getByLabel('Text for this link').fill(name);
+	await home.getByLabel('Show this link in the menu').check();
 	await home.getByLabel('This link goes to').selectOption(target);
 	await home.getByLabel('Show this link in the menu').setChecked(shown);
 	await saveAdminForm(page);
@@ -288,12 +290,22 @@ test.describe('The Menu tab', () => {
 		expect(landedOn).toMatch(/^Artifacts/);
 		await expect(link).toHaveCount(1);
 		await expect(link).toHaveClass(/--active/);
-		// hidden, it's still where they land
+		// hidden, it sends no one anywhere, so they start on All Applications, and where it went can't be chosen until it's shown again
 		await setHomeLink(page, '', false, artifacts);
 		await person.close();
-		({ person, landedOn, link } = await homeOf('auditor1'));
-		expect(landedOn).toMatch(/^Artifacts/);
+		({ person, link } = await homeOf('auditor1'));
+		await expect(person).toHaveURL(/\/application\.php\?id=all$/);
 		await expect(link).toHaveCount(0);
+		await person.close();
+		await page.locator('#formulize-sitemenu-home > li summary').click();
+		await expect(page.locator('#sitemenu-home-target')).toBeDisabled();
+		await expect(page.locator('#sitemenu-home-target')).toHaveValue(artifacts);
+		// shown again, it goes where it went before
+		await page.locator('#formulize-sitemenu-home > li').getByLabel('Show this link in the menu').check();
+		await expect(page.locator('#sitemenu-home-target')).toBeEnabled();
+		await saveAdminForm(page);
+		({ person, landedOn } = await homeOf('auditor1'));
+		expect(landedOn).toMatch(/^Artifacts/);
 		await person.close();
 
 		// a form, which is then deleted
@@ -440,6 +452,49 @@ test.describe('The Menu tab', () => {
 		expect(listed.top_level_menu_items.find(item => item.menu_id === menuId)).toBeUndefined();
 		await openMenuTab(page);
 		expect(await menuTabOrder(page)).not.toContain(`link-${menuId}`);
+	});
+
+	test('the MCP tools read and change the Home link', async ({ page, request, browser }) => {
+		await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
+		const home = page.locator('#formulize-sitemenu-home > li');
+
+		// reported beside the menu items, and not as one of them
+		let listed = await callToolOk(request, 'list_menu_items', {});
+		expect(listed.home_link).toMatchObject({ name: 'Home', shown: true, goes_to: { kind: 'all_applications' } });
+		expect(listed.top_level_menu_items.map(item => item.link_text)).not.toContain('Home');
+		// and not when asked about a form it doesn't go to
+		const formId = listed.applications.flatMap(app => app.menu_items).find(item => item.goes_to.form_id).goes_to.form_id;
+		expect((await callToolOk(request, 'list_menu_items', { form_id: formId })).home_link).toBeUndefined();
+
+		// renamed, then hidden, and changing one setting leaves the other alone
+		expect(await callToolOk(request, 'update_home_link', { name: 'Start here' })).toMatchObject({ name: 'Start here', shown: true });
+		const ahstaff = await browser.newPage();
+		await login(ahstaff, 'ahstaff');
+		expect((await frontEndMenu(ahstaff))[0]).toBe('Start here');
+		await openMenuTab(page);
+		await expect(home.locator('.fz-accordion__title')).toHaveText('Start here');
+		expect(await callToolOk(request, 'update_home_link', { shown: false })).toMatchObject({ name: 'Start here', shown: false });
+		expect(await frontEndMenu(ahstaff)).not.toContain('Start here');
+		// a webmaster still gets it while it's hidden
+		expect((await callToolOk(request, 'list_menu_items', {})).home_link).toMatchObject({ name: 'Start here', shown: false });
+
+		// with no name it goes back to the original one
+		expect(await callToolOk(request, 'update_home_link', { name: '', shown: true })).toMatchObject({ name: 'Home', shown: true });
+		expect((await frontEndMenu(ahstaff))[0]).toBe('Home');
+
+		// to a form and back to All Applications
+		expect((await callToolOk(request, 'update_home_link', { target: { form_id: formId } })).goes_to).toMatchObject({ kind: 'form', form_id: formId });
+		expect((await callToolOk(request, 'list_menu_items', { form_id: formId })).home_link.goes_to).toMatchObject({ kind: 'form', form_id: formId });
+		expect((await callToolOk(request, 'update_home_link', { target: 'all_applications' })).goes_to).toMatchObject({ kind: 'all_applications' });
+		await openMenuTab(page);
+		await home.locator('summary').click();
+		await expect(home.getByLabel('This link goes to').locator('option:checked')).toHaveText('All Applications (with activity lists)');
+
+		// refused: nothing to change, somewhere that doesn't exist, and a URL
+		expect((await callTool(request, 'update_home_link', {})).error).not.toBeNull();
+		expect(JSON.stringify((await callTool(request, 'update_home_link', { target: { form_id: 999999 } })).error)).toContain('no form');
+		expect(JSON.stringify((await callTool(request, 'update_home_link', { target: { url: 'https://example.com' } })).error)).toContain('URL');
+		await ahstaff.close();
 	});
 });
 

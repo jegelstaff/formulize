@@ -141,6 +141,47 @@ class formulizeActivityListsHandler {
 	}
 
 	/**
+	 * Move a list to a place among its form's lists, and number them all again from 1, in their order
+	 * @param int $listId The list's id
+	 * @param int $position Where it goes, 1 for first. A number past the end puts it last.
+	 * @return bool
+	 */
+	function moveToPosition($listId, $position) {
+		if(!$list = $this->get($listId)) {
+			return false;
+		}
+		$others = array_values(array_filter($this->getListsForForm($list->getVar('fid')), function($other) use ($listId) {
+			return intval($other->getVar('list_id')) != intval($listId);
+		}));
+		array_splice($others, min(max(intval($position), 1), count($others) + 1) - 1, 0, array($list));
+		foreach($others as $i => $other) {
+			if(!$this->db->query("UPDATE ".$this->db->prefix('formulize_activity_lists')." SET position = ".($i + 1)." WHERE list_id = ".intval($other->getVar('list_id')))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * The groups chosen for a list, which leaves out the entry groups that get it from their form-based group. See setGroups().
+	 * @param object $list The activity list
+	 * @return array Group ids
+	 */
+	function getChosenGroups($list) {
+		$groupIds = array_filter(array_map('intval', (array) $list->getVar('groups')));
+		if(!$groupIds) {
+			return array();
+		}
+		$chosen = array();
+		if($result = $this->db->query("SELECT groupid FROM ".$this->db->prefix('groups')." WHERE (entry_id IS NULL OR entry_id = 0) AND groupid IN (".implode(',', $groupIds).") ORDER BY groupid")) {
+			while($row = $this->db->fetchArray($result)) {
+				$chosen[] = intval($row['groupid']);
+			}
+		}
+		return $chosen;
+	}
+
+	/**
 	 * Get the activity lists that are given to any of these groups. Being given a list isn't permission to see the form.
 	 * That has to be checked separately.
 	 * @param array $groupIds The group ids

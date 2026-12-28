@@ -56,7 +56,7 @@ To change it:
 3. Click **Save your changes**.
 
 People also start on this page when they log in, unless one of their groups has [a start page of its
-own](#sending-people-to-a-page-when-they-log-in).
+own](#sending-people-to-a-page-when-they-log-in). While the Home link is hidden, if they have no start page of their own, they will start on All Applications instead.
 
 ## Adding a link beside the applications
 

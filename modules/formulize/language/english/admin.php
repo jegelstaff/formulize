@@ -1463,7 +1463,7 @@ define("_AM_PERMISSIONS_GROUPSCOPE_TEMPLATE_GROUP_ONE", "%s (1 group)");
 define("_AM_SITEMENU_LIST_TITLE", "What's in the menu");
 define("_AM_SITEMENU_HOME_DESC", "The link at the top of the menu. It can go to the page that shows the Activity Lists and all the menu links for each application, or to a form or screen of your choice.");
 define("_AM_SITEMENU_HOME_ALL_APPLICATIONS", "All Applications (with activity lists)"); // the page the link goes to unless another is chosen, in a list of forms and screens
-define("_AM_SITEMENU_HOME_TARGET_HELP", "People also start here when they log in, unless one of their groups has a start page. Anyone who can't see the form or screen you choose goes to All Applications.");
+define("_AM_SITEMENU_HOME_TARGET_HELP", "People also start here when they log in, unless one of their groups has a start page. Anyone who can't see the form or screen you choose goes to All Applications. While the link is hidden, this doesn't apply, and people start on All Applications.");
 define("_AM_SITEMENU_HOME_SHOW", "Show this link in the menu");
 define("_AM_SITEMENU_HOME_HIDDEN", "Hidden, so it isn't in the menu");
 define("_AM_SITEMENU_HOME_NOT_SAVED", "The changes to the first link in the menu couldn't be saved.");
@@ -1695,3 +1695,13 @@ define("_AM_ACTIVITY_TEMPLATE_VARIABLE", "Then put this in the Template section,
 define("_AM_ACTIVITY_TEMPLATE_SAME_NAME", 'The name after the $ has to be the same in both places.');
 define("_AM_ACTIVITY_ERROR_SAVE", "Error: could not save the activity list \"%s\".");
 define("_AM_ACTIVITY_ERROR_DELETE", "Error: could not delete the activity list \"%s\".");
+define("_AM_ACTIVITY_ERROR_NOT_FOUND", "There is no activity list with the id %s.");
+define("_AM_ACTIVITY_ERROR_NO_FORM", "There is no form with the id %s.");
+define("_AM_ACTIVITY_ERROR_TABLE_FORM", "This form is made from a table that Formulize didn't create, so it can't have activity lists. Its entries have no dates of when they were made or changed.");
+define("_AM_ACTIVITY_ERROR_FORM_LOCKED", "The form is locked, so its activity lists can't be changed.");
+define("_AM_ACTIVITY_ERROR_PERMISSION", "Permission denied: you don't have permission to change this form's activity lists.");
+define("_AM_ACTIVITY_ERROR_ELEMENT", "Element %1\$s isn't one of the elements of the form \"%2\$s\" that hold a value, so the list can't show it.");
+define("_AM_ACTIVITY_ERROR_CONDITION_ELEMENT", "The conditions can only use the elements of the list's own form, \"%2\$s\", and element %1\$s isn't one of them.");
+define("_AM_ACTIVITY_ERROR_ENTRY_SCREEN", "Screen %1\$s isn't a form screen of the form \"%2\$s\", so entries can't open in it.");
+define("_AM_ACTIVITY_ERROR_VIEW_ALL_SCREEN", "Screen %1\$s isn't a list, calendar, map or template screen of the form \"%2\$s\", so View all can't go to it.");
+define("_AM_ACTIVITY_ERROR_DELETED", "A list can only show deleted entries when the form has revision history. Turn it on in the form's settings first.");

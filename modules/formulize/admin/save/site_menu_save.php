@@ -61,7 +61,8 @@ try {
 			$homeLink = $application_handler->getHomeLink();
 			$homeLinkName = trim((string) $_POST['homelinkname']);
 			$homeLinkShown = !empty($_POST['homelinkshown']);
-			$homeLinkTarget = isset($_POST['homelinktarget']) ? (string) $_POST['homelinktarget'] : '';
+			// while the link is hidden, where it goes isn't sent, because it doesn't apply. It's kept for when the link is shown again.
+			$homeLinkTarget = isset($_POST['homelinktarget']) ? (string) $_POST['homelinktarget'] : $homeLink['target'];
 			if ($homeLinkName !== $homeLink['name'] OR $homeLinkShown !== $homeLink['shown'] OR $homeLinkTarget !== $homeLink['target']) {
 				if (!$application_handler->saveHomeLink($homeLinkName, $homeLinkShown, $homeLinkTarget)) {
 					$messages[] = _AM_SITEMENU_HOME_NOT_SAVED;

@@ -546,8 +546,88 @@ trait resources {
 			'element_count' => count($elements),
 		]
 		+ $this->screens_list($formId, simple: true)
+		+ $this->activity_lists_list($formId)
 		+ $this->form_connections_list($formId);
 
+	}
+
+	/**
+	 * The activity lists of a form, by name only, for get_form_details. get_activity_list_details has their settings.
+	 * An empty list is reported as empty, so an assistant knows the form could have them.
+	 * @param int $formId The form's id
+	 * @return array activity_lists, each with its id, handle and title, in the order they are on the form's Activity Lists tab
+	 */
+	private function activity_lists_list($formId) {
+		$lists = [];
+		foreach(xoops_getmodulehandler('activityLists', 'formulize')->getListsForForm($formId) as $list) {
+			$lists[] = [
+				'activity_list_id' => intval($list->getVar('list_id')),
+				'handle' => $list->getVar('list_handle', 'n'),
+				'title' => trans($list->getVar('title', 'n'))
+			];
+		}
+		return [ 'activity_lists' => $lists ];
+	}
+
+	/**
+	 * All the settings of an activity list, in exactly the format create_activity_list and update_activity_list take them,
+	 * so they can be read, changed and sent back. See formulizeHandler::upsertActivityList() for how they are stored.
+	 * @param object $list The activity list
+	 * @return array The settings
+	 */
+	private function activityListDetails($list) {
+		$activityLists_handler = xoops_getmodulehandler('activityLists', 'formulize');
+		$icon = formulizeActivityListsHandler::normalizeIcon($list->getVar('icon', 'n'));
+		if(substr($icon, 0, 6) == 'emoji:') {
+			$icon = [ 'emoji' => substr($icon, 6) ];
+		} elseif(substr($icon, 0, 3) == 'fa:') {
+			list(, $style, $name) = explode(':', $icon, 3);
+			$icon = [ 'font_awesome' => [ 'style' => $style, 'name' => $name ] ];
+		} else {
+			$icon = 'clock';
+		}
+		$operations = [];
+		foreach(['new' => 'show_new', 'updated' => 'show_updated', 'deleted' => 'show_deleted'] as $operation => $setting) {
+			if($list->getVar($setting)) {
+				$operations[] = $operation;
+			}
+		}
+		$namedColumns = array_map('intval', (array) $list->getVar('named_columns'));
+		$elements = [];
+		foreach(array_map('intval', (array) $list->getVar('columns')) as $elementId) {
+			try {
+				$elements[] = [ 'element' => formulizeHandler::resolveElementHandle($elementId), 'show_name' => in_array($elementId, $namedColumns) ];
+			} catch (Exception $e) {
+				continue; // an element that has been deleted since, which the list doesn't show
+			}
+		}
+		$scopes = [ 'all' => 'all', 'group' => 'their_groups_entries', 'mine' => 'own_entries' ];
+		$groups = $activityLists_handler->getChosenGroups($list);
+		$details = [
+			'activity_list_id' => intval($list->getVar('list_id')),
+			'form_id' => intval($list->getVar('fid')),
+			'title' => $list->getVar('title', 'n'),
+			'handle' => $list->getVar('list_handle', 'n'),
+			'icon' => $icon,
+			'groups' => $groups,
+			'operations' => $operations,
+			'scope' => $scopes[$list->getVar('scope')] ?? 'all',
+			'people_choose_scope' => (bool) $list->getVar('scope_choice'),
+			'unseen_only' => (bool) $list->getVar('unseen_only'),
+			'conditions' => formulizeHandler::readableConditionList($activityLists_handler->getConditions($list)),
+			'elements' => $elements,
+			'entries_to_show' => intval($list->getVar('entry_limit')),
+			'days_to_show' => intval($list->getVar('day_limit')),
+			'seconds_between_changes' => intval($list->getVar('seconds_to_create')),
+			'view_entry_screen' => intval($list->getVar('viewentryscreen')) ?: 'default',
+			'view_all_screen' => intval($list->getVar('viewallscreen')) ?: 'default',
+			'show_on_all_applications' => (bool) $list->getVar('on_homepage'),
+			'position' => intval($list->getVar('position'))
+		];
+		if(!$groups) {
+			$details['about_the_groups'] = 'No group is given this list yet, so no one sees it. Give it groups with update_activity_list.';
+		}
+		return $details;
 	}
 
 	/**
