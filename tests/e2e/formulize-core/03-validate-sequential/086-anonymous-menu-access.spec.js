@@ -12,8 +12,8 @@ import { E2E_TEST_BASE_URL, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD } f
 //
 // The museum system gives Anonymous no menu items (01-setup/015), so anonymous visitors start with no menu.
 //
-// The tests run in order in one worker: each one depends on the one before it. CI runs the validate suite
-// with --workers=4 --fully-parallel, which overrides the serial defaults in playwright.config.js.
+// This changes the Museum menu, which every user sees, so it isn't one of the validate specs that run at the
+// same time as each other. The tests run in order: each one depends on the one before it.
 test.describe.configure({ mode: 'serial' });
 
 // The groups 01-setup/015 gives every Museum menu item, which the Surveys item goes back to at the end

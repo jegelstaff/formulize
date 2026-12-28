@@ -518,3 +518,14 @@ while ($row = $xoopsDB->fetchArray($result)) {
 ```
 
 **Prefer handlers over direct SQL** for security and consistency. See [escaping](escaping.md) for how to escape values, including in a Criteria.
+
+### Transactions
+
+Formulize has used none for most of its life, so most code that rewrites settings deletes the rows and inserts them again, and another request that reads them in between finds none. Where people would notice that gap, wrap the change in `$xoopsDB->beginTransaction()`, then `commit()`, or `rollBack()` if a step fails. Other requests then see the old settings until the commit.
+
+- **Follow every `beginTransaction()` with exactly one `commit()` or `rollBack()`, whatever happens in between.** The database object counts them, so a function that uses a transaction can be called inside another's: only the outermost one is real, and an inner `rollBack()` makes the outer `commit()` undo everything and return false. If a transaction can't be started, the queries are made one at a time, as they would be without one.
+- **Put the work inside `try`, and in `catch (Throwable $e)` roll back and throw it again,** unless nothing between the begin and the commit can throw except what you throw yourself, after rolling back. An exception that gets past a transaction leaves it open, and some callers catch exceptions and carry on, such as the MCP tools. Every later write in the request then goes into the open transaction and is undone when the request ends, with no error. `copyGroupPermissions()` shows the pattern.
+- **Only InnoDB tables take part.** Formulize's tables are InnoDB, and so are the core tables on any site installed on MySQL 5.5 or later. A MyISAM table is changed straight away, as it would be without a transaction.
+- **Don't change a table's structure inside one,** such as adding an element's field, because MySQL commits the transaction before it does that.
+
+`copyGroupPermissions()` in `class/usersGroupsPerms.php` uses one, because without it the members of an entry group lost their menu and their forms whenever their template group's menu entries or permissions were saved.

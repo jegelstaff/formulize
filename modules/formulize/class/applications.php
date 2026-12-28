@@ -649,6 +649,8 @@ class formulizeApplicationsHandler {
         if(!$result = $this->db->query($updatesql)) {
             throw new Exception("Error updating Menu Item. SQL dump:\n" . $updatesql . "\n".$this->db->error()."\nPlease contact <a href=mailto:info@formulize.org>info@formulize.org</a> for assistance.");
         }else{
+			// the permissions are deleted and written again, so do it in a transaction, or the item's groups don't have it in between
+			$this->db->beginTransaction();
         	//delete existing permissions for this menu item
         	$deletepermissions = "DELETE FROM `".$this->db->prefix("formulize_menu_permissions")."` WHERE menu_id=".intval($linkValues[0]).";";
        	 	$result = $this->db->query($deletepermissions);
@@ -666,11 +668,14 @@ class formulizeApplicationsHandler {
                     }
                     $permissionsql = "INSERT INTO `".$this->db->prefix("formulize_menu_permissions")."` VALUES (null,".intval($linkValues[0]).",". $groupid.",".$defaultScreen.")";
            	     if(!$result = $this->db->query($permissionsql)) {
-           	     	throw new Exception("Error updating Menu Item permissions.".$linkValues[4]." SQL dump:\n" . $permissionsql . "\n".$this->db->error()."\nPlease contact <a href=mailto:info@formulize.org>info@formulize.org</a> for assistance.");
+						$error = $this->db->error();
+						$this->db->rollBack();
+           	     	throw new Exception("Error updating Menu Item permissions.".$linkValues[4]." SQL dump:\n" . $permissionsql . "\n".$error."\nPlease contact <a href=mailto:info@formulize.org>info@formulize.org</a> for assistance.");
            	 		}
                     $defaultScreen = 0;
            		  }
         	 }
+			$this->db->commit();
 			// the item's groups may have gained or lost Anonymous
 			$this->syncAnonymousAccessToFormMenuBlock();
 		}

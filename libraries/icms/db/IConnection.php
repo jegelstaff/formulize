@@ -77,6 +77,11 @@ interface icms_db_IConnection {
 	 * @return bool
 	 */
 	public function rollBack();
+	/**
+	 * Whether a transaction is open
+	 * @return bool
+	 */
+	public function inTransaction();
 
 	/**
 	 * Prepares an SQL statement

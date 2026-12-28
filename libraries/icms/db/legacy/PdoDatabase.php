@@ -18,6 +18,16 @@ class icms_db_legacy_PdoDatabase extends icms_db_legacy_Database {
 	 * @var int
 	 */
 	protected $rowCount = 0;
+	/**
+	 * How many transactions are open, counting the ones inside others
+	 * @var int
+	 */
+	private $transactionDepth = 0;
+	/**
+	 * Whether a transaction inside another rolled back, so the outer one must too
+	 * @var bool
+	 */
+	private $transactionRollbackOnly = false;
 
 	public function __construct( $connection, $allowWebChanges = false ) {
 		parent::__construct($connection, $allowWebChanges);
@@ -49,6 +59,87 @@ class icms_db_legacy_PdoDatabase extends icms_db_legacy_Database {
 	}
 	public function connect($selectdb = true) {
 		return true;
+	}
+
+	/**
+	 * Start a transaction. Other requests see the changes made in it all at once when it's committed,
+	 * and never part way through. Only InnoDB tables take part: a change to a MyISAM table is made
+	 * straight away, as it would be without a transaction. Don't change a table's structure inside one,
+	 * because MySQL commits the transaction first.
+	 *
+	 * Always follow it with exactly one commit() or rollBack(), including before throwing. Transactions
+	 * can be nested: only the outermost one is real, and the inner ones' commits and roll backs are
+	 * counted against it, so a function that uses one can be called by another that does. If the database
+	 * can't start one, the queries are made one at a time, as they would be without it.
+	 *
+	 * @return bool True if a transaction is open
+	 */
+	public function beginTransaction() {
+		$this->transactionDepth++;
+		if ($this->transactionDepth > 1) {
+			return $this->pdo->inTransaction();
+		}
+		$this->transactionRollbackOnly = false;
+		try {
+			return $this->pdo->inTransaction() || $this->pdo->beginTransaction();
+		} catch (Exception $e) {
+			return false;
+		}
+	}
+
+	/**
+	 * Finish a transaction that beginTransaction() started. Inside another transaction this only counts
+	 * it as finished, and the outer one decides. If something inside the transaction rolled back, the
+	 * changes are undone instead of committed.
+	 *
+	 * @return bool True if the changes were committed, or will be with the outer transaction
+	 */
+	public function commit() {
+		if ($this->transactionDepth < 1) {
+			return false;
+		}
+		$this->transactionDepth--;
+		if ($this->transactionDepth > 0) {
+			return !$this->transactionRollbackOnly;
+		}
+		if ($this->transactionRollbackOnly) {
+			$this->transactionRollbackOnly = false;
+			$this->rollBackNow();
+			return false;
+		}
+		try {
+			// if none could be started, each query was committed as it was made
+			return $this->pdo->inTransaction() ? $this->pdo->commit() : true;
+		} catch (Exception $e) {
+			return false;
+		}
+	}
+
+	/**
+	 * Undo the changes made since beginTransaction(), in InnoDB tables. Inside another transaction, the
+	 * outer one is undone too when it finishes, since its changes may depend on these.
+	 *
+	 * @return bool True on success
+	 */
+	public function rollBack() {
+		if ($this->transactionDepth < 1) {
+			return false;
+		}
+		$this->transactionDepth--;
+		if ($this->transactionDepth > 0) {
+			$this->transactionRollbackOnly = true;
+			return true;
+		}
+		$this->transactionRollbackOnly = false;
+		return $this->rollBackNow();
+	}
+
+	private function rollBackNow() {
+		try {
+			return $this->pdo->inTransaction() ? $this->pdo->rollBack() : false;
+		} catch (Exception $e) {
+			return false;
+		}
 	}
 	public function close() {
  		$this->pdo = null;

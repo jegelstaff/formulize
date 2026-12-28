@@ -559,53 +559,70 @@ class formulizePermHandler {
 
 		global $xoopsDB;
 
-		// Copy group_permission records using the groupperm handler
-		$gperm_handler = xoops_gethandler('groupperm');
-		if (!$gperm_handler->copyGroupIdRights($sourceGroupId, $targetGroupId, $modid)) {
-			return false;
-		}
+		// The target's rights, filters and menu items are deleted and copied again. Without a transaction,
+		// its members have none of them in between, so a page drawn for them then has no menu, and they
+		// can't open or save their forms. Members of an entry group lose them whenever someone saves
+		// its template group's menu entries or permissions.
+		$xoopsDB->beginTransaction();
+		// Every way out of here commits or rolls back, or the transaction would stay open, and the rest of the
+		// request's writes would go into it and be undone when the request ends
+		try {
+			// Copy group_permission records using the groupperm handler
+			$gperm_handler = xoops_gethandler('groupperm');
+			$copied = $gperm_handler->copyGroupIdRights($sourceGroupId, $targetGroupId, $modid);
 
-		// Delete existing filters for target group and copy from source
-		$xoopsDB->queryF("DELETE FROM " . $xoopsDB->prefix("formulize_group_filters") .
-			" WHERE groupid = $targetGroupId");
+			// Delete existing filters for target group and copy from source
+			$copied = $copied && $xoopsDB->queryF("DELETE FROM " . $xoopsDB->prefix("formulize_group_filters") .
+				" WHERE groupid = $targetGroupId");
 
-		$sql = "INSERT INTO " . $xoopsDB->prefix("formulize_group_filters") .
-			" (fid, groupid, filter) " .
-			"SELECT fid, $targetGroupId, filter " .
-			"FROM " . $xoopsDB->prefix("formulize_group_filters") .
-			" WHERE groupid = $sourceGroupId";
-		$xoopsDB->queryF($sql); // OK if no rows to copy
+			$sql = "INSERT INTO " . $xoopsDB->prefix("formulize_group_filters") .
+				" (fid, groupid, filter) " .
+				"SELECT fid, $targetGroupId, filter " .
+				"FROM " . $xoopsDB->prefix("formulize_group_filters") .
+				" WHERE groupid = $sourceGroupId";
+			$copied = $copied && $xoopsDB->queryF($sql); // OK if no rows to copy
 
-		// Delete existing menu entry permissions for target group and copy from source
-		// (menu permissions are a Formulize-only concept, so always copied regardless of $modid)
-		$xoopsDB->queryF("DELETE FROM " . $xoopsDB->prefix("formulize_menu_permissions") .
-			" WHERE group_id = $targetGroupId");
+			// Delete existing menu entry permissions for target group and copy from source
+			// (menu permissions are a Formulize-only concept, so always copied regardless of $modid)
+			$copied = $copied && $xoopsDB->queryF("DELETE FROM " . $xoopsDB->prefix("formulize_menu_permissions") .
+				" WHERE group_id = $targetGroupId");
 
-		$sql = "INSERT INTO " . $xoopsDB->prefix("formulize_menu_permissions") .
-			" (menu_id, group_id, default_screen) " .
-			"SELECT menu_id, $targetGroupId, default_screen " .
-			"FROM " . $xoopsDB->prefix("formulize_menu_permissions") .
-			" WHERE group_id = $sourceGroupId";
-		$xoopsDB->queryF($sql); // OK if no rows to copy
+			$sql = "INSERT INTO " . $xoopsDB->prefix("formulize_menu_permissions") .
+				" (menu_id, group_id, default_screen) " .
+				"SELECT menu_id, $targetGroupId, default_screen " .
+				"FROM " . $xoopsDB->prefix("formulize_menu_permissions") .
+				" WHERE group_id = $sourceGroupId";
+			$copied = $copied && $xoopsDB->queryF($sql); // OK if no rows to copy
 
-		// Copy groupscope settings with relative mapping across all forms
-		$form_handler = xoops_getmodulehandler('forms', 'formulize');
-		$forms = $form_handler->getAllForms();
-		foreach ($forms as $thisForm) {
-			$thisFid = $thisForm->getVar('id_form');
-			$permHandler = new formulizePermHandler($thisFid);
-			$scopeGroupIds = $permHandler->getGroupScopeGroupIds($sourceGroupId);
-			$resolvedScopeGroups = array();
-			if (is_array($scopeGroupIds) && count($scopeGroupIds) > 0) {
-				foreach ($scopeGroupIds as $scopeGid) {
-					$resolvedScopeGroups[] = isset($groupIdMapping[$scopeGid]) ? $groupIdMapping[$scopeGid] : $scopeGid;
+			// Copy groupscope settings with relative mapping across all forms
+			if ($copied) {
+				$form_handler = xoops_getmodulehandler('forms', 'formulize');
+				$forms = $form_handler->getAllForms();
+				foreach ($forms as $thisForm) {
+					$thisFid = $thisForm->getVar('id_form');
+					$permHandler = new formulizePermHandler($thisFid);
+					$scopeGroupIds = $permHandler->getGroupScopeGroupIds($sourceGroupId);
+					$resolvedScopeGroups = array();
+					if (is_array($scopeGroupIds) && count($scopeGroupIds) > 0) {
+						foreach ($scopeGroupIds as $scopeGid) {
+							$resolvedScopeGroups[] = isset($groupIdMapping[$scopeGid]) ? $groupIdMapping[$scopeGid] : $scopeGid;
+						}
+					}
+					// Always call setGroupScopeGroups so that resetting source to default clears the target too
+					$permHandler->setGroupScopeGroups($targetGroupId, $resolvedScopeGroups);
 				}
 			}
-			// Always call setGroupScopeGroups so that resetting source to default clears the target too
-			$permHandler->setGroupScopeGroups($targetGroupId, $resolvedScopeGroups);
+		} catch (Throwable $e) {
+			$xoopsDB->rollBack();
+			throw $e;
 		}
 
-		return true;
+		if ($copied) {
+			$copied = $xoopsDB->commit();
+		} else {
+			$xoopsDB->rollBack();
+		}
+		return (bool) $copied;
 	}
 
 	/**
