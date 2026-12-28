@@ -124,7 +124,7 @@ test('a list made with only a title starts as one made on the tab does', async (
 	lists[PLAIN] = list.activity_list_id;
 	expect(list).toMatchObject({
 		form_id: fid, title: PLAIN, handle: 'requests_from_mcp', icon: 'clock', groups: [], operations: ['new', 'updated'], scope: 'all',
-		people_choose_scope: false, unseen_only: true, conditions: [], elements: [], entries_to_show: 5, days_to_show: 0,
+		people_choose_scope: false, unseen_only: true, count_as_seen_before: expect.stringMatching(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/), conditions: [], elements: [], entries_to_show: 5, days_to_show: 0,
 		seconds_between_changes: 2, view_entry_screen: 'default', view_all_screen: 'default', show_on_all_applications: true, position: 1,
 	});
 	expect(list.about_the_groups).toContain('no one sees it');
@@ -146,6 +146,7 @@ test('every setting is saved, read back the same, and can be sent back unchanged
 		scope: 'their_groups_entries',
 		people_choose_scope: true,
 		unseen_only: false,
+		count_as_seen_before: '2026-12-01 09:30:00',
 		conditions: [{ element: status, operator: '=', value: 'Pending', type: 'match-all' }],
 		elements: [{ element: status, show_name: false }],
 		entries_to_show: 7,
@@ -190,7 +191,20 @@ test('every setting is saved, read back the same, and can be sent back unchanged
 	await expect(drawer.getByLabel('All Curators', { exact: true })).toBeChecked();
 	await expect(drawer.getByLabel('Only show entries the user has not yet seen')).not.toBeChecked();
 	await expect(drawer.getByLabel('Let people choose whose entries the list shows')).toBeChecked();
+	await expect(drawer.getByLabel('Yes, everything made or changed before:')).toBeChecked();
+	await expect(drawer.getByLabel('Count as seen everything made or changed before this date')).toHaveValue('2026-12-01 09:30');
 	await expect(drawer.locator(`#activity_conditions_${lists[FULL]}`)).toContainText('Status = Pending');
+});
+
+test('older entries count as seen from now, from a date, or not at all', async ({ request }) => {
+	const timeNow = value('SELECT NOW()');
+	const fromNow = await callToolOk(request, 'update_activity_list', { activity_list: lists[PLAIN], count_as_seen_before: 'now' });
+	expect(fromNow.count_as_seen_before).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+	expect(fromNow.count_as_seen_before >= timeNow).toBe(true); // the database's time, which the entries are dated in
+	// a date alone is midnight
+	expect((await callToolOk(request, 'update_activity_list', { activity_list: lists[PLAIN], count_as_seen_before: '2026-12-01' })).count_as_seen_before).toBe('2026-12-01 00:00:00');
+	expect((await callToolOk(request, 'update_activity_list', { activity_list: lists[PLAIN], count_as_seen_before: null })).count_as_seen_before).toBeNull();
+	expect(value(`SELECT seen_before IS NULL FROM ${dbPrefix()}_formulize_activity_lists WHERE list_id = ${lists[PLAIN]}`)).toBe('1');
 });
 
 test('a list given to a form-based group reaches its entry groups, and people in them get it', async ({ request, browser }) => {
@@ -224,6 +238,8 @@ test('what can not be used is refused, with what to do instead', async ({ reques
 	await expectRefused(request, 'update_activity_list', { activity_list: lists[PLAIN], operations: [] }, 'at least one');
 	await expectRefused(request, 'update_activity_list', { activity_list: lists[PLAIN], icon: { emoji: 'not an emoji' } }, 'icon');
 	await expectRefused(request, 'update_activity_list', { activity_list: lists[PLAIN], entries_to_show: 51 }, '1 to 50');
+	await expectRefused(request, 'update_activity_list', { activity_list: lists[PLAIN], count_as_seen_before: 'next week' }, 'count_as_seen_before');
+	await expectRefused(request, 'update_activity_list', { activity_list: lists[PLAIN], count_as_seen_before: '2026-02-30' }, 'count_as_seen_before');
 	await expectRefused(request, 'update_activity_list', { activity_list: 999999 }, 'no activity list');
 	await expectRefused(request, 'get_activity_list_details', { activity_list: 'no_such_list' }, 'no activity list');
 	await expectRefused(request, 'create_activity_list', { form_id: fid }, 'title');

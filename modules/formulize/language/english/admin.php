@@ -1675,6 +1675,11 @@ define("_AM_ACTIVITY_SCOPE_CHOICE_DESC", "The list starts with the entries chose
 define("_AM_ACTIVITY_CONDITIONS", "Are there conditions that entries have to meet?");
 define("_AM_ACTIVITY_UNSEEN_ONLY", "Only show entries the user has not yet seen");
 define("_AM_ACTIVITY_UNSEEN_ONLY_DESC", "A user has seen an entry once they open it, or mark the list as seen. If someone else changes the entry, it is unseen again. The changes a user makes themselves count as seen.");
+define("_AM_ACTIVITY_SEEN_BEFORE", "Count all entries before this date as seen:");
+define("_AM_ACTIVITY_SEEN_BEFORE_TIME", "Time"); // for screen readers, on the time box beside the date
+define("_AM_ACTIVITY_SEEN_BEFORE_CLEAR", "Clear"); // empties the box, so no entries count as seen because of their age
+define("_AM_ACTIVITY_SEEN_BEFORE_DESC", "If you set no date then all existing entries in the form will be treated as unseen by users.");
+define("_AM_ACTIVITY_CONDITIONS_INTRO", "Only show entries meeting these conditions:"); // above the boxes for the conditions
 define("_AM_ACTIVITY_CONDITIONS_DESC", "Use {USER} for the person who is looking at the list, such as when the Supervisor is {USER}.");
 define("_AM_ACTIVITY_COLUMNS", "Which elements are shown in the list?");
 define("_AM_ACTIVITY_COLUMNS_DESC", "Each entry is named by the form's principal identifier. The elements you choose here are shown under the name, except to people who can't see them in the form. An element's name is its column heading, or its caption if it has no column heading.");
@@ -1705,3 +1710,4 @@ define("_AM_ACTIVITY_ERROR_CONDITION_ELEMENT", "The conditions can only use the 
 define("_AM_ACTIVITY_ERROR_ENTRY_SCREEN", "Screen %1\$s isn't a form screen of the form \"%2\$s\", so entries can't open in it.");
 define("_AM_ACTIVITY_ERROR_VIEW_ALL_SCREEN", "Screen %1\$s isn't a list, calendar, map or template screen of the form \"%2\$s\", so View all can't go to it.");
 define("_AM_ACTIVITY_ERROR_DELETED", "A list can only show deleted entries when the form has revision history. Turn it on in the form's settings first.");
+define("_AM_ACTIVITY_ERROR_SEEN_BEFORE", "Error: \"%s\" isn't a date. Type the date as 2026-12-31, or with a time, as 2026-12-31 14:30.");

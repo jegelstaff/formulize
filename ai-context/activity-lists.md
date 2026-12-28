@@ -51,7 +51,7 @@ Deletions need the form's revision history. A revision is saved *before* each up
 
 ## What someone hasn't seen
 
-An entry in a list is **unseen** when someone else made or changed it, since the person last marked the list as seen, and since they last opened the entry. An entry they've never opened is unseen, however old it is. The code never says "new" for this, because New is a kind of entry.
+An entry in a list is **unseen** when someone else made or changed it, since the person last marked the list as seen, after the list's `seen_before` date, and since they last opened the entry. Without a `seen_before` date, an entry they've never opened is unseen, however old it is. The code never says "new" for this, because New is a kind of entry.
 
 With its `unseen_only` setting on, which is the default, a list shows only unseen entries. With it off, the list shows every entry that meets its conditions, with a dot on the unseen ones.
 
@@ -59,6 +59,7 @@ With its `unseen_only` setting on, which is the default, a list shows only unsee
 - **A person's own changes count as seen,** because they had the entry open. The save comes after the opening is recorded, so it needs its own check.
 - **The rule is written twice,** in the handler's `unseenSQL()` for the query and `markUnseen()` for the lines being shown. Change both. Anything that needs to know should ask the handler's `getContents()`, which has every entry in the list with whether it's unseen, and not read the tables.
 - **What's kept is one row for each entry a person has opened** (`formulize_activity_seen`), in forms that have lists, and one for each list they've marked (`formulize_activity_lists_marked_seen`), which is what "Mark all as seen" writes. The mark is a time, so it covers deleted entries, which can't be opened, and leaves the person's other lists alone. An entry's rows go when it's deleted. When every list of a form only goes back so many days, older rows can't matter, and `recordEntrySeen()` clears them.
+- **A list can count everything before a date as seen, by everyone,** with `seen_before`. A new list starts with the time it's made, so that entry entry already there is not treated as unseen. The date can be changed or cleared by a webmaster or MCP client.
 - **Nothing is recorded while masquerading,** or a webmaster looking around as someone would clear that person's lists.
 - **People who aren't logged in get everything,** since there's no telling what they've seen.
 - **The dates are the database's.** Entries are dated with `NOW()`, so compare them with `getDatabaseTime()`, and not with PHP's time, which can be in another time zone.

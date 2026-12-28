@@ -37,6 +37,7 @@ If the Font Awesome icons don't appear, the computer can't reach Font Awesome's 
 - **Whose entries.** Everything the person can see in the form, only their groups' entries, or only their own.
 - **Let people choose whose entries the list shows.** The list then has a menu in its corner, with Mine, My groups' and Everyone's. It starts on the choice above, and each person's choice is kept for them. It only offers what the form's permissions let the person see, so someone who can only see their own entries doesn't get the menu.
 - **Only entries the user hasn't seen.** This is on to start with, so entries leave the list once they've been opened. Turn it off for a list that should show everything, such as what's waiting for approval.
+- **Count all entries before this date as seen.** A new list starts with the moment it was made, so people only see what happens after that, including people who join the list's groups later. Choose another date, and a time if you like, to count everything before it as seen. With no time, it's the start of the day. Click **Clear** for no date, and then every entry already in the form shows as unseen to everyone until they open it. Clear it for a list of things to do, if the older entries are work that's still waiting.
 - **Conditions.** For example, Status = Approved. Use `{USER}` for the person who's looking at the list, so Supervisor = {USER} gives each supervisor a list of their own.
 - **How far back to go.** Leave the number of days blank for a list of things to do, so nothing drops off it before it's done.
 

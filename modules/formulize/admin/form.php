@@ -1218,6 +1218,8 @@ function formulize_activityTabContent($formObject, $screens) {
 				'seconds_to_create' => $list->getVar('seconds_to_create'),
 				'conditions_ui' => formulize_createFilterUI($activityLists_handler->getConditions($list), "activitylist$listId", $fid, 'form-activity'),
 				'unseen_only' => $list->getVar('unseen_only'),
+				'seen_before' => htmlspecialchars(formulizeActivityListsHandler::seenBeforeAsTyped($list->getVar('seen_before', 'n'))[0]),
+				'seen_before_time' => htmlspecialchars(formulizeActivityListsHandler::seenBeforeAsTyped($list->getVar('seen_before', 'n'))[1]),
 				'scope' => $list->getVar('scope'),
 				'scope_choice' => $list->getVar('scope_choice'),
 				'groups' => (array) $list->getVar('groups'),

@@ -614,6 +614,7 @@ trait resources {
 			'scope' => $scopes[$list->getVar('scope')] ?? 'all',
 			'people_choose_scope' => (bool) $list->getVar('scope_choice'),
 			'unseen_only' => (bool) $list->getVar('unseen_only'),
+			'count_as_seen_before' => $list->getVar('seen_before', 'n') ? (string) $list->getVar('seen_before', 'n') : null,
 			'conditions' => formulizeHandler::readableConditionList($activityLists_handler->getConditions($list)),
 			'elements' => $elements,
 			'entries_to_show' => intval($list->getVar('entry_limit')),

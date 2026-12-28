@@ -2719,6 +2719,19 @@ html:has(.formulize-admin-ui) #savebutton input {
   border-color: #1e6fd9;
   background-color: #e8f0fc; }
 
+/* An empty date or time box on the Activity Lists tab. Safari fills one with today's date and a time, in grey, which look like values
+   that have been chosen, so in Safari the text is hidden until someone clicks in to choose one. Chrome and Firefox show the format
+   instead, which can't be taken for a value, so they're left alone. The script in form_activity.html keeps the class up to date.
+   Only WebKit, which is Safari and every browser on iPhone and iPad, understands font: -apple-system-body, so the @supports is how
+   the rule reaches Safari and not Chrome. */
+@supports (font: -apple-system-body) and (-webkit-appearance: none) {
+  .activity-seen-before .activity-seen-before--empty:not(:focus)::-webkit-datetime-edit {
+    color: transparent; } }
+
+/* the line above an activity list's conditions, set apart from the boxes under it */
+.activity-conditions-intro {
+  margin-bottom: 0.75em; }
+
 /* modules/system/style.css gives every li a bullet inside it, and in an autocomplete's menu that bullet takes a line of
    its own above the item's link, which is a block, so each item was twice as tall as its text */
 .ui-autocomplete .ui-menu-item {

@@ -1225,6 +1225,11 @@ define("_AM_ACTIVITY_SCOPE_CHOICE_DESC", "La liste commence avec les entrées ch
 define("_AM_ACTIVITY_CONDITIONS", "Les entrées doivent-elles remplir des conditions ?");
 define("_AM_ACTIVITY_UNSEEN_ONLY", "Ne montrer que les entrées que l'utilisateur n'a pas encore vues");
 define("_AM_ACTIVITY_UNSEEN_ONLY_DESC", "Un utilisateur a vu une entrée quand il l'ouvre, ou quand il marque la liste comme vue. Si quelqu'un d'autre modifie l'entrée, elle est de nouveau non vue. Les modifications qu'un utilisateur fait lui-même comptent comme vues.");
+define("_AM_ACTIVITY_SEEN_BEFORE", "Compter comme vues toutes les entrées antérieures à cette date :");
+define("_AM_ACTIVITY_SEEN_BEFORE_TIME", "Heure");
+define("_AM_ACTIVITY_SEEN_BEFORE_CLEAR", "Effacer");
+define("_AM_ACTIVITY_SEEN_BEFORE_DESC", "Si vous ne choisissez pas de date, toutes les entrées existantes du formulaire seront considérées comme non vues par les utilisateurs.");
+define("_AM_ACTIVITY_CONDITIONS_INTRO", "Ne montrer que les entrées qui remplissent ces conditions :");
 define("_AM_ACTIVITY_CONDITIONS_DESC", "Utilisez {USER} pour la personne qui regarde la liste, par exemple quand le superviseur est {USER}.");
 define("_AM_ACTIVITY_COLUMNS", "Quels éléments sont montrés dans la liste ?");
 define("_AM_ACTIVITY_COLUMNS_DESC", "Chaque entrée est nommée par l'identifiant principal du formulaire. Les éléments que vous choisissez ici sont montrés sous le nom, sauf aux personnes qui ne peuvent pas les voir dans le formulaire. Le nom d'un élément est son en-tête de colonne, ou son libellé s'il n'a pas d'en-tête de colonne.");
@@ -1254,6 +1259,7 @@ define("_AM_ACTIVITY_ERROR_CONDITION_ELEMENT", "Les conditions ne peuvent utilis
 define("_AM_ACTIVITY_ERROR_ENTRY_SCREEN", "L'écran %1\$s n'est pas un écran de formulaire du formulaire « %2\$s », les entrées ne peuvent donc pas s'y ouvrir.");
 define("_AM_ACTIVITY_ERROR_VIEW_ALL_SCREEN", "L'écran %1\$s n'est pas un écran de liste, de calendrier, de carte ou de gabarit du formulaire « %2\$s », Tout voir ne peut donc pas y mener.");
 define("_AM_ACTIVITY_ERROR_DELETED", "Une liste ne peut montrer les entrées supprimées que si le formulaire garde l'historique des révisions. Activez-le d'abord dans les paramètres du formulaire.");
+define("_AM_ACTIVITY_ERROR_SEEN_BEFORE", "Erreur : « %s » n'est pas une date. Tapez la date sous la forme 2026-12-31, ou avec une heure, 2026-12-31 14:30.");
 define("_AM_ACTIVITY_ERROR_DELETE", "Erreur : la liste d'activité « %s » n'a pas pu être supprimée.");
 
 include_once XOOPS_ROOT_PATH.'/modules/formulize/language/english/admin.php'; // just to catch whatever constants might be missing

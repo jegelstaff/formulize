@@ -509,6 +509,7 @@ CREATE TABLE formulize_activity_lists (
   seconds_to_create smallint(5) NOT NULL default 2,
   conditions text NULL default NULL,
   unseen_only tinyint(1) NOT NULL default 1,
+  seen_before datetime NULL default NULL,
   scope varchar(10) NOT NULL default 'all',
   scope_choice tinyint(1) NOT NULL default 0,
   columns text NULL default NULL,

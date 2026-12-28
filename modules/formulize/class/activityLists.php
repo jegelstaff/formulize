@@ -34,6 +34,7 @@ class formulizeActivityList extends FormulizeObject {
 		$this->initVar('seconds_to_create', XOBJ_DTYPE_INT, formulizeActivityListsHandler::DEFAULT_SECONDS_TO_CREATE, false);
 		$this->initVar('conditions', XOBJ_DTYPE_ARRAY, serialize(array()));
 		$this->initVar('unseen_only', XOBJ_DTYPE_INT, 1, false); // leave out the entries the person has seen
+		$this->initVar('seen_before', XOBJ_DTYPE_TXTBOX, '', false, 19); // entries made or changed before this count as seen by everyone, or empty for none. See normalizeSeenBefore()
 		$this->initVar('scope', XOBJ_DTYPE_TXTBOX, 'all', false, 10); // whose entries, unless the person has chosen otherwise. See getScopeShown()
 		$this->initVar('scope_choice', XOBJ_DTYPE_INT, 0, false); // people can choose whose entries the list shows, from what they're allowed to see
 		$this->initVar('columns', XOBJ_DTYPE_ARRAY, serialize(array())); // element ids
@@ -129,6 +130,40 @@ class formulizeActivityListsHandler {
 			}
 		}
 		return '';
+	}
+
+	/**
+	 * A date that a list's entries count as seen before, as it's stored: Y-m-d H:i:s, in the database's time, like the entries' dates.
+	 * Who has opened an entry is only kept for forms that have lists, so when a form gets its first list, every entry already in it is
+	 * unseen by everyone. This is how an admin counts them as seen instead. See getSeenUpTo()
+	 * @param string $seenBefore The date, as 2026-12-31, which is midnight, 2026-12-31 14:30 or 2026-12-31 14:30:00, with or without a T in
+	 *   place of the space, or an empty string for none
+	 * @return string|false The date as it's stored, an empty string for none, or false if it isn't a date
+	 */
+	static function normalizeSeenBefore($seenBefore) {
+		$seenBefore = trim((string) $seenBefore);
+		if($seenBefore === '') {
+			return '';
+		}
+		foreach(array('Y-m-d H:i:s', 'Y-m-d H:i', 'Y-m-d\TH:i:s', 'Y-m-d\TH:i', 'Y-m-d') as $format) {
+			// the ! starts the time at midnight, and writing the date out again catches the ones that don't exist, such as 2026-02-30
+			$date = DateTime::createFromFormat('!'.$format, $seenBefore);
+			if($date AND $date->format($format) === $seenBefore AND intval($date->format('Y')) >= 1000) {
+				return $date->format('Y-m-d H:i:s');
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * A list's seen_before date as the Activity Lists tab's date and time pickers take it: 2026-12-31 and 14:30, without the seconds. The
+	 * tab's save keeps the stored date when these come back unchanged, so the seconds aren't lost.
+	 * @param string $seenBefore The date, as it's stored
+	 * @return array The date and the time for the pickers, both empty strings for none
+	 */
+	static function seenBeforeAsTyped($seenBefore) {
+		$seenBefore = (string) $seenBefore;
+		return array(substr($seenBefore, 0, 10), substr($seenBefore, 11, 5));
 	}
 
 	/**
@@ -264,6 +299,7 @@ class formulizeActivityListsHandler {
 			'seconds_to_create' => min(max(intval($list->getVar('seconds_to_create')), 0), self::MAX_SECONDS_TO_CREATE),
 			'conditions' => $this->db->quoteString(serialize($list->getVar('conditions'))),
 			'unseen_only' => $list->getVar('unseen_only') ? 1 : 0,
+			'seen_before' => ($seenBefore = self::normalizeSeenBefore($list->getVar('seen_before', 'n'))) ? $this->db->quoteString($seenBefore) : 'NULL',
 			'scope' => $this->db->quoteString($scope),
 			'scope_choice' => $list->getVar('scope_choice') ? 1 : 0,
 			'columns' => $this->db->quoteString(serialize(array_values(array_map('intval', (array) $list->getVar('columns'))))),
@@ -443,6 +479,18 @@ class formulizeActivityListsHandler {
 		$result = $this->db->query("SELECT marked_datetime FROM ".$this->db->prefix('formulize_activity_lists_marked_seen')." WHERE uid = $uid AND list_id = $listId");
 		$row = $result ? $this->db->fetchArray($result) : false;
 		return $this->markedSeenTimes[$uid][$listId] = $row ? $row['marked_datetime'] : '';
+	}
+
+	/**
+	 * The time up to which everything in a list counts as seen by a person: when they last marked it as seen, or the list's seen_before
+	 * date, whichever is later. An entry opened since it was last changed is seen as well. See unseenSQL()
+	 * @param int $uid The user id
+	 * @param object $list The activity list
+	 * @return string The date and time, or an empty string if there's neither
+	 */
+	function getSeenUpTo($uid, $list) {
+		// both are Y-m-d H:i:s, so the later one is the greater string, and an empty string is less than either
+		return max($this->getMarkedSeenTime($uid, $list->getVar('list_id')), (string) $list->getVar('seen_before', 'n'));
 	}
 
 	/**
@@ -1042,8 +1090,8 @@ class formulizeActivityListsHandler {
 
 	/**
 	 * The SQL for whether the current user hasn't seen an entry: someone else made or changed it, since the user last marked the list as
-	 * seen, and since they last opened the entry. An entry they've never opened hasn't been seen, however old it is.
-	 * markUnseen() goes by the same rule.
+	 * seen, after the list's seen_before date, and since they last opened the entry. Without a seen_before date, an entry they've never
+	 * opened hasn't been seen, however old it is. markUnseen() goes by the same rule. See getSeenUpTo()
 	 * @param object $list The activity list
 	 * @param string $dateField The date the list goes by, creation_datetime or mod_datetime
 	 * @return string A condition on the form's fields
@@ -1051,7 +1099,7 @@ class formulizeActivityListsHandler {
 	private function unseenSQL($list, $dateField) {
 		global $xoopsUser;
 		$uid = intval($xoopsUser->getVar('uid'));
-		$markedSeen = $this->getMarkedSeenTime($uid, $list->getVar('list_id'));
+		$markedSeen = $this->getSeenUpTo($uid, $list);
 		// who did it. See makeLine()
 		$doneBy = $dateField == 'mod_datetime' ? 'main.mod_uid' : "IF(".$this->hasChangedSQL($list).", main.creation_uid, main.mod_uid)";
 		return "$doneBy != $uid"
@@ -1073,7 +1121,7 @@ class formulizeActivityListsHandler {
 			return $lines;
 		}
 		$uid = intval($xoopsUser->getVar('uid'));
-		$markedSeen = $this->getMarkedSeenTime($uid, $list->getVar('list_id'));
+		$markedSeen = $this->getSeenUpTo($uid, $list);
 		$seenTimes = $this->getSeenTimes($uid, $list->getVar('fid'), array_column($lines, 'entry_id'));
 		foreach($lines as $i => $line) {
 			$seen = ($line['kind'] != 'deleted' AND isset($seenTimes[$line['entry_id']])) ? $seenTimes[$line['entry_id']] : '';

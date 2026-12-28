@@ -218,6 +218,25 @@
 		}, 0);
 	});
 
+	// Entries before a date and time count as seen. The boxes are the browser's own date and time pickers, and Clear empties both, which is no date.
+	// An empty box has a class, so the date and time Safari fills it with in grey are hidden. See formulize-admin.css
+	function markEmpty(box) {
+		$(box).toggleClass('activity-seen-before--empty', $(box).val() == '');
+	}
+	activityForm.find(".activity-seen-before-date, .activity-seen-before-time").each(function() {
+		markEmpty(this);
+	}).bind('change input', function() {
+		markEmpty(this);
+		setDisplay('savewarning', 'block');
+	});
+	activityForm.find(".activity-seen-before-clear").bind('click', function() {
+		$(this).closest('.activity-seen-before').find('.activity-seen-before-date, .activity-seen-before-time').val('').each(function() {
+			markEmpty(this);
+		});
+		setDisplay('savewarning', 'block');
+		return false;
+	});
+
 	accordion.bind("sortupdate", function() {
 		setDisplay('savewarning', 'block');
 	});

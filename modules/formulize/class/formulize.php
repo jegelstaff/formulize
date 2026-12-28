@@ -1122,8 +1122,9 @@ class formulizeHandler {
 	 * differently. Only the properties given are changed. See ai-context/activity-lists.md
 	 *
 	 * Properties are internal values: title, list_handle, icon, show_new, show_updated, show_deleted, seconds_to_create, conditions (the four
-	 * parallel arrays), unseen_only, scope, scope_choice, columns and named_columns (element ids), entry_limit, day_limit, viewentryscreen,
-	 * viewallscreen (screen ids, 0 for the form's default), on_homepage, position, and groups (group ids, the complete list). A new list needs fid.
+	 * parallel arrays), unseen_only, seen_before (a date, 'now', or an empty string for none, and the time it's made for a new list), scope, scope_choice, columns and named_columns
+	 * (element ids), entry_limit, day_limit, viewentryscreen, viewallscreen (screen ids, 0 for the form's default), on_homepage, position,
+	 * and groups (group ids, the complete list). A new list needs fid.
 	 *
 	 * The handle is settled the way the tab does it: until a list has a handle, it's made from the title, unless the list still has the title
 	 * it was made with. After that it only changes when it's given, since template screens use it.
@@ -1201,12 +1202,20 @@ class formulizeHandler {
 				}
 			}
 		}
+		// 'now' is the database's time, which the entries' dates are in. See formulizeActivityListsHandler::normalizeSeenBefore()
+		if(array_key_exists('seen_before', $properties)) {
+			$seenBefore = $properties['seen_before'] === 'now' ? $activityLists_handler->getDatabaseTime() : formulizeActivityListsHandler::normalizeSeenBefore($properties['seen_before']);
+			if($seenBefore === false) {
+				throw new Exception(sprintf(_AM_ACTIVITY_ERROR_SEEN_BEFORE, (string) $properties['seen_before']));
+			}
+			$properties['seen_before'] = $seenBefore;
+		}
 		// a list that already shows deletions keeps doing so while revision history is off, as the tab leaves it, so its settings can be sent back unchanged
 		if(!empty($properties['show_deleted']) AND !$list->getVar('show_deleted') AND !$formObject->getVar('store_revisions')) {
 			throw new Exception(_AM_ACTIVITY_ERROR_DELETED);
 		}
 
-		foreach(array('title', 'icon', 'show_new', 'show_updated', 'show_deleted', 'seconds_to_create', 'unseen_only', 'scope', 'scope_choice',
+		foreach(array('title', 'icon', 'show_new', 'show_updated', 'show_deleted', 'seconds_to_create', 'unseen_only', 'seen_before', 'scope', 'scope_choice',
 			'entry_limit', 'day_limit', 'viewentryscreen', 'viewallscreen', 'on_homepage', 'position') as $setting) {
 			if(array_key_exists($setting, $properties)) {
 				$list->setVar($setting, $properties[$setting]);
@@ -1218,6 +1227,10 @@ class formulizeHandler {
 			}
 		}
 		if(!$listId) {
+			// what's already in the form counts as seen, unless a date, or none, is given. See formulizeActivityListsHandler::normalizeSeenBefore()
+			if(!array_key_exists('seen_before', $properties)) {
+				$list->setVar('seen_before', $activityLists_handler->getDatabaseTime());
+			}
 			if(!array_key_exists('title', $properties) OR trim((string) $properties['title']) === '') {
 				$list->setVar('title', _AM_ACTIVITY_NEW_TITLE);
 			}

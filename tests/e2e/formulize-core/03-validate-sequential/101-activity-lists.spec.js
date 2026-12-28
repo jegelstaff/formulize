@@ -27,6 +27,9 @@ const SECONDS = 'Treat multiple changes to an entry as a single change if they h
 const UNSEEN_ONLY = 'Only show entries the user has not yet seen';
 const NOT_SEEN = 'Not looked at yet';
 const OWN_UPDATES = 'My updated requests';
+const OLDER_SEEN = 'Since this list was made';
+const SEEN_BEFORE = 'Count all entries before this date as seen:';
+const SEEN_BEFORE_TIME = 'Time';
 const HOMEPAGE = '/modules/formulize/application.php?id=all';
 const TEMPLATE_SCREEN = 'Activity template';
 const TOGETHER = 'What is new'; // two of the lists in one card, in the template screen
@@ -82,8 +85,11 @@ async function openListSettings(page, title) {
 
 const handleFor = title => title.toLowerCase().replace(/ /g, '_');
 
-/** Add an activity list. It shows only entries the person hasn't seen, unless everything is asked for. */
-async function addList(page, title, { everything = true } = {}) {
+/**
+ * Add an activity list. It shows only entries the person hasn't seen, unless everything is asked for. A new list counts everything
+ * already in the form as seen, and this clears that date, unless it's asked to keep it, so the entries made before it are in the list.
+ */
+async function addList(page, title, { everything = true, keepDate = false } = {}) {
 	await page.goto(activityTab());
 	await waitForAdminPageReady(page);
 	await saveAdminForm(page, page.getByRole('link', { name: 'Add an activity list' }));
@@ -96,6 +102,13 @@ async function addList(page, title, { everything = true } = {}) {
 	await expect(drawer.getByLabel('Handle', { exact: true })).toHaveValue(handleFor(title));
 	await expect(drawer.locator('code').first()).toHaveText(`$activityList_${handleFor(title)} = formulize_activityList('${handleFor(title)}');`);
 	await expect(drawer.getByLabel(UNSEEN_ONLY)).toBeChecked();
+	await expect(drawer.getByLabel(SEEN_BEFORE)).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
+	await expect(drawer.getByLabel(SEEN_BEFORE_TIME, { exact: true })).toHaveValue(/^\d{2}:\d{2}$/);
+	if (!keepDate) {
+		await drawer.locator('.activity-seen-before').getByRole('button', { name: 'Clear', exact: true }).click();
+		await expect(drawer.getByLabel(SEEN_BEFORE)).toHaveValue('');
+		await expect(drawer.getByLabel(SEEN_BEFORE_TIME, { exact: true })).toHaveValue('');
+	}
 	if (everything) {
 		await drawer.getByLabel(UNSEEN_ONLY).uncheck();
 	}
@@ -702,6 +715,66 @@ test('a list of only what someone has not seen', async ({ page, browser }) => {
 	page.once('dialog', dialog => dialog.accept());
 	await saveAdminForm(page, settings.getByRole('link', { name: 'Delete this activity list' }));
 	await expect.poll(() => value(`SELECT list_id FROM ${dbPrefix()}_formulize_activity_lists WHERE list_id = ${listIds[NOT_SEEN]}`)).toBeNull();
+});
+
+test('a new list counts what is already in the form as seen, until the date is changed or cleared', async ({ page, browser }) => {
+	await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
+	await addList(page, OLDER_SEEN, { everything: false, keepDate: true });
+	const seenBefore = () => value(`SELECT IFNULL(seen_before, 'none') FROM ${dbPrefix()}_formulize_activity_lists WHERE list_id = ${listIds[OLDER_SEEN]}`);
+	// the time it was made, which the tab shows without the seconds
+	const madeAt = seenBefore();
+	expect(madeAt).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+	let settings = await openListSettings(page, OLDER_SEEN);
+	await expect(settings.getByLabel(SEEN_BEFORE)).toHaveValue(madeAt.substring(0, 10));
+	await expect(settings.getByLabel(SEEN_BEFORE_TIME, { exact: true })).toHaveValue(madeAt.substring(11, 16));
+	await settings.getByLabel('Departments - All Users', { exact: true }).check();
+	await saveAdminForm(page);
+	// saving again leaves the date as it was, time and all
+	expect(seenBefore()).toBe(madeAt);
+
+	// curator2 has never opened most of the entries, and none of them are unseen
+	const curator = await as(browser, 'curator2');
+	await goHome(curator);
+	const names = card(curator, OLDER_SEEN).locator('.formulize-activity-link');
+	await expect(card(curator, OLDER_SEEN)).toContainText('There is nothing here right now.');
+	await expect(names).toHaveCount(0);
+
+	// what happens after it is unseen, as usual
+	const ahstaff = await as(browser, 'ahstaff');
+	await aMomentLater(ahstaff);
+	await changeRequest(ahstaff, 'Table', { Status: 'Found again' });
+	await ahstaff.close();
+	await goHome(curator);
+	await expect(names).toHaveCount(1);
+	await expect(names.first()).toHaveText('Table');
+
+	// an earlier date. Everything after it is unseen again, since curator2 hasn't opened those entries.
+	settings = await openListSettings(page, OLDER_SEEN);
+	await settings.getByLabel(SEEN_BEFORE).fill('2000-01-01');
+	await settings.getByLabel(SEEN_BEFORE_TIME, { exact: true }).fill('09:30');
+	await saveAdminForm(page);
+	expect(seenBefore()).toBe('2000-01-01 09:30:00');
+	settings = await openListSettings(page, OLDER_SEEN);
+	await expect(settings.getByLabel(SEEN_BEFORE)).toHaveValue('2000-01-01');
+	await expect(settings.getByLabel(SEEN_BEFORE_TIME, { exact: true })).toHaveValue('09:30');
+	await goHome(curator);
+	await expect(names).toHaveCount(4);
+
+	// Clear is no date
+	await settings.locator('.activity-seen-before').getByRole('button', { name: 'Clear', exact: true }).click();
+	await expect(settings.getByLabel(SEEN_BEFORE)).toHaveValue('');
+	await expect(settings.getByLabel(SEEN_BEFORE_TIME, { exact: true })).toHaveValue('');
+	await saveAdminForm(page);
+	expect(seenBefore()).toBe('none');
+	settings = await openListSettings(page, OLDER_SEEN);
+	await expect(settings.getByLabel(SEEN_BEFORE)).toHaveValue('');
+	await goHome(curator);
+	await expect(names).toHaveCount(4);
+	await curator.close();
+
+	page.once('dialog', dialog => dialog.accept());
+	await saveAdminForm(page, settings.getByRole('link', { name: 'Delete this activity list' }));
+	await expect.poll(() => value(`SELECT list_id FROM ${dbPrefix()}_formulize_activity_lists WHERE list_id = ${listIds[OLDER_SEEN]}`)).toBeNull();
 });
 
 test('a list in a template screen, and not on the homepage', async ({ page, browser }) => {

@@ -108,6 +108,15 @@
 		<legend><{$smarty.const._AM_ACTIVITY_CONDITIONS}></legend>
 		<p><label for="activity_unseen_<{$id}>"><input type="checkbox" id="activity_unseen_<{$id}>" name="activity_unseen_only[<{$id}>]" value="1"<{if $sectionContent.unseen_only}> checked="checked"<{/if}>> <{$smarty.const._AM_ACTIVITY_UNSEEN_ONLY}></label></p>
 		<div class="description"><p><{$smarty.const._AM_ACTIVITY_UNSEEN_ONLY_DESC}></p></div>
+		<{* the browser's own date and time pickers. Clear empties both, which is no date. The script in form_activity.html sees to that. *}>
+		<p class="activity-seen-before">
+			<label for="activity_seen_before_<{$id}>"><{$smarty.const._AM_ACTIVITY_SEEN_BEFORE}></label>
+			<input type="date" id="activity_seen_before_<{$id}>" class="activity-seen-before-date" name="activity_seen_before[<{$id}>]" value="<{$sectionContent.seen_before}>">
+			<input type="time" class="activity-seen-before-time" name="activity_seen_before_time[<{$id}>]" value="<{$sectionContent.seen_before_time}>" aria-label="<{$smarty.const._AM_ACTIVITY_SEEN_BEFORE_TIME|escape}>">
+			<button type="button" class="activity-seen-before-clear"><{$smarty.const._AM_ACTIVITY_SEEN_BEFORE_CLEAR}></button>
+		</p>
+		<div class="description"><p><{$smarty.const._AM_ACTIVITY_SEEN_BEFORE_DESC}></p></div>
+		<p class="activity-conditions-intro"><{$smarty.const._AM_ACTIVITY_CONDITIONS_INTRO}></p>
 		<div id="activity_conditions_<{$id}>"><{$sectionContent.conditions_ui}></div>
 		<div class="description"><p><{$smarty.const._AM_ACTIVITY_CONDITIONS_DESC}></p></div>
 	</fieldset>

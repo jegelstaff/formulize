@@ -885,7 +885,7 @@ People see their lists on the All Applications page. It\'s where they start when
 
 '.$activityListAbout.'
 
-Settings you leave out start as they would on the form\'s Activity Lists tab: new and updated entries, all the entries each person can see, only the ones they have not seen yet, 5 at a time, with no element values shown. With no groups, no one sees the list until you give it some. Use update_activity_list to change it later, and get_activity_list_details to read it.',
+Settings you leave out start as they would on the form\'s Activity Lists tab: new and updated entries, all the entries each person can see, only the ones they have not seen yet, with everything already in the form counted as seen, 5 at a time, with no element values shown. With no groups, no one sees the list until you give it some. Use update_activity_list to change it later, and get_activity_list_details to read it.',
 				'inputSchema' => [
 					'type' => 'object',
 					'properties' => array_merge([
@@ -7568,6 +7568,11 @@ Do not use foreign key values with linked elements; use the readable value inste
 				'type' => 'boolean',
 				'description' => 'Optional. Show each person only the entries they have not seen yet. An entry is seen once they open it, or mark the list as seen, and someone else changing it makes it unseen again. Set false for a list of things to do, so entries stay in it until they no longer meet the conditions. '.($isUpdate ? '' : 'Defaults to true.').$keep
 			],
+			'count_as_seen_before' => [
+				'type' => ['string', 'null'],
+				'description' => 'Optional. Count every entry made or changed before this date and time as seen by everyone, so people only see what happens after it, including people who join the list\'s groups later. "now" for the moment the list is saved, a date such as "2026-12-31" (midnight) or "2026-12-31 14:30", in the site\'s database time, or null for no date. With no date, every entry already in the form is unseen by everyone, however old it is, until each person opens it. Use null only if the user wants that, such as for a list of things to do whose older entries are work still waiting. '.($isUpdate ? '' : 'Defaults to the moment the list is made.').$keep,
+				'examples' => ['"now"', '"2026-12-31"', '"2026-12-31 14:30"', 'null']
+			],
 			'conditions' => array_merge($this->displayConditionsSchema('activity list', false, $isUpdate), [
 				'description' => 'Optional. Conditions an entry has to meet to be in the list, such as Status = Pending. A condition such as Approver = {USER} gives each person a list of their own. '
 					.$this->entryConditionsDescription('list', $isUpdate, false)
@@ -7702,6 +7707,20 @@ Do not use foreign key values with linked elements; use the readable value inste
 		foreach(['people_choose_scope' => 'scope_choice', 'unseen_only' => 'unseen_only', 'show_on_all_applications' => 'on_homepage'] as $argument => $property) {
 			if(array_key_exists($argument, $arguments)) {
 				$properties[$property] = $arguments[$argument] ? 1 : 0;
+			}
+		}
+		if(array_key_exists('count_as_seen_before', $arguments)) {
+			$seenBefore = $arguments['count_as_seen_before'];
+			if($seenBefore === null OR $seenBefore === '' OR $seenBefore === 'now') {
+				$properties['seen_before'] = (string) $seenBefore;
+			} elseif(!is_string($seenBefore) OR formulizeActivityListsHandler::normalizeSeenBefore($seenBefore) === false) {
+				throw new FormulizeMCPException(
+					'count_as_seen_before could not be used: '.(is_scalar($seenBefore) ? $seenBefore : json_encode($seenBefore)).'.',
+					'invalid_data',
+					context: [ 'hint' => 'Use "now", a date as "2026-12-31", a date and time as "2026-12-31 14:30", or null for none.' ]
+				);
+			} else {
+				$properties['seen_before'] = $seenBefore;
 			}
 		}
 		$elementOfForm = function($reference, $propertyName) use ($formObject, $formId) {
