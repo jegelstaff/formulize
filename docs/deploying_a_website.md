@@ -19,6 +19,10 @@ __If you're trying to update an existing Formulize system__, check out the [Upda
 - a database created in MariaDB (or MySQL)
 - a database user created, with full rights to the database in MariaDB (or MySQL)
 
+Formulize is tested on the current long-term support (LTS) releases of MariaDB and MySQL.
+
+On MySQL 9 or later, the database user must sign in with `caching_sha2_password`, which is what MySQL uses unless you choose otherwise. MySQL 9 no longer has `mysql_native_password`, so a user made with it for an older MySQL can't connect after you upgrade. Change the user with `ALTER USER 'name'@'host' IDENTIFIED WITH caching_sha2_password BY 'password';`, using the user's own name, host and password.
+
 ## Quick Start
 
 1. __Get the Formulize files onto your web server.__ We recommend using ```git```. See below, and __make sure you block web access to the ```.git``` folder__. You could also [download the latest release from GitHub](https://github.com/jegelstaff/formulize/zipball/{{ site.github.latest_release.tag_name }}), and transfer the files to your web server however you see fit.

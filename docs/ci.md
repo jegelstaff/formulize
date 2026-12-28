@@ -20,17 +20,21 @@ There are four workflows.
 
 ### Where the suite runs
 
-Every run tests the whole suite in five environments at the same time. Each one is a job of its own, with its own runner, containers and database, so they can't get in each other's way, and a run takes about as long as one of them.
+Every run tests the whole suite in seven environments at the same time. Each one is a job of its own, with its own runner, containers and database, so they can't get in each other's way, and a run takes about as long as one of them.
 
 | Environment | Database | Browser | Theme | PHP tests |
 |---|---|---|---|---|
 | `mariadb-chromium-anari` | MariaDB | Chromium | Anari | Yes |
 | `mariadb-chromium-lyris` | MariaDB | Chromium | Lyris | No |
 | `mariadb-firefox-anari` | MariaDB | Firefox | Anari | No |
+| `mariadb-firefox-lyris` | MariaDB | Firefox | Lyris | No |
 | `mariadb-webkit-anari` | MariaDB | WebKit | Anari | No |
-| `mysql-chromium-anari` | MySQL 8.4 | Chromium | Anari | Yes |
+| `mariadb-webkit-lyris` | MariaDB | WebKit | Lyris | No |
+| `mysql-chromium-anari` | MySQL | Chromium | Anari | Yes |
 
-A difference between databases doesn't depend on the browser, and a difference between browsers doesn't depend on the database, so the other browsers run on MariaDB only. The PHP tests depend on the database and nothing else, so they run once on each. The Lyris job runs the same specs as the first one, except that the site stays on Lyris after the install, so the museum system is built with Lyris's screen settings: its lists open entries in the drawer, show 20 entries a page, and keep their search boxes hidden until they're opened.
+Each database is its current long-term support (LTS) release, from the `mariadb:lts` and `mysql:lts` Docker images, so the suite tests what a new site would install. When MariaDB or MySQL brings out a new LTS release, the next run uses it. A run can then fail with nothing changed in Formulize, so if a database job fails and nothing in the commit explains it, check the database version, which the job's **Run Docker Compose up** step prints at its end.
+
+A difference between databases doesn't depend on the browser, and a difference between browsers doesn't depend on the database, so the other browsers run on MariaDB only. A theme's markup can meet a browser's differences, though, so every browser runs on both themes. The PHP tests depend on the database and nothing else, so they run once on each. The Lyris jobs run the same specs as the Anari ones, except that the site stays on Lyris after the install, so the museum system is built with Lyris's screen settings: its lists open entries in the drawer, show 20 entries a page, and keep their search boxes hidden until they're opened.
 
 The run passes only if every environment passes. A failure in one of them is a problem for the people using Formulize that way, so it fails the run. Each job still runs to its end, whatever happens in the others, so a run shows what's wrong in every environment. Look at each job in the Actions tab to see which failed.
 
@@ -38,7 +42,7 @@ A job also carries on after a failure of its own. It goes past a PHP logic test 
 
 To run some of the environments by hand, choose one under **environments**, or `all`. From another workflow, pass ids separated by commas.
 
-WebKit here is Playwright's own build on Linux, not Safari, so a pass there isn't proof that Safari works. It runs with service workers blocked. With the site's worker running, WebKit on Linux sent form posts without the session cookie, so nothing could be saved after signing in. Whether the worker is the cause isn't known: the same WebKit on Windows kept the cookie with the worker running. The tests of the worker itself skip in this job, and the Chromium and Firefox jobs run them.
+WebKit here is Playwright's own build on Linux, not Safari, so a pass there isn't proof that Safari works. It runs with service workers blocked. With the site's worker running, WebKit on Linux sent form posts without the session cookie, so nothing could be saved after signing in. Whether the worker is the cause isn't known: the same WebKit on Windows kept the cookie with the worker running. The tests of the worker itself skip in these jobs, and the Chromium and Firefox jobs run them.
 
 ### What each job does
 
@@ -46,8 +50,8 @@ In order:
 
 1. Checks out the repository and sets up Node 20.
 2. Sets the file and directory permissions Formulize needs to be writable.
-3. Brings up the application with `docker compose up -d --build` — a real Apache, PHP and MariaDB, exactly the same [Docker setup](../deploying_locally) used for local development. The MySQL job adds `docker-compose.mysql.yaml`, which runs MySQL 8.4 in place of MariaDB. The database starts genuinely empty; nothing is seeded.
-4. Runs the **standalone PHP logic tests** — password hashing, `{element_handle}` reference binding, normalize-then-escape form sinks, `EMPTYSET` searches and search-term prefixes, partial date searches. These need nothing but PHP, so they run first and fail fast. Only the two Chromium, Anari jobs run them, one on each database.
+3. Brings up the application with `docker compose up -d --build` — a real Apache, PHP and MariaDB, exactly the same [Docker setup](../deploying_locally) used for local development. The MySQL job adds `docker-compose.mysql.yaml`, which runs MySQL in place of MariaDB. The database starts genuinely empty; nothing is seeded.
+4. Runs the **standalone PHP logic tests** — password hashing, `{element_handle}` reference binding, normalize-then-escape form sinks, `EMPTYSET` searches and search-term prefixes, partial date searches. These need nothing but PHP, so they run first. Only the two Chromium, Anari jobs run them, one on each database.
 5. Installs the Playwright dependencies and the job's browser.
 6. Runs the **setup specs** — `npx playwright test formulize-core/01-setup --workers=1`. These install Formulize from scratch and build the museum sample system. One worker, in file-name order, because each depends on the last.
 7. Runs the **validate specs** — `npx playwright test formulize-core/02-validate --workers=4 --fully-parallel`. These interrogate the system the setup specs built. This step is why a spec whose tests depend on each other has to say `test.describe.configure({ mode: 'serial' })` — see [Creating Tests](../version_control/testing/creating_tests).
@@ -56,9 +60,7 @@ In order:
 10. Runs the **PHP integrity tests** — element reference scan, saved views round trip, element code files. These need the finished system, so they come last. Like the logic tests, they run only in the two Chromium, Anari jobs.
 11. Dumps the database and collects the files the run produced, then tears the containers down.
 
-Steps 7 to 9 are skipped when the manual run is given a test filter, because a partly built system is not the system they are asking about.
-
-In `mariadb-chromium-anari`, the first failure stops the job, and the steps after it are skipped. The other jobs go on as far as they can, so one run shows more of what's wrong in an environment that's new. A PHP logic test that fails doesn't stop the steps after it. Once their setup specs pass, every later step runs, even after one that failed, and the validate specs in step 7 run to the end rather than stopping at their first failure. Their setup, sequential and appearance specs still stop at their first failure, because each of those specs builds on or changes what the ones after it use.
+Steps 7 to 10 are skipped when the manual run is given a test filter, because a partly built system is not the system they are asking about.
 
 A few tests use something only one browser has, such as emulating a phone or clearing the browser's cache, and they're skipped in the others, with the reason in the report.
 

@@ -153,7 +153,7 @@ CI runs the suite in several environments at once (see `docs/ci.md`). To run in 
   only runs the specs on that theme.
 * `E2E_BROWSER=firefox` or `E2E_BROWSER=webkit` runs the specs in that browser, which needs installing first with
   `npx playwright install firefox`. The default is `chromium`.
-* For MySQL 8.4 instead of MariaDB, bring Docker up with both compose files,
+* For MySQL instead of MariaDB, bring Docker up with both compose files,
   `docker compose -f docker-compose.yaml -f docker-compose.mysql.yaml up -d`, and set `E2E_DB_CLIENT=mysql`. The
   database keeps its own volume. Set `COMPOSE_PROJECT_NAME` too, so it doesn't replace your MariaDB containers. The PHP
   tests run against whichever database the containers have.

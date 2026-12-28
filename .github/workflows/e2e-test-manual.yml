@@ -18,7 +18,9 @@ on:
           - mariadb-chromium-anari
           - mariadb-chromium-lyris
           - mariadb-firefox-anari
+          - mariadb-firefox-lyris
           - mariadb-webkit-anari
+          - mariadb-webkit-lyris
           - mysql-chromium-anari
       skip_docker_build:
         description: 'Skip Docker rebuild (use existing containers)'
@@ -80,8 +82,9 @@ env:
 jobs:
   # The environments the suite runs in. Each one is a job of its own below, on its own runner with its own containers,
   # and they all run at the same time. A database difference doesn't depend on the browser, and a browser difference
-  # doesn't depend on the database, so the other browsers run on MariaDB only. Lyris runs everything the Anari run
-  # does, from a site that stays on Lyris after the install.
+  # doesn't depend on the database, so the other browsers run on MariaDB only. A theme's markup can meet a browser's
+  # differences, though, so every browser runs on both themes. Lyris runs everything the Anari run does, from a site
+  # that stays on Lyris after the install.
   #
   # php: the PHP logic and integrity tests run in this job. They depend on the database, not on the browser or the
   # theme, so they run once on each database.
@@ -107,7 +110,9 @@ jobs:
           {"id": "mariadb-chromium-anari", "name": "MariaDB, Chromium, Anari", "database": "mariadb", "browser": "chromium", "theme": "Anari", "php": true,  "coverage": true},
           {"id": "mariadb-chromium-lyris", "name": "MariaDB, Chromium, Lyris", "database": "mariadb", "browser": "chromium", "theme": "Lyris", "php": false, "coverage": false},
           {"id": "mariadb-firefox-anari",  "name": "MariaDB, Firefox, Anari",  "database": "mariadb", "browser": "firefox",  "theme": "Anari", "php": false, "coverage": false},
+          {"id": "mariadb-firefox-lyris",  "name": "MariaDB, Firefox, Lyris",  "database": "mariadb", "browser": "firefox",  "theme": "Lyris", "php": false, "coverage": false},
           {"id": "mariadb-webkit-anari",   "name": "MariaDB, WebKit, Anari",   "database": "mariadb", "browser": "webkit",   "theme": "Anari", "php": false, "coverage": false},
+          {"id": "mariadb-webkit-lyris",   "name": "MariaDB, WebKit, Lyris",   "database": "mariadb", "browser": "webkit",   "theme": "Lyris", "php": false, "coverage": false},
           {"id": "mysql-chromium-anari",   "name": "MySQL, Chromium, Anari",   "database": "mysql",   "browser": "chromium", "theme": "Anari", "php": true,  "coverage": false}
         ]'
         if [ "$CHOSEN" = "all" ]; then
@@ -212,9 +217,10 @@ jobs:
           echo "Starting existing containers..."
           docker compose up -d
         fi
+        # The database images are LTS tags, which move to each new release, so say which one this run has
+        docker exec formulize-mariadb-1 sh -c 'mariadbd --version 2>/dev/null || mysqld --version'
 
-    # In the jobs that don't decide the run, a logic test that fails doesn't stop the others, or the specs: they only
-    # need the containers. The job still fails.
+    # A logic test that fails doesn't stop the others, or the specs: they only need the containers. The job still fails.
     - name: PHP logic tests (A4 password hashing)
       if: ${{ matrix.php && !cancelled() && (success() || steps.containers.outcome == 'success') }}
       run: docker exec formulize-web-1 php /var/www/html/tests/password_hashing_test.php
@@ -294,8 +300,8 @@ jobs:
     # Each Playwright run writes its HTML report to a folder of its own under test-report/, because a run empties its
     # report folder when it starts, and would otherwise take away the report of the run before it.
     #
-    # The jobs that don't decide the run go on as far as they can, so one run shows more of what's wrong in a new
-    # environment. Once the setup specs have passed, the system is built, so the later steps run even when one before
+    # Every job goes on as far as it can, so one run shows as much as possible of what's wrong in each environment.
+    # Once the setup specs have passed, the system is built, so the later steps run even when one before
     # them failed, and the validate specs run to the end rather than stopping at their first failure. Setup still
     # stops at its first failure, since everything after it would be testing a system that was never finished. The
     # sequential and appearance specs stop at theirs too, since they change what the specs after them stand on.
