@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 import {
 	login, leavePage, saveFormulizeForm, saveAdminForm, waitForAdminPageReady, waitForJQueryAnimations, createMuseumForm, deleteMuseumFormsTitled,
-	copyPermissions, saveCurrentViewAs, enableEntriesAreGroups, openEntry, entryArea, saveAndCloseEntry, dbQuery, dbPrefix,
+	copyPermissions, groupRowCounts, saveCurrentViewAs, enableEntriesAreGroups, openEntry, entryArea, saveAndCloseEntry, dbQuery, dbPrefix,
 } from '../../utils';
 import { museumAppId } from '../01-setup/museum-forms';
 
@@ -11,7 +11,8 @@ import { museumAppId } from '../01-setup/museum-forms';
 // A button whose only group is taken out is seen by nobody. That's not the same as a button that never had groups chosen, which
 // everyone sees, though the list of groups on its page has nothing selected either way. So saving the page has to keep them apart.
 //
-// When an entry makes a new group, the group joins the buttons and views that its template group was chosen for.
+// When an entry makes a new group, the group joins the buttons and views that its template group was chosen for. Deleting the entry
+// deletes the group, and everything it was given.
 //
 // The form, which makes a group for each entry, and the group being copied on to are made for this, and deleted at the end.
 
@@ -182,4 +183,21 @@ test('a group made by a new entry joins the button and view its template group w
 	expect(viewGroups('View for the template group')).toEqual([templateGroup, ENTRY_GROUP].sort());
 	expect(viewGroups('View for the source')).toEqual([SOURCE_GROUP, OTHER_GROUP, TARGET_GROUP].sort());
 	expect(buttonsWithGroupLists()).toEqual([true, true, false]);
+});
+
+test('deleting the entry deletes the group it made, and everything the group was given', async ({ page }) => {
+	const [[entryGroupId]] = dbQuery(`SELECT groupid FROM ${dbPrefix()}_groups WHERE name = '${ENTRY_GROUP}'`);
+	// something for it to be given: the permissions of a group that no element names
+	await copyPermissions(page, SOURCE_GROUP, [ENTRY_GROUP]);
+	expect(groupRowCounts(entryGroupId).group_permission).toBeGreaterThan(0);
+	const [[handle]] = dbQuery(`SELECT form_handle FROM ${dbPrefix()}_formulize_id WHERE id_form = ${fid}`);
+	const [[entryId]] = dbQuery(`SELECT entry_id FROM ${dbPrefix()}_formulize_${handle} LIMIT 1`);
+	await page.goto(`/modules/formulize/index.php?sid=${sid}`);
+	await page.locator(`#delete_${entryId}`).check();
+	page.once('dialog', dialog => dialog.accept());
+	await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Delete selected' }).click()]);
+	await expect.poll(() => groupExists(ENTRY_GROUP)).toBe(false);
+	for (const [table, left] of Object.entries(groupRowCounts(entryGroupId))) {
+		expect(left, `rows left in ${table}`).toBe(0);
+	}
 });

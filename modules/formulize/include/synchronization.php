@@ -341,7 +341,8 @@
             $module_handler = xoops_gethandler('module');
             $formulizeModule = $module_handler->getByDirname("formulize");
             $metadata = $formulizeModule->getInfo();
-            $syncGroupsInCommonLists['group_id_fields'] = $metadata['formulize_group_id_fields'];
+            // the columns with a group's id in each table that has a row for each group
+            $syncGroupsInCommonLists['group_id_fields'] = array_map(function($table) { return $table['columns']; }, $metadata['formulize_group_rows']);
             $syncGroupsInCommonLists['group_tables'] = $metadata['formulize_group_tables'];
             $syncGroupsInCommonLists['group_references'] = $metadata['formulize_group_references'];
         }

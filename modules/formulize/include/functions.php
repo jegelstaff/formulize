@@ -2589,11 +2589,8 @@ function deleteIdReq($entry_id, $fid) {
 					return;
 				}
 
-				// Group is safe to delete — remove it along with the entry.
-				$xoopsDB->queryF("DELETE FROM `$gulTable`   WHERE groupid = $groupId");
-				$xoopsDB->queryF("DELETE FROM `$gpermTable` WHERE gperm_groupid = $groupId");
-				$xoopsDB->queryF("DELETE FROM `$eogTable`   WHERE groupid = $groupId");
-				$xoopsDB->queryF("DELETE FROM `$groupsTable` WHERE groupid = $groupId");
+				// Group is safe to delete — remove it along with the entry, and everything it was given, the same as the Groups page does.
+				deleteGroupById($groupId);
 			}
 		}
 	}

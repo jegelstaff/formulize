@@ -8,7 +8,12 @@ Formulize has to find every place that refers to an element, for the usage repor
 
 ## Settings that name groups
 
-Groups are declared the same way, separately. Copying group permissions, template group syncing and database sync find them through `formulizeGroupReferences` (`class/groupReferences.php`), which reads `$modversion['formulize_group_references']` and each element type's `static $eleValueGroupReferences`. A new setting that names groups has to be declared, with its shape, or a copied group won't get it. The shape matters most when no groups are left, because empty can mean everyone. The class's docblock lists them.
+Groups are declared the same way, separately, in two kinds. Copying group permissions, template group syncing, deleting a group and database sync all find them through `formulizeGroupReferences` (`class/groupReferences.php`).
+
+- **A setting that names groups inside a value,** such as a list of ids in an element's options or a custom button: `$modversion['formulize_group_references']`, and each element type's `static $eleValueGroupReferences`. Declare it with its shape, or a copied group won't get it. The shape matters most when no groups are left, because empty can mean everyone. The class's docblock lists them.
+- **A table with a row for each group that's given something,** such as permissions, menu links and per-group filters: `$modversion['formulize_group_rows']`, with the columns that hold a group's id and how its rows are copied. `copyRows()` and `deleteRows()` work from it, so a new table of this kind needs only its declaration, and no code in `copyGroupPermissions()` or `deleteGroupById()`. Rows that aren't what a group is given, such as its members and the entries it owns, are declared too, as never copied, so that they're deleted with the group.
+
+`tests/group_references_test.php` checks that every declared table and column is in the database.
 
 ## Dependency methods
 

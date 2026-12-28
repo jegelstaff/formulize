@@ -267,6 +267,8 @@ switch ($op) {
 			$member_handler->deleteGroup($group);
 			$gperm_handler = icms::handler('icms_member_groupperm');
 			$gperm_handler->deleteByGroup($g_id);
+			// and what Formulize gives it, such as its menu links and filters
+			deleteGroupById($g_id);
 		}
 		redirect_header("admin.php?fct=groups&amp;op=adminMain", 1, _AM_DBUPDATED);
 		break;

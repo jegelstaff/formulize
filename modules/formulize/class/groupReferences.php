@@ -28,8 +28,10 @@ if (!defined("XOOPS_ROOT_PATH")) {
  *                  'groups'                             the button                    nobody sees the button
  *   per_type       ele_value, as the element type declares
  *
- * Tables where a whole row is about one group, such as permissions, aren't part of this. Neither are deletions: a
- * group's id can stay in a setting after the group is deleted, and gives nobody anything.
+ * Deletions aren't part of this: a group's id can stay in a setting after the group is deleted, and gives nobody anything.
+ *
+ * Tables with a row for each group that's given something, such as permissions and menu links, are declared separately,
+ * in $modversion['formulize_group_rows']. copyRows() and deleteRows() work from that.
  */
 class formulizeGroupReferences {
 
@@ -46,6 +48,81 @@ class formulizeGroupReferences {
 			$declaration = is_array($declared) ? $declared : array();
 		}
 		return $declaration;
+	}
+
+	/**
+	 * The declaration of every table with a row for each group, from xoops_version.php
+	 * @return array table => array('columns' => the columns with a group's id, 'copy' => how its rows are copied)
+	 */
+	public static function rowsDeclaration() {
+		static $declaration = null;
+		if ($declaration === null) {
+			$module_handler = xoops_gethandler('module');
+			$formulizeModule = $module_handler->getByDirname('formulize');
+			$declared = $formulizeModule ? $formulizeModule->getInfo('formulize_group_rows') : false;
+			$declaration = is_array($declared) ? $declared : array();
+		}
+		return $declaration;
+	}
+
+	/**
+	 * Give one group the rows another group has, in the tables declared to be copied as they are, such as per-group filters and
+	 * menu links. The target's own rows in those tables are deleted first. Permissions and scope are copied by
+	 * copyGroupPermissions(), which calls this.
+	 * @param int $sourceGroupId The group to copy from
+	 * @param int $targetGroupId The group to copy to
+	 * @return bool False if anything couldn't be copied
+	 */
+	public static function copyRows($sourceGroupId, $targetGroupId) {
+		global $xoopsDB;
+		$sourceGroupId = intval($sourceGroupId);
+		$targetGroupId = intval($targetGroupId);
+		$success = true;
+		foreach (self::rowsDeclaration() as $table => $spec) {
+			if ($spec['copy'] != 'rows') {
+				continue;
+			}
+			$groupColumn = $spec['columns'][0];
+			// every other column is copied as it is, except the row's own id, which the database gives the new row
+			$columns = array();
+			if (!$result = $xoopsDB->queryF("SHOW COLUMNS FROM ".$xoopsDB->prefix($table))) {
+				$success = false;
+				continue;
+			}
+			while ($column = $xoopsDB->fetchArray($result)) {
+				if ($column['Field'] != $groupColumn AND stripos($column['Extra'], 'auto_increment') === false) {
+					$columns[] = '`'.$column['Field'].'`';
+				}
+			}
+			$columnList = implode(', ', $columns);
+			$success = $xoopsDB->queryF("DELETE FROM ".$xoopsDB->prefix($table)." WHERE `$groupColumn` = $targetGroupId")
+				AND $xoopsDB->queryF("INSERT INTO ".$xoopsDB->prefix($table)." (`$groupColumn`, $columnList) SELECT $targetGroupId, $columnList FROM ".$xoopsDB->prefix($table)." WHERE `$groupColumn` = $sourceGroupId")
+				AND $success;
+		}
+		return $success;
+	}
+
+	/**
+	 * Delete everything a group is given, or that's said about it, in every table declared to have a row for each group. The
+	 * group itself isn't deleted. See deleteGroupById().
+	 * @param int $groupId The group
+	 * @return bool False if anything couldn't be deleted
+	 */
+	public static function deleteRows($groupId) {
+		global $xoopsDB;
+		$groupId = intval($groupId);
+		if (!$groupId) {
+			return false;
+		}
+		$success = true;
+		foreach (self::rowsDeclaration() as $table => $spec) {
+			$where = array();
+			foreach ($spec['columns'] as $column) {
+				$where[] = "`$column` = $groupId";
+			}
+			$success = $xoopsDB->queryF("DELETE FROM ".$xoopsDB->prefix($table)." WHERE ".implode(' OR ', $where)) AND $success;
+		}
+		return $success;
 	}
 
 	/**

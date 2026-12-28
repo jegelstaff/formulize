@@ -571,28 +571,10 @@ class formulizePermHandler {
 			$gperm_handler = xoops_gethandler('groupperm');
 			$copied = $gperm_handler->copyGroupIdRights($sourceGroupId, $targetGroupId, $modid);
 
-			// Delete existing filters for target group and copy from source
-			$copied = $copied && $xoopsDB->queryF("DELETE FROM " . $xoopsDB->prefix("formulize_group_filters") .
-				" WHERE groupid = $targetGroupId");
-
-			$sql = "INSERT INTO " . $xoopsDB->prefix("formulize_group_filters") .
-				" (fid, groupid, filter) " .
-				"SELECT fid, $targetGroupId, filter " .
-				"FROM " . $xoopsDB->prefix("formulize_group_filters") .
-				" WHERE groupid = $sourceGroupId";
-			$copied = $copied && $xoopsDB->queryF($sql); // OK if no rows to copy
-
-			// Delete existing menu entry permissions for target group and copy from source
-			// (menu permissions are a Formulize-only concept, so always copied regardless of $modid)
-			$copied = $copied && $xoopsDB->queryF("DELETE FROM " . $xoopsDB->prefix("formulize_menu_permissions") .
-				" WHERE group_id = $targetGroupId");
-
-			$sql = "INSERT INTO " . $xoopsDB->prefix("formulize_menu_permissions") .
-				" (menu_id, group_id, default_screen) " .
-				"SELECT menu_id, $targetGroupId, default_screen " .
-				"FROM " . $xoopsDB->prefix("formulize_menu_permissions") .
-				" WHERE group_id = $sourceGroupId";
-			$copied = $copied && $xoopsDB->queryF($sql); // OK if no rows to copy
+			// The tables with a row for each group that's given something, such as per-group filters and menu links. They're
+			// Formulize's own, so they're copied whatever $modid is. Which they are is declared, see formulizeGroupReferences::copyRows()
+			include_once XOOPS_ROOT_PATH . '/modules/formulize/class/groupReferences.php';
+			$copied = $copied && formulizeGroupReferences::copyRows($sourceGroupId, $targetGroupId);
 
 			// Copy groupscope settings with relative mapping across all forms
 			if ($copied) {

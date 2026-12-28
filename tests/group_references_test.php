@@ -6,7 +6,8 @@
  * button with no groups setting is shown to everyone.
  *
  * It covers the two things that change groups: copying them, and syncing two sites with only the groups they have in common,
- * which takes the other groups out of what's brought in.
+ * which takes the other groups out of what's brought in. And it checks that every table and column declared, in both
+ * $modversion['formulize_group_references'] and $modversion['formulize_group_rows'], is in the database.
  *
  * It boots the application, because the declarations are read from the installed module and the element types' handlers,
  * but it reads no settings and writes nothing. Copying permissions in the admin UI is covered by the Playwright specs
@@ -154,6 +155,43 @@ foreach ($buttonLists as $label => list($stored, $want)) {
 // a record about a group that isn't in common isn't brought in at all
 check('syncing a permission of a group in common', $bringIn('formulize_group_filters', array('groupid' => 5)), array('groupid' => 5));
 check('syncing a permission of another group', $bringIn('formulize_group_filters', array('groupid' => 8)), true);
+// the same for every table with a row for each group, by the columns declared for it
+check('syncing a right of a group in common', $bringIn('group_permission', array('gperm_groupid' => 5, 'gperm_name' => 'view_form')), array('gperm_groupid' => 5, 'gperm_name' => 'view_form'));
+check('syncing a right of another group', $bringIn('group_permission', array('gperm_groupid' => 8, 'gperm_name' => 'view_form')), true);
+check('syncing a menu link of another group', $bringIn('formulize_menu_permissions', array('group_id' => 8)), true);
+// a scope is left out if either group isn't in common: the group it's for, or a group whose entries it sees
+check('syncing a scope between groups in common', $bringIn('formulize_groupscope_settings', array('groupid' => 5, 'view_groupid' => 12)), array('groupid' => 5, 'view_groupid' => 12));
+check('syncing a scope for another group', $bringIn('formulize_groupscope_settings', array('groupid' => 8, 'view_groupid' => 12)), true);
+check('syncing a scope that sees another group', $bringIn('formulize_groupscope_settings', array('groupid' => 5, 'view_groupid' => 8)), true);
+
+// Every table and column that's declared is in the database, so that nothing that changes or deletes groups misses a
+// setting because of a typing mistake. This reads the database's structure, but no settings.
+global $xoopsDB;
+$columnsOf = function($table) use ($xoopsDB) {
+    $columns = array();
+    if ($result = $xoopsDB->queryF("SHOW COLUMNS FROM ".$xoopsDB->prefix($table))) {
+        while ($row = $xoopsDB->fetchArray($result)) {
+            $columns[] = $row['Field'];
+        }
+    }
+    return $columns;
+};
+foreach (formulizeGroupReferences::declaration() as $table => $spec) {
+    $columns = $columnsOf($table);
+    check("the key of $table is a column of it", in_array($spec['key'], $columns), true);
+    foreach (array_keys($spec['columns']) as $column) {
+        check("$column is a column of $table", in_array($column, $columns), true);
+    }
+}
+$rowTables = formulizeGroupReferences::rowsDeclaration();
+check('tables with a row for each group are declared', count($rowTables) > 0, true);
+foreach ($rowTables as $table => $spec) {
+    $columns = $columnsOf($table);
+    foreach ($spec['columns'] as $column) {
+        check("$column is a column of $table", in_array($column, $columns), true);
+    }
+    check("how $table is copied", in_array($spec['copy'], array('rows', 'permissions', 'scope', 'never')), true);
+}
 
 printf("%d passed, %d failed\n", $pass, $fail);
 exit($fail ? 1 : 0);

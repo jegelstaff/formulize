@@ -760,6 +760,30 @@ export async function showPermissionsFor(page, groups) {
 }
 
 /**
+ * The tables with a row for each group, and the columns with a group's id, as $modversion['formulize_group_rows'] in
+ * xoops_version.php declares them. Keep the two the same.
+ */
+export const GROUP_ROW_TABLES = {
+	groups_users_link: ['groupid'],
+	group_permission: ['gperm_groupid'],
+	formulize_entry_owner_groups: ['groupid'],
+	formulize_groupscope_settings: ['groupid', 'view_groupid'],
+	formulize_group_filters: ['groupid'],
+	formulize_menu_permissions: ['group_id'],
+	formulize_notification_conditions: ['not_cons_groupid'],
+};
+
+/**
+ * How many rows each table with a row for each group has for a group, such as after it's deleted
+ * @param {number} groupId
+ * @returns {Object} table => count
+ */
+export function groupRowCounts(groupId) {
+	return Object.fromEntries(Object.entries(GROUP_ROW_TABLES).map(([table, columns]) => [table,
+		parseInt(dbQuery(`SELECT COUNT(*) FROM ${dbPrefix()}_${table} WHERE ${columns.map(column => `${column} = ${parseInt(groupId, 10)}`).join(' OR ')}`)[0][0], 10)]));
+}
+
+/**
  * Copy one group's permissions to others, on the Permissions page of the admin UI's Users tab, the way a webmaster does.
  * @param {import('@playwright/test').Page} page
  * @param {string} from - The name of the group to copy from
