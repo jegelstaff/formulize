@@ -3,12 +3,13 @@ import { login, goToMenuLink, setMenuEntryGroups } from '../../utils';
 import { E2E_TEST_BASE_URL, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD } from '../config';
 
 // The people in a template group's entry groups keep their menu and their forms while the template group's
-// settings are saved. Saving an application's menu entries writes every item's groups again, and then copies
-// the template groups' settings to their entry groups (copyGroupPermissions() in class/usersGroupsPerms.php),
-// which deletes an entry group's rights and menu items and puts them back. Each of those is done in a
+// settings are saved. Saving an application's menu entries writes every item's groups again, which deletes
+// the entry groups' rows for the item too, and then copies the template groups' settings to their entry groups
+// (copyGroupPermissions() in class/usersGroupsPerms.php), which puts them back. The whole save is one
 // transaction, so other requests see the settings before the save or after it, never the gap in between.
 // Without that, a curator who loaded a page during the save got an empty menu, and the home page sent them
-// to the list of all applications, which is how run 52170852317 failed in 02-validate.
+// to the list of all applications. That's how run 52170852317 failed in 02-validate, and run 52192563697 here,
+// when only each step had a transaction of its own.
 //
 // The curators get the Museum menu and the Artifacts form only through the entry groups of Departments - All
 // Users and Departments - Curators (01-setup/005 and 015). The admin saves the Museum menu entries with the

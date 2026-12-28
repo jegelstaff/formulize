@@ -141,6 +141,37 @@ class icms_db_legacy_PdoDatabase extends icms_db_legacy_Database {
 			return false;
 		}
 	}
+
+	/**
+	 * Make a change in a transaction, so other requests see things as they were before it, or as they are after it,
+	 * and never part way. Begins the transaction, runs $work, and commits, or rolls back if $work throws, so every
+	 * way out ends the transaction. Transactions inside $work, through this or beginTransaction(), count as part of
+	 * this one, and if one of them rolls back, so does this.
+	 *
+	 *   $xoopsDB->transaction(function () use ($menuItems) {
+	 *       ... every step of the change ...
+	 *   });
+	 *
+	 * @param callable $work Makes the change. Throw to undo it.
+	 * @return mixed What $work returns
+	 * @throws icms_db_TransactionException if the transaction wasn't committed, because something inside it rolled back,
+	 *   or the database refused. Its changes are undone, by this transaction or, inside another, by that one when the
+	 *   exception reaches it. Whatever $work throws is thrown again, after rolling back.
+	 */
+	public function transaction(callable $work) {
+		$this->beginTransaction();
+		try {
+			$result = $work();
+		} catch (Throwable $e) {
+			$this->rollBack();
+			throw $e;
+		}
+		if (!$this->commit()) {
+			$error = $this->error();
+			throw new icms_db_TransactionException('The transaction was not committed, because something inside it was rolled back, or the database refused to commit it. Its changes are undone.' . ($error ? ' ' . $error : ''));
+		}
+		return $result;
+	}
 	public function close() {
  		$this->pdo = null;
   		return true;

@@ -55,7 +55,14 @@ them *after* the e2e suite, when the setup specs have finished building the muse
   `formulizeApplicationMenuLinksHandler::getGroupIds()` and `groupCanSeeAnyMenuLink()`, and Anonymous's access
   to the menu block, which has to follow whether any menu item is visible to Anonymous. Checks every way an
   item's groups change - adding an item, changing one, deleting one - plus the start page lookup. Builds its own
-  menu item inside a transaction it rolls back.
+  menu items and deletes them afterwards the way the admin UI does, then checks that the menu and Anonymous's
+  access to the menu block are as they were.
+
+A test that keeps its fixtures in a transaction opens it with `$xoopsDB->beginTransaction()` and ends it with
+`$xoopsDB->rollBack()`, never with `START TRANSACTION` and `ROLLBACK` in SQL. The database object counts the
+transactions that the code under test opens as part of the test's own, but it doesn't know about one opened in
+SQL, so the first of theirs would commit it, and the fixtures would stay. See the Transactions section of
+`ai-context/database-patterns.md`.
 * `element_code_files_test.php` - the code files that captionedContent, fullWidthContent, text, number,
   textarea and derived elements keep in `modules/formulize/code/`. Saving an element sets `ele_value`
   twice, so each type is checked for both halves of the contract: the file on disk is right, *and* the

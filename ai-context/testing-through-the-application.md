@@ -36,7 +36,7 @@ These write data directly because Formulize can no longer produce it. Ask the us
 
 ## PHP tests are a different thing
 
-The PHP tests in `tests/` check that internal pieces work as expected, more like unit tests. See [tests/README.md](../tests/README.md). Some load code directly and use a stand-in for the database. Others boot the application and write fixtures inside a transaction that's rolled back.
+The PHP tests in `tests/` check that internal pieces work as expected, more like unit tests. See [tests/README.md](../tests/README.md). Some load code directly and use a stand-in for the database. Others boot the application and write fixtures, and take them away again: through the application where it can, or inside a transaction that's rolled back. A test's transaction has to be opened with `$xoopsDB->beginTransaction()`, not with SQL, or the code it tests commits it. See [Transactions](database-patterns.md#transactions).
 
 That's fine for what they're for, such as logic with many cases that would be slow through a browser, or something that must hold across every screen and element on a system. But they don't replace testing the application. A passing PHP test shows that a piece of code gives the expected output for the values it was given, not that a person can do the thing. `tests/saved_views_test.php` is a good example, because its header says what it doesn't cover and leaves that to Playwright.
 

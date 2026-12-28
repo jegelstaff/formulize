@@ -344,7 +344,12 @@ $fixtureCodeFiles = array(
     XOOPS_ROOT_PATH . '/modules/formulize/code/number_zz_fixture_default.php',
 );
 
-$xoopsDB->queryF("START TRANSACTION");
+// Opened through the database object, not with SQL, so the transactions the code under test opens count as part of
+// this one. A transaction opened with SQL would be committed by theirs, and everything here would stay in the database.
+if (!$xoopsDB->beginTransaction()) {
+    fwrite(STDERR, "Could not start a transaction, so nothing was tested: everything this test writes would have stayed in the database.\n");
+    exit(2);
+}
 
 try {
     // A form to hang the fixtures off, and an element of our own so that cleaning up cannot touch a real
@@ -842,7 +847,7 @@ try {
         get_class($t), $t->getMessage(), $t->getFile(), $t->getLine());
 }
 
-$xoopsDB->queryF("ROLLBACK");
+$xoopsDB->rollBack();
 foreach ((array) glob($fixtureTemplateRoot . '*/*') as $fixtureFile) {
     @unlink($fixtureFile);
 }

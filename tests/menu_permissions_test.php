@@ -15,9 +15,11 @@
  * of step, so this checks every way in.
  *
  * Like saved_views_test.php, this boots the application and uses the live database, so CI runs it after
- * the Playwright suite. It builds its own menu item, in "forms with no app", inside a transaction that is
- * rolled back, and the checks on Anonymous only run when Anonymous has no menu items of its own, so they
- * have a known starting point.
+ * the Playwright suite. It builds its own menu items, in "forms with no app", and deletes them afterwards
+ * the way the admin UI does, which also puts Anonymous's access to the menu block back, and checks that it
+ * did. It doesn't use a transaction, because the methods it tests open their own, and a transaction opened
+ * around them with SQL would be committed by theirs. The checks on Anonymous only run when Anonymous has no
+ * menu items of its own, so they have a known starting point.
  *
  * WHAT THIS DOES NOT COVER
  * - insertMenuLink()'s $force writes during a GET request. The request method is fixed when the application
@@ -33,7 +35,7 @@
  */
 
 // Command-line / CI only. A web request just 404s - this ships in the repo and must never be a live
-// endpoint, and it writes to the database (inside a transaction, but still).
+// endpoint, and it writes to the database (and tidies up after itself, but still).
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
     exit;
@@ -89,14 +91,28 @@ function menuItem($menuId, array $groups, array $startPageGroups = array()) {
     return implode('::', array($menuId, TEST_LINK_TEXT, '', TEST_LINK_URL, implode(',', $groups), implode(',', $startPageGroups), ''));
 }
 
-/** The test's menu item, found through the menu links handler. */
-function testMenuId() {
+/** Every menu item this test made, found through the menu links handler. */
+function testMenuIds() {
+    $ids = array();
     foreach ($GLOBALS['menuLinksHandler']->get(0, true) as $link) {
         if ($link->getVar('link_text', 'n') === TEST_LINK_TEXT) {
-            return intval($link->getVar('menu_id'));
+            $ids[] = intval($link->getVar('menu_id'));
         }
     }
-    return 0;
+    return $ids;
+}
+
+/** The test's first menu item. */
+function testMenuId() {
+    $ids = testMenuIds();
+    return $ids ? $ids[0] : 0;
+}
+
+/** Delete the test's menu items the way the admin UI does, which also puts Anonymous's access to the menu block back. */
+function deleteTestMenuItems() {
+    foreach (testMenuIds() as $menuId) {
+        $GLOBALS['applicationsHandler']->deleteMenuLinkById($menuId);
+    }
 }
 
 function anonCanReadMenuBlock() {
@@ -106,12 +122,16 @@ function anonCanReadMenuBlock() {
 $anon = intval(XOOPS_GROUP_ANONYMOUS);
 $admins = intval(XOOPS_GROUP_ADMIN);
 $users = intval(XOOPS_GROUP_USERS);
-$anonStartedWithMenuItems = $menuLinksHandler->groupCanSeeAnyMenuLink($anon);
-$anonStartedWithBlock = anonCanReadMenuBlock();
 
 echo "\nmenu permissions: which groups see a menu item, and Anonymous's access to the menu block\n\n";
 
-$xoopsDB->queryF("START TRANSACTION");
+// what a run that was killed part way left behind, before the starting point is read, since it may give Anonymous an item
+if (testMenuIds()) {
+    echo "  NOTE deleting the menu items an earlier run of this test left behind\n";
+    deleteTestMenuItems();
+}
+$anonStartedWithMenuItems = $menuLinksHandler->groupCanSeeAnyMenuLink($anon);
+$anonStartedWithBlock = anonCanReadMenuBlock();
 
 try {
     $applicationsHandler->insertMenuLink(0, menuItem('null', array($admins, $users)));
@@ -170,12 +190,19 @@ try {
         get_class($t), $t->getMessage(), $t->getFile(), $t->getLine());
 }
 
-$xoopsDB->queryF("ROLLBACK");
+// Tidy up the way the admin UI does, whatever happened above, so the site is left as it was
+try {
+    deleteTestMenuItems();
+} catch (Throwable $t) {
+    $GLOBALS['__fail']++;
+    printf("  FAIL the menu items this test made could not be deleted\n       %s: %s @ %s:%s\n",
+        get_class($t), $t->getMessage(), $t->getFile(), $t->getLine());
+}
 
-// Checked rather than assumed: everything above wrote to real tables.
-check('rollback: the menu items this test made are not in the database', testMenuId(), 0);
-check('rollback: whether Anonymous sees menu items is as it was', $menuLinksHandler->groupCanSeeAnyMenuLink($anon), $anonStartedWithMenuItems);
-check('rollback: Anonymous\'s access to the menu block is as it was', anonCanReadMenuBlock(), $anonStartedWithBlock);
+// Checked rather than assumed: everything above wrote to the site's own tables
+check('tidying up: the menu items this test made are gone', testMenuIds(), array());
+check('tidying up: whether Anonymous sees menu items is as it was', $menuLinksHandler->groupCanSeeAnyMenuLink($anon), $anonStartedWithMenuItems);
+check('tidying up: Anonymous\'s access to the menu block is as it was', anonCanReadMenuBlock(), $anonStartedWithBlock);
 
 echo "\n";
 printf("RESULT: %d passed, %d failed\n", $GLOBALS['__pass'], $GLOBALS['__fail']);

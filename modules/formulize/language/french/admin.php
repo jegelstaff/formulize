@@ -911,6 +911,8 @@ define("_AM_SITEMENU_MANAGE_NOAPP", "Gérer ces entrées de menu");
 define("_AM_SITEMENU_DELETE", "Supprimer ce lien");
 define("_AM_SITEMENU_EMPTY", "Il n'y a encore aucune application ni aucun lien.");
 define("_AM_SITEMENU_ORDER_NOT_SAVED", "Le menu a changé depuis le chargement de cette page, le nouvel ordre n'a donc pas été enregistré. La page va afficher le menu tel qu'il est maintenant. Remettez-le en ordre, puis enregistrez vos modifications.");
+// Enregistrement du menu, dans l'onglet Menu ou l'onglet Entrées du menu d'une application, quand la base de données n'a pas pu enregistrer toutes les modifications, et n'en a donc gardé aucune
+define("_AM_MENU_NOT_SAVED", "Le menu n'a pas pu être enregistré, rien n'y a donc été modifié. La page va afficher le menu tel qu'il est maintenant. Refaites vos modifications, puis enregistrez-les.");
 define("_AM_SITEMENU_JS_NEEDS_TARGET", "Choisissez le formulaire ou l'écran vers lequel mène %s, puis enregistrez vos modifications."); // %s est le nom du lien
 define("_AM_SITEMENU_JS_NEEDS_URL", "Saisissez l'URL vers laquelle mène %s, puis enregistrez vos modifications."); // %s est le nom du lien
 define("_AM_SITEMENU_JS_NEW_LINK", "le nouveau lien");

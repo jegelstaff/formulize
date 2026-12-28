@@ -5330,15 +5330,20 @@ Do not use foreign key values with linked elements; use the readable value inste
 		list($seeGroups, $startPageGroups) = $this->menuItemGroupArguments($arguments, [], []);
 
 		$application_handler = xoops_getmodulehandler('applications', 'formulize');
-		$application_handler->insertMenuLink($applicationId, $this->menuItemDelimitedString('null', $linkText, $screen, $url, $seeGroups, $startPageGroups, $note));
+		// in one transaction, so other requests see the entry groups of a template group change at the same moment as the
+		// template group, and never the item without them. See the Transactions section of ai-context/database-patterns.md
+		$newMenuId = $xoopsDB->transaction(function() use ($application_handler, $applicationId, $linkText, $screen, $url, $seeGroups, $startPageGroups, $note, $xoopsDB) {
+			$application_handler->insertMenuLink($applicationId, $this->menuItemDelimitedString('null', $linkText, $screen, $url, $seeGroups, $startPageGroups, $note));
 
-		// the new item is the highest menu id, since the column is auto-incrementing
-		$newIdSql = "SELECT MAX(menu_id) AS menu_id FROM ".$xoopsDB->prefix('formulize_menu_links')." WHERE appid = $applicationId";
-		$newMenuId = 0;
-		if($newIdResult = $xoopsDB->query($newIdSql) AND $newIdRow = $xoopsDB->fetchArray($newIdResult)) {
-			$newMenuId = intval($newIdRow['menu_id']);
-		}
-		$this->propagateMenuGroupChanges(array_merge($seeGroups, $startPageGroups));
+			// the new item is the highest menu id, since the column is auto-incrementing
+			$newIdSql = "SELECT MAX(menu_id) AS menu_id FROM ".$xoopsDB->prefix('formulize_menu_links')." WHERE appid = $applicationId";
+			$newMenuId = 0;
+			if($newIdResult = $xoopsDB->query($newIdSql) AND $newIdRow = $xoopsDB->fetchArray($newIdResult)) {
+				$newMenuId = intval($newIdRow['menu_id']);
+			}
+			$this->propagateMenuGroupChanges(array_merge($seeGroups, $startPageGroups));
+			return $newMenuId;
+		});
 
 		return [
 			'success' => true,
@@ -5394,8 +5399,12 @@ Do not use foreign key values with linked elements; use the readable value inste
 
 		if(!empty($arguments['delete'])) {
 			$describedItem = $this->menuItemById($menuId);
-			$application_handler->deleteMenuLinkById($menuId);
-			$this->propagateMenuGroupChanges(array_merge($currentSeeGroups, $currentStartPageGroups));
+			// in one transaction, so other requests see the entry groups of a template group change at the same moment as the
+			// template group, and never the item without them. See the Transactions section of ai-context/database-patterns.md
+			$xoopsDB->transaction(function() use ($application_handler, $menuId, $currentSeeGroups, $currentStartPageGroups) {
+				$application_handler->deleteMenuLinkById($menuId);
+				$this->propagateMenuGroupChanges(array_merge($currentSeeGroups, $currentStartPageGroups));
+			});
 			return [
 				'success' => true,
 				'message' => 'Deleted the menu item "'.($describedItem['link_text'] ?? $menuId).'".',
@@ -5418,11 +5427,15 @@ Do not use foreign key values with linked elements; use the readable value inste
 			: (string) $current['note'];
 		list($seeGroups, $startPageGroups) = $this->menuItemGroupArguments($arguments, $currentSeeGroups, $currentStartPageGroups);
 
-		$application_handler->updateMenuLink($applicationId, $this->menuItemDelimitedString($menuId, $linkText, $screen, $url, $seeGroups, $startPageGroups, $note));
+		// in one transaction, so other requests see the entry groups of a template group change at the same moment as the
+		// template group, and never the item without them. See the Transactions section of ai-context/database-patterns.md
+		$xoopsDB->transaction(function() use ($application_handler, $applicationId, $menuId, $linkText, $screen, $url, $seeGroups, $startPageGroups, $note, $currentSeeGroups, $currentStartPageGroups) {
+			$application_handler->updateMenuLink($applicationId, $this->menuItemDelimitedString($menuId, $linkText, $screen, $url, $seeGroups, $startPageGroups, $note));
 
-		// both the groups that had permissions and the groups that have them now, since a template group
-		// dropped from the item has to push that removal down to its entry groups as well
-		$this->propagateMenuGroupChanges(array_merge($currentSeeGroups, $currentStartPageGroups, $seeGroups, $startPageGroups));
+			// both the groups that had permissions and the groups that have them now, since a template group
+			// dropped from the item has to push that removal down to its entry groups as well
+			$this->propagateMenuGroupChanges(array_merge($currentSeeGroups, $currentStartPageGroups, $seeGroups, $startPageGroups));
+		});
 
 		return [
 			'success' => true,

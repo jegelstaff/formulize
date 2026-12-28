@@ -75,7 +75,12 @@ function check($label, $got, $want) {
 
 echo "\nsaved views: writing one, reading it back, changing it, deleting it\n\n";
 
-$xoopsDB->queryF("START TRANSACTION");
+// Opened through the database object, not with SQL, so the transactions the code under test opens count as part of
+// this one. A transaction opened with SQL would be committed by theirs, and everything here would stay in the database.
+if (!$xoopsDB->beginTransaction()) {
+    fwrite(STDERR, "Could not start a transaction, so nothing was tested: everything this test writes would have stayed in the database.\n");
+    exit(2);
+}
 
 try {
     // The columns displayEntries() assembles when somebody saves a view, with values chosen to break naive
@@ -165,7 +170,7 @@ try {
         get_class($t), $t->getMessage(), $t->getFile(), $t->getLine());
 }
 
-$xoopsDB->queryF("ROLLBACK");
+$xoopsDB->rollBack();
 
 // Checked rather than assumed: everything above wrote to a real table.
 $leftovers = $xoopsDB->fetchArray($xoopsDB->query("SELECT COUNT(*) AS c FROM " . $xoopsDB->prefix('formulize_saved_views') . "

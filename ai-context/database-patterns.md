@@ -521,11 +521,30 @@ while ($row = $xoopsDB->fetchArray($result)) {
 
 ### Transactions
 
-Formulize has used none for most of its life, so most code that rewrites settings deletes the rows and inserts them again, and another request that reads them in between finds none. Where people would notice that gap, wrap the change in `$xoopsDB->beginTransaction()`, then `commit()`, or `rollBack()` if a step fails. Other requests then see the old settings until the commit.
+Formulize has used none for most of its life, so most code that rewrites settings deletes the rows and inserts them again, and another request that reads them in between finds none. Where people would notice that gap, make the change in a transaction. Other requests then see the old settings until it's committed.
 
-- **Follow every `beginTransaction()` with exactly one `commit()` or `rollBack()`, whatever happens in between.** The database object counts them, so a function that uses a transaction can be called inside another's: only the outermost one is real, and an inner `rollBack()` makes the outer `commit()` undo everything and return false. If a transaction can't be started, the queries are made one at a time, as they would be without one.
+**Use `$xoopsDB->transaction()`.** It begins the transaction, runs the function you give it, and commits, or rolls back and throws again if the function throws. It returns what the function returns. If the transaction isn't committed, because something inside it rolled back or the database refused, it throws `icms_db_TransactionException`, and the change is undone. Catch that to tell the person that what they did didn't happen. The menu saves in `admin/save/application_menu_entries_save.php` and `site_menu_save.php` show how.
+
+```php
+try {
+    $xoopsDB->transaction(function () use ($items) {
+        // every step of the change, throwing to undo it
+    });
+} catch (icms_db_TransactionException $e) {
+    print _AM_SOMETHING_NOT_SAVED;
+}
+```
+
+`beginTransaction()`, `commit()` and `rollBack()` are for code that rolls back without throwing, such as `copyGroupPermissions()`, which returns false when a query fails. With them:
+
+- **Follow every `beginTransaction()` with exactly one `commit()` or `rollBack()`, whatever happens in between.** The database object counts them, so a function that uses a transaction can be called inside another's: only the outermost one is real, and an inner `rollBack()` makes the outer `commit()` undo everything and return false. `transaction()` counts the same way. If a transaction can't be started, the queries are made one at a time, as they would be without one.
 - **Put the work inside `try`, and in `catch (Throwable $e)` roll back and throw it again,** unless nothing between the begin and the commit can throw except what you throw yourself, after rolling back. An exception that gets past a transaction leaves it open, and some callers catch exceptions and carry on, such as the MCP tools. Every later write in the request then goes into the open transaction and is undone when the request ends, with no error. `copyGroupPermissions()` shows the pattern.
+
+Either way:
+
 - **Only InnoDB tables take part.** Formulize's tables are InnoDB, and so are the core tables on any site installed on MySQL 5.5 or later. A MyISAM table is changed straight away, as it would be without a transaction.
 - **Don't change a table's structure inside one,** such as adding an element's field, because MySQL commits the transaction before it does that.
+- **Never open one with SQL,** with `START TRANSACTION`, `BEGIN` or `ROLLBACK` passed to `query()`, and that goes for the PHP tests in `tests/` too. The database object doesn't count a transaction it didn't open, so the first `beginTransaction()` inside it takes it over, and its `commit()` commits it.
+- **A transaction in each step isn't enough when the gap is between the steps.** Wrap the whole change. Saving a menu is the example: `updateMenuLink()` deletes every group's rows for an item, the entry groups' copies among them, and writes back only the groups it was given, which never include entry groups. The copies come back only when `propagateTemplateGroupPermissions()` copies the template groups' settings down at the end. So the Menu tab, an application's Menu Entries tab and the MCP menu tools each put the whole save, from the first link to the last copy, in one transaction.
 
-`copyGroupPermissions()` in `class/usersGroupsPerms.php` uses one, because without it the members of an entry group lost their menu and their forms whenever their template group's menu entries or permissions were saved.
+`copyGroupPermissions()` in `class/usersGroupsPerms.php` uses one, and so do the menu saves, because without them the members of an entry group lost their menu and their forms whenever their template group's menu entries or permissions were saved.

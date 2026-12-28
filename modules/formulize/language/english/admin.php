@@ -1476,6 +1476,8 @@ define("_AM_SITEMENU_MANAGE_NOAPP", "Manage these menu entries");
 define("_AM_SITEMENU_DELETE", "Delete this link");
 define("_AM_SITEMENU_EMPTY", "There are no applications or links yet.");
 define("_AM_SITEMENU_ORDER_NOT_SAVED", "The menu changed since this page was loaded, so the new order wasn't saved. The page will show the menu as it is now. Put it in order again, and save your changes.");
+// Saving the menu, on the Menu tab or an application's Menu Entries tab, when the database could not store every change, so none was kept
+define("_AM_MENU_NOT_SAVED", "The menu couldn't be saved, so nothing in it was changed. The page will show the menu as it is now. Make your changes again, and save them.");
 define("_AM_SITEMENU_JS_NEEDS_TARGET", "Choose the form or screen that %s goes to, then save your changes."); // %s is the link's name
 define("_AM_SITEMENU_JS_NEEDS_URL", "Type the URL that %s goes to, then save your changes."); // %s is the link's name
 define("_AM_SITEMENU_JS_NEW_LINK", "the new link");

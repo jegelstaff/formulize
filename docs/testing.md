@@ -117,7 +117,7 @@ There are two kinds, and the difference is what they need to exist first:
 * `saved_views_test.php` — a saved view written, read back by id and by name, changed and deleted through `formulizeSavedViewsHandler`.
 * `element_code_files_test.php` — the code files that content, text, number, textarea and derived elements keep in `modules/formulize/code/`.
 
-The integrity tests build any fixtures they need inside a transaction and roll it back, so running them does not change the system they are looking at.
+The integrity tests build any fixtures they need and take them away again, so running them does not change the system they are looking at. Most keep them inside a transaction and roll it back. `menu_permissions_test.php` deletes its menu items the way the admin UI does, and checks that the menu is as it was.
 
 ## Where your own tests go
 
