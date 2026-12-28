@@ -35,4 +35,18 @@ title: Updating Formulize
 
 6. Celebrate a succesful upgrade! 🎉
 
+## If the update stops partway
+
+On a large site, the update can take longer than the web server allows. You see an error about the maximum execution time, or a blank page, and the admin side asks you to update again. Your site is part way through the update. You can carry on from there:
+
+1. Go to `https://www.mysite.com/modules/formulize/admin/ui.php?op=patchDB-only` (use your own site's address). It lists the steps of the update, one for each file.
+
+2. Click the first step, then click **Update Formulize - Database Only** on the page that opens. Wait for it to finish. Do the same for each step in the list, in order. Steps that are already done, or that your site doesn't need, finish straight away.
+
+3. When every step has finished, go to `https://www.mysite.com/modules/formulize/admin/ui.php?op=setDBVersion`. Type the number shown as the **Version required by the code currently installed**, and click **Set Database Version**. Don't type a higher number, or later updates will skip steps your site needs.
+
+4. Go to `https://www.mysite.com/modules/formulize/admin/ui.php?op=patchDB` and click **Update Formulize**. This updates the templates and settings, which the steps alone don't do.
+
+If one step by itself still stops with the same error, ask your hosting provider to allow PHP scripts more time to run (PHP's `max_execution_time` setting), and try that step again.
+
 
