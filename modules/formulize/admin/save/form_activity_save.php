@@ -75,14 +75,14 @@ foreach($activityLists_handler->getListsForForm($fid) as $list) {
 	$iconKind = (string) $submittedValue('icon_kind', $listId);
 	$icon = $iconKind == 'emoji' ? 'emoji:'.$submittedValue('icon_emoji', $listId) : ($iconKind == 'fa' ? 'fa:'.$submittedValue('icon_fa', $listId) : '');
 	$secondsToCreate = trim((string) $submittedValue('seconds_to_create', $listId));
-	// the date and time chosen, or none when the date is empty. No time is the start of the day. It's kept as it's stored when it comes
-	// back as the tab showed it, so its seconds aren't lost.
+	// the date and time chosen, in the user's time zone, or none when the date is empty. It's kept as it's stored when it comes back as
+	// the tab showed it, so its seconds aren't lost. See formulizeActivityListsHandler::seenBeforeFromTyped()
 	$seenBeforeDate = trim((string) $submittedValue('seen_before', $listId));
 	$seenBeforeTime = trim((string) $submittedValue('seen_before_time', $listId));
 	if(array($seenBeforeDate, $seenBeforeTime) === formulizeActivityListsHandler::seenBeforeAsTyped($list->getVar('seen_before', 'n'))) {
 		$seenBefore = (string) $list->getVar('seen_before', 'n');
 	} else {
-		$seenBefore = $seenBeforeDate === '' ? '' : $seenBeforeDate.' '.($seenBeforeTime === '' ? '00:00' : $seenBeforeTime);
+		$seenBefore = formulizeActivityListsHandler::seenBeforeFromTyped($seenBeforeDate, $seenBeforeTime);
 	}
 	// each element is ticked in one column or the other: its value alone, or its name and value. What the page offered can have
 	// changed since it was loaded, so anything that isn't in the form now is left out, rather than refused.

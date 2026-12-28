@@ -156,14 +156,42 @@ class formulizeActivityListsHandler {
 	}
 
 	/**
-	 * A list's seen_before date as the Activity Lists tab's date and time pickers take it: 2026-12-31 and 14:30, without the seconds. The
-	 * tab's save keeps the stored date when these come back unchanged, so the seconds aren't lost.
+	 * A list's seen_before date as the Activity Lists tab's date and time pickers take it: 2026-12-31 and 14:30, without the seconds, in
+	 * the current user's time zone, as the cards show times. It's stored in the database's time, like the entries' dates. The tab's save
+	 * keeps the stored date when these come back unchanged, so the seconds aren't lost. See seenBeforeFromTyped()
 	 * @param string $seenBefore The date, as it's stored
 	 * @return array The date and the time for the pickers, both empty strings for none
 	 */
 	static function seenBeforeAsTyped($seenBefore) {
 		$seenBefore = (string) $seenBefore;
-		return array(substr($seenBefore, 0, 10), substr($seenBefore, 11, 5));
+		if($seenBefore === '' OR !$time = strtotime($seenBefore)) {
+			return array('', '');
+		}
+		$time += formulize_getUserServerOffsetSecs(timestamp: $time);
+		return array(date('Y-m-d', $time), date('H:i', $time));
+	}
+
+	/**
+	 * The date and time chosen on the Activity Lists tab, in the current user's time zone, as a seen_before date in the database's time.
+	 * No time is the start of the day, and no date is none. The other way round from seenBeforeAsTyped()
+	 * @param string $date The date, as 2026-12-31
+	 * @param string $time The time, as 14:30, or an empty string
+	 * @return string The date in the database's time, an empty string for none, or what was typed if it isn't a date, which
+	 *   formulizeHandler::upsertActivityList() refuses with a message
+	 */
+	static function seenBeforeFromTyped($date, $time) {
+		$date = trim((string) $date);
+		$time = trim((string) $time);
+		if($date === '') {
+			return '';
+		}
+		$typed = $date.' '.($time === '' ? '00:00' : $time);
+		if(($normalized = self::normalizeSeenBefore($typed)) === false) {
+			return $typed;
+		}
+		$moment = strtotime($normalized);
+		$moment -= formulize_getUserServerOffsetSecs(timestamp: $moment);
+		return date('Y-m-d H:i:s', $moment);
 	}
 
 	/**
