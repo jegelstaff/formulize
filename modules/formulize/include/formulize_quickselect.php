@@ -63,10 +63,10 @@ if ($offerNewValue) {
         array_unshift($found, array('label'=>sprintf(_formulize_NEW_VALUE_FORM, $term, _formulize_NEW_VALUE_FORM_LINK), 'value'=>"none", 'link'=>array('text'=>_formulize_NEW_VALUE_FORM_LINK, 'action'=>'newEntry')));
     } else {
         // The newvalue: prefix is how the code that saves the entry knows to add this as a new option.
-        // useByDefault tells the browser to use the new value if the user leaves the box without choosing anything. That's not
-        // done when an option contains what they typed, because they may have been typing the start of that option.
-        // See the response function in formulize_renderQuickSelect().
-        array_unshift($found, array('label'=>_formulize_NEW_VALUE.$term, 'value'=>"newvalue:".$term, 'useByDefault'=>!$matches['termIsInAnOption']));
+        // useByDefault tells the browser to use the new value if the user leaves the box without choosing anything. That's
+        // only done when no option matches what they typed, so the new value is the only thing on offer. When options
+        // match too, they may want one of those, so they have to choose. See the response function in formulize_renderQuickSelect().
+        array_unshift($found, array('label'=>_formulize_NEW_VALUE.$term, 'value'=>"newvalue:".$term, 'useByDefault'=>(count($matches['items']) == 0)));
     }
 }
 

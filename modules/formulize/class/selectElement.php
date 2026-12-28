@@ -1498,7 +1498,7 @@ class formulizeSelectElementHandler extends formulizeBaseClassForListsElementHan
 					$output .= "
 				}";
 				if($allow_new_values) {
-					// if we allow new values and no option contains what the user typed as one piece, then the first response is a new value item to use by default, so mark that for saving right away without selection by user
+					// if we allow new values and no option matches what the user typed, then the first response is a new value item to use by default, so mark that for saving right away without selection by user. Never when users fill in the whole entry, which has no such item. See formulize_quickselect.php
 					$output .= ",
 					response: function(event, ui) {
 						if(ui.content.length > 0 && ui.content[0].useByDefault) {

@@ -25,14 +25,12 @@
  *   items - the options found, each with a label and a value, and thumbnails if it has any, ready to send to the browser
  *   hasPartialMatches - true if no items were found, but there are partial matches that could be shown instead
  *   termIsAnOption - true if one of the items is what the user typed, with the same capitals
- *   termIsInAnOption - true if one of the items contains what the user typed as one piece, whatever its capitals
  */
 function formulize_findAutocompleteMatches($options, $term, $selectedValues = array(), $includePartialMatches = false, $thumbnails = array()) {
     $items = array();
     $scores = array(); // the score of each item, with the same keys as $items
     $partialMatchesLeftOut = false;
     $termIsAnOption = false;
-    $termIsInAnOption = false;
 
     // This is the same for every option, so it's done once, before the loop. There can be tens of thousands of options.
     // Split only on ASCII whitespace, since \s can match part of a UTF-8 character.
@@ -61,9 +59,6 @@ function formulize_findAutocompleteMatches($options, $term, $selectedValues = ar
         if ($term == $text) {
             $termIsAnOption = true;
         }
-        if (stripos($text, $phrase) !== false) {
-            $termIsInAnOption = true;
-        }
         // value must be a string: jQuery UI's autocomplete replaces a falsy value with the label, so the option with key 0 would be sent as its text
         $item = array('label'=>$text, 'value'=>(string) $value);
         if (isset($thumbnails[$value])) {
@@ -84,8 +79,7 @@ function formulize_findAutocompleteMatches($options, $term, $selectedValues = ar
     return array(
         'items' => $sortedItems,
         'hasPartialMatches' => ($partialMatchesLeftOut AND count($sortedItems) == 0),
-        'termIsAnOption' => $termIsAnOption,
-        'termIsInAnOption' => $termIsInAnOption
+        'termIsAnOption' => $termIsAnOption
     );
 }
 

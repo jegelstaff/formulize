@@ -87,15 +87,18 @@ check('or when there are none', formulize_findAutocompleteMatches($clothes, 'zeb
 check('or when the only one is already chosen', formulize_findAutocompleteMatches($clothes, 'scarf zzz', array('16'))['hasPartialMatches'], false);
 
 // ---- what decides whether a new value is offered, and whether it's used by default ----
+// formulize_quickselect.php offers a new value unless the term is an option, and uses it by default only when nothing matched
 $people = array(5 => 'John Doe', 6 => 'Jane Smith');
 function termStatus($options, $term) {
     $matches = formulize_findAutocompleteMatches($options, $term);
-    return array($matches['termIsAnOption'], $matches['termIsInAnOption']);
+    return array($matches['termIsAnOption'], count($matches['items']) == 0);
 }
-check('typing an option exactly', termStatus($people, 'John Doe'), array(true, true));
-check('typing an option with other capitals', termStatus($people, 'john doe'), array(false, true));
-check('typing part of an option', termStatus($people, 'john'), array(false, true));
-check('typing words from two options', termStatus($people, 'John Smith'), array(false, false));
+check('typing an option exactly', termStatus($people, 'John Doe'), array(true, false));
+check('typing an option with other capitals', termStatus($people, 'john doe'), array(false, false));
+check('typing part of an option', termStatus($people, 'john'), array(false, false));
+check('typing words from two options, which finds partial matches only', termStatus($people, 'John Smith'), array(false, true));
+check('typing words in another order', termStatus($people, 'Doe John'), array(false, false));
+check('typing something no option has', termStatus($people, 'Mary'), array(false, true));
 
 echo "  $pass passed, $fail failed\n";
 exit($fail ? 1 : 0);
