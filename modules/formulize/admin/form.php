@@ -1203,6 +1203,27 @@ function formulize_activityTabContent($formObject, $screens) {
 	$sections = array();
 	foreach($activityLists_handler->getListsForForm($fid) as $list) {
 		$listId = intval($list->getVar('list_id'));
+		// the elements the list shows come first, in the order it shows them, so they're easy to find in a long form. Only when the page
+		// is drawn, so a box that's ticked or unticked stays where it is until the next save.
+		$listColumnOptions = array();
+		foreach(array_map('intval', (array) $list->getVar('columns')) as $elementId) {
+			if(isset($columnOptions[$elementId])) {
+				$listColumnOptions[$elementId] = $columnOptions[$elementId];
+			}
+		}
+		$listColumnOptions += $columnOptions;
+		// and the groups that are given the list come first under their heading, the same way
+		$listGroups = array_map('intval', (array) $list->getVar('groups'));
+		$listGroupSections = array();
+		foreach($groupSections as $groupSection) {
+			$chosenGroups = array();
+			foreach($groupSection['groups'] as $groupId => $groupName) {
+				if(in_array(intval($groupId), $listGroups)) {
+					$chosenGroups[$groupId] = $groupName;
+				}
+			}
+			$listGroupSections[] = array('heading' => $groupSection['heading'], 'groups' => $chosenGroups + $groupSection['groups']);
+		}
 		$sections[$listId] = array(
 			'name' => $list->getVar('title'),
 			'content' => array(
@@ -1225,6 +1246,8 @@ function formulize_activityTabContent($formObject, $screens) {
 				'groups' => (array) $list->getVar('groups'),
 				'columns' => array_map('intval', (array) $list->getVar('columns')),
 				'named_columns' => array_map('intval', (array) $list->getVar('named_columns')),
+				'column_options' => $listColumnOptions,
+				'group_sections' => $listGroupSections,
 				'entry_limit' => $list->getVar('entry_limit'),
 				'day_limit' => $list->getVar('day_limit') ? $list->getVar('day_limit') : '',
 				'viewentryscreen' => $list->getVar('viewentryscreen'),
@@ -1236,8 +1259,6 @@ function formulize_activityTabContent($formObject, $screens) {
 
 	return array(
 		'activityLists' => $sections,
-		'groupSections' => $groupSections,
-		'columnOptions' => $columnOptions,
 		'entryScreenOptions' => $screenOptions(array('screens', 'legacy'), _AM_ACTIVITY_DEFAULT_FORM_SCREEN),
 		'listScreenOptions' => $screenOptions(array('listOfEntries', 'calendar', 'map', 'template'), _AM_ACTIVITY_DEFAULT_LIST_SCREEN),
 		'scopeOptions' => array('all' => _AM_ACTIVITY_SCOPE_ALL, 'group' => _AM_ACTIVITY_SCOPE_GROUP, 'mine' => _AM_ACTIVITY_SCOPE_MINE),

@@ -50,7 +50,7 @@
 	<fieldset>
 		<legend><{$smarty.const._AM_ACTIVITY_GROUPS}></legend>
 		<div class="formulize-checkbox-list" role="group" aria-label="<{$smarty.const._AM_ACTIVITY_GROUPS}>" id="activity_groups_<{$id}>">
-			<{foreach from=$content.groupSections item=groupSection}>
+			<{foreach from=$sectionContent.group_sections item=groupSection}>
 				<{if $groupSection.heading}><b><{$groupSection.heading}></b><{/if}>
 				<{foreach from=$groupSection.groups key=groupId item=groupName}>
 					<label><input type="checkbox" name="activity_groups[<{$id}>][]" value="<{$groupId}>"<{if in_array($groupId, $sectionContent.groups)}> checked="checked"<{/if}>> <{$groupName|escape}></label>
@@ -91,7 +91,7 @@
 				<b><{$smarty.const._AM_ACTIVITY_SHOW_VALUE}></b>
 				<b><{$smarty.const._AM_ACTIVITY_SHOW_NAME_AND_VALUE}></b>
 			</div>
-			<{foreach from=$content.columnOptions key=elementId item=caption}>
+			<{foreach from=$sectionContent.column_options key=elementId item=caption}>
 			<div class="activity-element-row">
 				<span><{$caption|escape}></span>
 				<label><input type="checkbox" name="activity_columns[<{$id}>][]" value="<{$elementId}>" aria-label="<{$smarty.const._AM_ACTIVITY_SHOW_VALUE}>: <{$caption|escape}>"<{if in_array($elementId, $sectionContent.columns) AND !in_array($elementId, $sectionContent.named_columns)}> checked="checked"<{/if}>></label>
