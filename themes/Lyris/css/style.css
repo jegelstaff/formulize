@@ -1574,10 +1574,15 @@ body:not(.formulize-inline) .lyris-page:has(> #listofentries .lyris-list-screen)
   padding-inline: calc(var(--fz-spacing) * 1.5);
 }
 
-/* Checkbox / controls column: one fixed width, its padding plus room for its
-   checkbox and edit icon (about 50.5px, depending on the font's space width;
-   52px leaves a little over), so it is the same with or without rows. On a
-   phone this column stays pinned on the left (see Mobile below). */
+/* Checkbox / controls column: its padding plus room for its checkbox and edit
+   icon (about 50.5px, depending on the font's space width and the browser's
+   checkbox; 52px leaves a little over), so it is the same with or without rows.
+   On a phone this column stays pinned on the left (see Mobile below).
+   It has no max-width, so it can grow when its content is wider than that, and
+   it's never cut short with an ellipsis, as other cells are. Most browsers
+   ignore max-width on a table cell, but a browser that applies it would put
+   "…" where the edit icon is, and cut off the link, so no one could open an
+   entry. */
 .lyris-list-table {
   --lyris-cb-width: calc(var(--fz-spacing) * 4 + 3.25rem);
 }
@@ -1586,10 +1591,11 @@ body:not(.formulize-inline) .lyris-page:has(> #listofentries .lyris-list-screen)
   box-sizing: border-box;
   width: var(--lyris-cb-width);
   min-width: var(--lyris-cb-width);
-  max-width: var(--lyris-cb-width);
   padding: 0 calc(var(--fz-spacing) * 2);
   vertical-align: middle;
   white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
 }
 
 .lyris-list-table .lyris-cb input[type="checkbox"] {
