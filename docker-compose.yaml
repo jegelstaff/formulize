@@ -19,6 +19,7 @@ services:
     links:
       - mariadb
   mariadb:
+    # The current LTS release, as docker-compose.mysql.yaml has for MySQL. The tag moves when a new one comes out
     image: "mariadb:lts"
     restart: 'no'
     healthcheck:
