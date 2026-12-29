@@ -3616,7 +3616,7 @@ function addToColsList($cols, $fid, $uid, $groups, $mid, $gperm_handler, $gq, $i
 		global $xoopsDB;
 		$pq = formulize_userCanViewPrivateElements($fid, $groups) ? "" : "AND ele_private=0";
 		$formHandler = xoops_getmodulehandler('forms','formulize');
-		$formObject = $formHandler->get($fid);
+		$formObject = $formHandler->get($fid, true); // with the elements shown to no one. $gq leaves them out when the list is limited to what certain groups are shown
 		$c = q("SELECT ele_id, ele_caption, ele_colhead, ele_handle FROM " . $xoopsDB->prefix("formulize") . " WHERE id_form='$fid' $gq $pq $incbreaks AND ele_id IN (".implode(",", $formObject->getVar('elementsWithData')).") ORDER BY ele_order");
 		$cols[$fid] = $c;
 	}
