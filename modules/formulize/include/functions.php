@@ -2609,7 +2609,7 @@ function deleteIdReq($entry_id, $fid) {
  * @param int $entry_id The entry ID to delete
  * @param int $frid The relationship ID (optional)
  * @param int $fid The form ID (NOT optional)
- * @param array $excludeFids Forms to exclude from deletion (optional)
+ * @param array $excludeFids Forms whose connected entries must not be deleted along with this one (optional). The requested entry itself is always deleted, even if its form is listed here.
  */
 function deleteEntry($entry_id, $frid, $fid, $excludeFids=array()) {
 
@@ -2633,7 +2633,9 @@ function deleteEntry($entry_id, $frid, $fid, $excludeFids=array()) {
         $linkresults = checkForLinks($frid, $fids, $fid, $entries, $unified_display, $unified_delete);
         foreach ($linkresults['entries'] as $thisfid=>$ents) {
             foreach ($ents as $ent) {
-                if ($ent AND !in_array($thisfid, (array) $excludeFids)) {
+                // always delete the requested entry. Its form can be in $excludeFids when a form is a subform of itself
+                $isRequestedEntry = ($thisfid == $fid AND $ent == $entry_id);
+                if ($ent AND ($isRequestedEntry OR !in_array($thisfid, (array) $excludeFids))) {
                     deleteIdReq($ent, $thisfid);
                     $deletedEntries[$thisfid][] = $ent;
                 }
