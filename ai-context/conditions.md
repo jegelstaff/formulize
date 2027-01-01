@@ -54,6 +54,8 @@ Times are stored as HH:MM:SS, and shown in the element's 12-hour or 24-hour form
 
 `conditional.js` asks the server for each element that depends on the value, and replaces its contents. An element whose only conditions are display conditions is "simple": once it's showing, new contents for it are ignored, so that nobody loses what they've entered. `catalogConditionalElement()` records that. An element that has contents which depend on the values of other elements, is not "simple" and it will be redrawn if the governing element values change.
 
+**A date that depends on another date keeps what's in it when it's redrawn,** unless the element that changed is the one its default refers to. Then it takes that element's new date, even in a saved entry. The request names the element that changed in `changedElement`, and the field names the elements it takes its date from in `data-formulize-date-taken-from`.
+
 **A grid that's showing is always redrawn, around the fields in it.** The elements in a grid can have display conditions of their own, and its captions can have `{ }` references, so a grid can change while it's on the page. `redrawGridAroundFields()` puts the new copy in the page, and moves each cell that was editable, and still is, from the old copy into it. So what people entered stays, and everything else is new. A cell that isn't simple, because its contents depend on other values, carries a fingerprint of them from `formulize_gridCellVersionAttribute()`, and is only kept when that hasn't changed. `catalogueGridElement()` catalogues the grid against everything that what's in it depends on.
 
 

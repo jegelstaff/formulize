@@ -2,7 +2,8 @@
     <fieldset>
         <legend>Default Date</legend>
         <div class="description">
-            <p>Leave blank for no default date. Use {TODAY} for the current date, or {TODAY+7} for one week in the future, {TODAY-14} for two weeks in the past, etc.</p>
+            <p><{$smarty.const._AM_ELE_DATE_DEFAULT_DESC}></p>
+            <p><{$smarty.const._AM_ELE_DATE_DEFAULT_REFERENCE_DESC}></p>
         </div>
         <div class="form-item">
             <input type="text" id="element-date" name="elements-ele_value[0]" value="<{$content.ele_value[0]}>" size="15" />
@@ -17,7 +18,7 @@
         </div>
   </fieldset>
 	<div class="description">
-		<p>You can use literal dates: 2021-05-09 or dates relative to the current date: {TODAY+7} or references to another element in this form: {element_handle} <br>If you use a reference to another element, that element must contain a valid literal date.</p>
+		<p><{$smarty.const._AM_ELE_DATE_LIMITS_DESC}></p>
 	</div>
 </div>
 

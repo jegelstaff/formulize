@@ -46,7 +46,7 @@ class formulizeDateElement extends formulizeElement {
 		$this->needsDataType = false; // set to false if you're going force a specific datatype for this element using the overrideDataType
 		$this->overrideDataType = "date"; // use this to set a datatype for the database if you need the element to always have one (like 'date').  set needsDataType to false if you use this.
 		$this->adminCanMakeRequired = true; // set to true if the webmaster should be able to toggle this element as required/not required
-		$this->alwaysValidateInputs = false; // set to true if you want your custom validation function to always be run.  This will override any required setting that the webmaster might have set, so the recommendation is to set adminCanMakeRequired to false when this is set to true.
+		$this->alwaysValidateInputs = true; // so the check of dates that depend on other elements always runs. generateValidationCode() checks for required itself, and returns nothing when there's nothing to check.
 		$this->canHaveMultipleValues = false;
 		$this->hasMultipleOptions = false;
 		parent::__construct();
@@ -64,21 +64,33 @@ class formulizeDateElement extends formulizeElement {
 "**Element:** Date Selector (date).
 **Description:** A date selector. The user interface is provided by the browser.
 **Properties:**
-- defaultDate (date, the default date value for the date selector. Provide a value in one of the following formats:  YYYY-MM-DD for a specific date, {TODAY} for the current date, {TODAY+7} for a date relative to the current date (accepts any positive or negative integer). Leave blank for no default date.)
-- minDate (date, optional, the minimum date that can be selected. Provide a value in YYYY-MM-DD format.)
-- maxDate (date, optional, the maximum date that can be selected. Provide a value in YYYY-MM-DD format.)
+- defaultDate (date, the default date value for the date selector. Provide a value in one of the following formats:  YYYY-MM-DD for a specific date, {TODAY} for the current date, {TODAY+7} for a date relative to the current date (accepts any positive or negative integer). {element_handle} for the same date as another date element in the form, which also changes this date whenever a user changes that element. {element_handle+7} or {element_handle-14} for a number of days after or before the date in that element. Leave blank for no default date.)
+- minDate (date, optional, the minimum date that can be selected. Accepts the same formats as defaultDate. With {element_handle}, the minimum is whatever date is in that element, and with {element_handle+7} it is 7 days after that.)
+- maxDate (date, optional, the maximum date that can be selected. Accepts the same formats as defaultDate. With {element_handle}, the maximum is whatever date is in that element, and with {element_handle+7} it is 7 days after that.)
 **Examples:**
 - A date selector that defaults to the current date: { defaultDate: \"{TODAY}\" }
 - A date selector that defaults to one year before the current date: { defaultDate: \"{TODAY-365}\" }
 - A date selector that defaults to May 9, 1969: { defaultDate: \"1969-05-09\" }
 - A date selector with no default date and a minimum date of Jan 1 2020: { minDate: \"2020-01-01\" }
 - A date selector with no default date and a maximum date of Dec 31 2020: { maxDate: \"2020-12-31\" }
-- A date selector that defaults to 7 days from today, with a minimum date of today and a maximum date of 30 days from today: { defaultvalue: \"{TODAY+7}\", mindate: \"{TODAY}\", maxdate: \"{TODAY+30}\" }";
+- A date selector that defaults to 7 days from today, with a minimum date of today and a maximum date of 30 days from today: { defaultDate: \"{TODAY+7}\", minDate: \"{TODAY}\", maxDate: \"{TODAY+30}\" }
+- An end date that starts out the same as the start date, and can't be before it: { defaultDate: \"{events_start_date}\", minDate: \"{events_start_date}\" }
+- An end date that has to be from 1 to 14 days after the start date: { minDate: \"{events_start_date+1}\", maxDate: \"{events_start_date+14}\" }";
 	}
 }
 
 #[AllowDynamicProperties]
 class formulizeDateElementHandler extends formulizeElementsHandler {
+
+	/**
+	 * Where a date element's ele_value refers to other elements - see formulizeElementReferences. The default, earliest and
+	 * latest dates can each be a {handle} token, or a number of days from one, such as {handle+7}.
+	 */
+	public static $eleValueReferences = array(
+		ELE_VALUE_DATE_DEFAULT => array('shape' => 'tokens', 'day_offsets' => true),
+		ELE_VALUE_DATE_MIN => array('shape' => 'tokens', 'day_offsets' => true),
+		ELE_VALUE_DATE_MAX => array('shape' => 'tokens', 'day_offsets' => true),
+	);
 
 	var $db;
 	var $clickable; // used in formatDataForList
@@ -110,7 +122,7 @@ class formulizeDateElementHandler extends formulizeElementsHandler {
 			// empty values are accepted as is (results in no default date)
 			if($value AND (
 				!is_string($value) OR
-					(!preg_match("/^\d{4}-\d{2}-\d{2}$/", $value) AND (substr($value, 0, 1) != "{" AND substr($value, 1, -1) != "}"))
+					(!preg_match("/^\d{4}-\d{2}-\d{2}$/", $value) AND (substr($value, 0, 1) != "{" OR substr($value, -1) != "}"))
 				)){
 				unset($properties[$key]);
 			}
@@ -168,6 +180,46 @@ class formulizeDateElementHandler extends formulizeElementsHandler {
 	}
 
 	/**
+	 * The other elements in the form that this element's default, earliest and latest dates refer to, such as {start_date}.
+	 * This element is drawn again when their values change.
+	 * @param object $element The element object
+	 * @param array $settings Optional. Which of the settings to look in. All three by default.
+	 * @return array The handles of the elements, with their ids as the keys
+	 */
+	public function elementsInDateSettings($element, $settings = array(ELE_VALUE_DATE_DEFAULT, ELE_VALUE_DATE_MIN, ELE_VALUE_DATE_MAX)) {
+		$ele_value = $element->getVar('ele_value');
+		$handles = array();
+		foreach($settings as $setting) {
+			if($referencedElement = formulize_elementInDateSetting($ele_value[$setting] ?? '')
+				AND $referencedElement->getVar('id_form') == $element->getVar('id_form')
+				AND $referencedElement->getVar('ele_id') != $element->getVar('ele_id')) {
+				$handles[$referencedElement->getVar('ele_id')] = $referencedElement->getVar('ele_handle');
+			}
+		}
+		return $handles;
+	}
+
+	/**
+	 * The elements whose values this element takes its date from, when they change: the one its default refers to, or if it has a
+	 * dynamic default, which is used instead of the default, the ones in the conditions of that.
+	 * @param object $element The element object
+	 * @return array The ids of the elements
+	 */
+	private function elementsDateIsTakenFrom($element) {
+		$dynamicDefaultConditions = $element->getVar('ele_dynamicdefault_conditions');
+		if(!$element->getVar('ele_dynamicdefault_source') OR !$dynamicDefaultConditions) {
+			return array_keys($this->elementsInDateSettings($element, array(ELE_VALUE_DATE_DEFAULT)));
+		}
+		$elementIds = array();
+		foreach((array) $dynamicDefaultConditions[2] as $term) {
+			if($referencedElement = formulize_elementInDateSetting($term)) {
+				$elementIds[] = $referencedElement->getVar('ele_id');
+			}
+		}
+		return $elementIds;
+	}
+
+	/**
 	 * Returns the default value for this element, for a new entry in the specified form.
 	 * Determines database ready values, not necessarily human readable values
 	 * @param object $element The element object
@@ -210,11 +262,23 @@ class formulizeDateElementHandler extends formulizeElementsHandler {
 
 		if($isDisabled) {
 
+			// a default like {TODAY} or {elementHandle} is worked out here, the same as it is when the element can be changed
+			if(substr((string) $ele_value[0], 0, 1) == '{') {
+				$defaultTimestamp = getDateElementDefault($ele_value[0], $entry_id);
+				$ele_value[0] = $defaultTimestamp === "" ? "" : date('Y-m-d', $defaultTimestamp);
+			}
 			$form_ele = new XoopsFormLabel($caption, $this->makeValueSafeForReadOnlyDisplay(
 				(($ele_value[0] AND $ele_value[0] != _DATE_DEFAULT) ? $this->prepareDataForDataset($ele_value[0], $element->getVar('ele_handle'), $entry_id) : ""),
 				$element->getVar('ele_handle'), $entry_id));
 
 		} else {
+
+			// When the element that the default refers to has just been changed on the page, this takes its date, whatever is saved here
+			$takenFrom = $this->elementsDateIsTakenFrom($element);
+			$changedElement = $GLOBALS['formulize_asynchronousChangedElement'] ?? null;
+			if($changedElement AND !$element->getVar('ele_dynamicdefault_source') AND $changedElement['entry_id'] == $entry_id AND in_array($changedElement['ele_id'], $takenFrom)) {
+				$ele_value[0] = $element->getVar('ele_value')[0];
+			}
 
 			// if there's no value (ie: it's blank) ... OR it's the default value because someone submitted a date field without actually specifying a date, that last part added by jwe 10/23/04
 			if(!$ele_value[0] OR $ele_value[0] == _DATE_DEFAULT) {
@@ -226,15 +290,23 @@ class formulizeDateElementHandler extends formulizeElementsHandler {
 				$limit_past = (isset($ele_value["date_past_days"]) and $ele_value["date_past_days"] != "");
 				$limit_future = (isset($ele_value["date_future_days"]) and $ele_value["date_future_days"] != "");
 				if ($limit_past or $limit_future) {
-					if($limit_past AND $pastSeedDate = getDateElementDefault($ele_value["date_past_days"], $entry_id)) {
+					if($limit_past AND ($pastSeedDate = getDateElementDefault($ele_value["date_past_days"], $entry_id)) !== "") {
 						$form_ele->setExtra(" min='".date('Y-m-d', $pastSeedDate)."' ");
 					}
-					if($limit_future AND $futureSeedDate = getDateElementDefault($ele_value["date_future_days"], $entry_id)) {
+					if($limit_future AND ($futureSeedDate = getDateElementDefault($ele_value["date_future_days"], $entry_id)) !== "") {
 						$form_ele->setExtra(" max='".date('Y-m-d', $futureSeedDate)."' ");
 					}
 					$form_ele->setExtra(" onchange=\"javascript:check_date_limits('$markupName');\" onclick=\"javascript:check_date_limits('$markupName');\" onblur=\"javascript:check_date_limits('$markupName');\" jquerytag=\"$markupName\" ");
 				} else {
 					$form_ele->setExtra(" jquerytag=\"$markupName\" ");
+				}
+				// Drawing this again loses the date on the page, so conditional.js puts it back, unless one of the elements named here is what changed
+				if($this->elementsInDateSettings($element)) {
+					$takenFromMarkupNames = array();
+					foreach($takenFrom as $takenFromId) {
+						$takenFromMarkupNames[] = 'de_'.$element->getVar('id_form').'_'.$entry_id.'_'.$takenFromId;
+					}
+					$form_ele->setExtra(" data-formulize-date-taken-from=\"".implode(' ', $takenFromMarkupNames)."\" ");
 				}
 			}
 		}
@@ -253,7 +325,14 @@ class formulizeDateElementHandler extends formulizeElementsHandler {
 		$eltmsg = str_replace('"', '\"', stripslashes( $eltmsg ) );
 		// parseInt() is used to determine if the element value contains a number
 		// Date.parse() would be better, except that it will fail for dd-mm-YYYY format, ie: 22-11-2013
-		$validationCode[] = "\nif (isNaN(parseInt(myform.{$eltname}.value))) {\n window.alert(\"{$eltmsg}\");\n myform.{$eltname}.focus();\n return false;\n }\n";
+		if($element->getVar('ele_required')) {
+			$validationCode[] = "\nif (isNaN(parseInt(myform.{$eltname}.value))) {\n window.alert(\"{$eltmsg}\");\n myform.{$eltname}.focus();\n return false;\n }\n";
+		}
+		// The date is checked as it's entered, but when its earliest or latest date comes from another element, that can change afterwards, so it's checked again here
+		if($this->elementsInDateSettings($element, array(ELE_VALUE_DATE_MIN, ELE_VALUE_DATE_MAX))) {
+			$captionText = json_encode(trim(strip_tags(htmlspecialchars_decode((string) $eltcaption, ENT_QUOTES))), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE);
+			$validationCode[] = "\nif (!formulize_dateIsWithinLimits(myform.{$eltname}, $captionText)) {\n return false;\n }\n";
+		}
 		return $validationCode;
 	}
 

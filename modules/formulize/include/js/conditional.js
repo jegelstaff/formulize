@@ -13,8 +13,11 @@ var elementIsSimpleDisplayCondition = window.elementIsSimpleDisplayCondition || 
 var conditionalCheckInProgress = window.conditionalCheckInProgress || 0;
 var currentlyProcessingHandles = window.currentlyProcessingHandles || {};
 var completedHandlesInCurrentCascade = window.completedHandlesInCurrentCascade || {};
+var valuesBeingChecked = window.valuesBeingChecked || {};
 
-function callCheckCondition(name, callHistory = []) {
+// valueChanged is false when this is called for an element that was drawn again and still has the same value. Then a date that takes its
+// default from it is left alone.
+function callCheckCondition(name, callHistory = [], valueChanged = true) {
 	if(callHistory.length === 0) {
 		completedHandlesInCurrentCascade = {};
 	}
@@ -24,6 +27,7 @@ function callCheckCondition(name, callHistory = []) {
 
 	// Mark this handle as being processed
 	currentlyProcessingHandles[name] = true;
+	valuesBeingChecked[name] = JSON.stringify(getElementValue(name));
 
 	const checks = [];
   const relevantElementSets = [];
@@ -44,15 +48,19 @@ function callCheckCondition(name, callHistory = []) {
     relevantElementSets[elementValuesForURL].push(markupHandle);
   }
 	for(elementValuesForURL in relevantElementSets) {
-		checks.push(checkCondition(relevantElementSets[elementValuesForURL], elementValuesForURL, relevantElementSetsUseOneToOne[elementValuesForURL]));
+		checks.push(checkCondition(relevantElementSets[elementValuesForURL], elementValuesForURL, relevantElementSetsUseOneToOne[elementValuesForURL], valueChanged ? name : ''));
 	}
 	var results = jQuery.when.apply(jQuery, checks);
+	results.fail(function() {
+		delete currentlyProcessingHandles[name]; // or else no later change to this element would be checked
+	});
 	results.done(function() {
 		// if only one operation sent, then results are flat and not in an array. Make an array to standardize what we're working with.
 		if(typeof arguments[0] === 'string') {
 			arguments[0] = new Array(arguments[0]);
 		}
 		const deferredCalls = [];
+		const changedDates = {};
 		jQuery.each(arguments, function(index, responseData) {
 			if(Array.isArray(responseData) === false || 0 in responseData === false) {
 				conditionalCheckInProgress = 0;
@@ -77,9 +85,10 @@ function callCheckCondition(name, callHistory = []) {
 						var isSimpleDisplayCondition = (typeof elementIsSimpleDisplayCondition[handle] !== 'undefined' && elementIsSimpleDisplayCondition[handle]);
 						var elementCurrentlyHidden = (window.document.getElementById('formulize-'+handle) !== null && window.document.getElementById('formulize-'+handle).style.display == 'none');
 						var shouldRender = false;
+						var datesBefore = dateValuesIn(handle);
 						
 						// a grid that's already showing is redrawn around its fields, whatever kind of condition it has
-						var gridIsDone = data && data != '{NOCHANGE}' && !elementCurrentlyHidden && redrawGridAroundFields(handle, data);
+						var gridIsDone = data && data != '{NOCHANGE}' && !elementCurrentlyHidden && redrawGridAroundFields(handle, data, valueChanged ? name : '');
 						
 						if(data && data != '{NOCHANGE}' && !gridIsDone) {
 							if(isSimpleDisplayCondition) {
@@ -88,11 +97,13 @@ function callCheckCondition(name, callHistory = []) {
 								shouldRender = elementCurrentlyHidden;
 							} else {
 								// For dynamic content conditions: render if element is hidden or HTML changed
-								shouldRender = elementCurrentlyHidden || conditionalHTMLHasChanged(handle, data);
+								shouldRender = elementCurrentlyHidden || conditionalHTMLHasChanged(handle, data) || (valueChanged && takesDateFrom(window.document.getElementById('formulize-'+handle), name));
 							}
 						}
 						
 						if(shouldRender) {
+							var fieldInUse = window.document.activeElement;
+							var fieldInUseId = (fieldInUse !== null && jQuery(fieldInUse).is('#formulize-'+handle+' input[type="date"]')) ? fieldInUse.id : '';
 							jQuery('#formulize-'+handle).empty();
 							jQuery('#formulize-'+handle).append(data);
 							// unless it is a hidden element, show the table row...
@@ -111,10 +122,27 @@ function callCheckCondition(name, callHistory = []) {
 									window['formulize_conditionalElementUpdate'+renderedElementId](handle);
 								}
 							}
+							// someone who has moved on to a date that's drawn again, such as an end date after changing the start date, stays in it
+							if(fieldInUseId && window.document.getElementById(fieldInUseId) !== null) {
+								window.document.getElementById(fieldInUseId).focus();
+							}
 							// Update stored HTML when rendering
 							assignConditionalHTML(handle, data);
 						} else if( !data && window.document.getElementById('formulize-'+handle) !== null && window.document.getElementById('formulize-'+handle).style.display != 'none') {
 							ShowHideTableRow(handle,false,1000,true);
+						}
+						if(shouldRender || gridIsDone) {
+							keepDates(handle, datesBefore, valueChanged ? name : '');
+							// a date that's different now can be what other elements depend on, even when it's blank now, or in a grid
+							var datesAfter = dateValuesIn(handle);
+							for(var dateName in datesAfter) {
+								if(datesAfter[dateName] !== (datesBefore[dateName] || '')) {
+									changedDates[dateName] = true;
+									if(typeof governedElements[dateName] !== 'undefined' && callHistory.indexOf(dateName) === -1) {
+										deferredCalls.push(dateName);
+									}
+								}
+							}
 						}
 						// Check for deferred calls regardless of rendering - dependent elements need to react to changes
 						if(data != '{NOCHANGE}') {
@@ -137,14 +165,59 @@ function callCheckCondition(name, callHistory = []) {
 
 		completedHandlesInCurrentCascade[name] = true;
 		delete currentlyProcessingHandles[name];
+		// If the value has changed again since it was sent, check it again, and leave the rest to that. A date typed in changes with each digit of the year.
+		if(JSON.stringify(getElementValue(name)) !== valuesBeingChecked[name]) {
+			callCheckCondition(name);
+			return;
+		}
 		var newCallHistory = callHistory.slice();
 		newCallHistory.push(name);
 		var uniqueDeferredCalls = deferredCalls.filter(function(value, index, self) {
 			return self.indexOf(value) === index;
 		});
 		uniqueDeferredCalls.forEach(function(deferredHandle) {
-			callCheckCondition(deferredHandle, newCallHistory);
+			callCheckCondition(deferredHandle, newCallHistory, changedDates[deferredHandle] === true);
 		});
+	});
+}
+
+/**
+ * Get the dates in an element that's on the page, which can be a grid with several
+ * @param {string} handle - The element handle (e.g., 'de_8_new_153')
+ * @returns {object} - The dates, by the names of their fields
+ */
+function dateValuesIn(handle) {
+	var values = {};
+	jQuery('#formulize-'+handle+' input[type="date"]').each(function() {
+		values[this.name] = this.value;
+	});
+	return values;
+}
+
+/**
+ * Check if there's a date that takes its value from a certain element, because that's its default (see render() in dateElement.php)
+ * @param {Element} container - The part of the page to look in, or the date's field itself
+ * @param {string} changedElement - The handle of the element whose value has changed
+ * @returns {boolean} - True if there is one
+ */
+function takesDateFrom(container, changedElement) {
+	return changedElement !== '' && jQuery(container).find('input[data-formulize-date-taken-from]').add(jQuery(container).filter('input[data-formulize-date-taken-from]')).filter(function() {
+		return this.getAttribute('data-formulize-date-taken-from').split(' ').indexOf(changedElement) !== -1;
+	}).length > 0;
+}
+
+/**
+ * Put back the dates that were in an element before it was drawn again, such as when an end date's earliest date changed, so nobody loses
+ * what they entered. Except a date that takes its value from the element that changed.
+ * @param {string} handle - The element handle
+ * @param {object} datesBefore - What dateValuesIn() gave before
+ * @param {string} changedElement - The handle of the element whose value has changed
+ */
+function keepDates(handle, datesBefore, changedElement) {
+	jQuery('#formulize-'+handle+' input[data-formulize-date-taken-from]').each(function() {
+		if(typeof datesBefore[this.name] !== 'undefined' && !takesDateFrom(this, changedElement)) {
+			this.value = datesBefore[this.name];
+		}
 	});
 }
 
@@ -154,9 +227,10 @@ function callCheckCondition(name, callHistory = []) {
  * cells where the contents have changed because they depend on the values of other elements. See formulize_gridCellVersionAttribute().
  * @param {string} handle - The element handle (e.g., 'de_8_new_153')
  * @param {string} data - The new HTML for the element
+ * @param {string} changedElement - The handle of the element whose value has changed
  * @returns {boolean} - True if the element is a grid that's showing, so there's nothing more to do for it
  */
-function redrawGridAroundFields(handle, data) {
+function redrawGridAroundFields(handle, data, changedElement) {
 	var container = window.document.getElementById('formulize-'+handle);
 	var grid = container !== null ? container.querySelector('[data-formulize-grid="'+handle+'"]') : null;
 	if(grid === null) {
@@ -165,7 +239,7 @@ function redrawGridAroundFields(handle, data) {
 	// Compared as it is, and not with conditionalHTMLHasChanged(), because that runs the scripts in the data. They would set up the
 	// fields that are kept a second time, and an autocomplete would forget that something was chosen in it.
 	// It's kept with the grid that's in the page, because another entry opened in the drawer can have a grid with the same handle.
-	if(grid.formulizeGridData === data) {
+	if(grid.formulizeGridData === data && !takesDateFrom(container, changedElement)) {
 		return true;
 	}
 	// Nothing in a template runs, and the copy's scripts run when it goes in the page. So the scripts of the cells that are replaced here never do.
@@ -179,7 +253,7 @@ function redrawGridAroundFields(handle, data) {
 	newContents.querySelectorAll('[data-formulize-grid-element]').forEach(function(newCell) {
 		var elementId = newCell.getAttribute('data-formulize-grid-element');
 		var cell = container.querySelector('[data-formulize-grid-element="'+elementId+'"]');
-		if(cell !== null && isEditable(cell) && isEditable(newCell) && cell.getAttribute('data-formulize-cell-version') === newCell.getAttribute('data-formulize-cell-version')) {
+		if(cell !== null && isEditable(cell) && isEditable(newCell) && cell.getAttribute('data-formulize-cell-version') === newCell.getAttribute('data-formulize-cell-version') && !takesDateFrom(cell, changedElement)) {
 			newCell.parentNode.replaceChild(cell, newCell);
 		} else {
 			destroyCKEditor(entryPrefix+elementId+'_tarea');
@@ -225,7 +299,7 @@ function conditionalHTMLHasChanged(handle, data) {
   return conditionalHTML[handle] != captureDataAsInDOM(data);
 }
 
-function checkCondition(relevantElementSet, elementValuesForURL, oneToOne) {
+function checkCondition(relevantElementSet, elementValuesForURL, oneToOne, changedElement = '') {
 	var oneToOneAdded = false;
 	var elementIds = '';
 	var elementIdsSep = '';
@@ -256,6 +330,9 @@ function checkCondition(relevantElementSet, elementValuesForURL, oneToOne) {
 				oneToOneAdded = true;
 		}
 		elementIdsSep = ',';
+	}
+	if(changedElement) {
+		elementValuesForURL = elementValuesForURL + '&changedElement=' + encodeURIComponent(changedElement);
 	}
 	return jQuery.post(FORMULIZE.XOOPS_URL+"/modules/formulize/formulize_xhr_responder.php?uid="+FORMULIZE.XOOPS_UID+"&sid="+screenIdToUse+"&op=get_element_row_html&elementId="+elementIds+"&entryId="+entryId+"&fid="+fid+"&frid="+fridToUse+elementValuesForURL)
 		.fail(function() {

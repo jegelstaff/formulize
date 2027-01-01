@@ -374,6 +374,14 @@ function elementIsAllowedForUserInEntry($elementObject, $entry_id, $groups = arr
 		}
 	}
 
+	// a date element can depend on the dates in other elements, for its default, and its earliest and latest dates
+	if($allowed AND !$subformCreateEntry) {
+		$elementTypeHandler = xoops_getmodulehandler($elementObject->getVar('ele_type').'Element', 'formulize', true); // true, because a custom type's file can be missing
+		if(is_object($elementTypeHandler) AND method_exists($elementTypeHandler, 'elementsInDateSettings') AND $elementsInDateSettings = $elementTypeHandler->elementsInDateSettings($elementObject)) {
+			catalogConditionalElement($renderedElementMarkupName, $elementsInDateSettings, $screen);
+		}
+	}
+
 	$elementFilterSettings = $elementObject->getVar('ele_filtersettings');
 	if($allowed AND isset($elementFilterSettings[0]) AND is_array($elementFilterSettings[0]) AND count((array) $elementFilterSettings[0]) > 0 AND (!$noSave OR $entry_id != 'new')) {
 		// cache the filterElements for this element, so we can build the right stuff with them later in javascript, to make dynamically appearing elements

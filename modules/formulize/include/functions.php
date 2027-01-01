@@ -4839,12 +4839,71 @@ function interpretTextboxValue($elementIdentifier, $entry_id = 'new', $currentVa
 }
 
 /**
+ * The element that a date element's setting refers to, when its default, earliest or latest date is {other_element_handle}, or a
+ * number of days after or before it, ie: {other_element_handle+7} or {other_element_handle-14}
+ *
+ * @param string $setting The setting, which could also be a date, or {TODAY}, or {TODAY+3}, etc.
+ * @param int $days Optional. Set to the number of days to add to the element's date, negative for days before it.
+ * @return object|bool The element object, or false if the setting doesn't refer to an element
+ */
+function formulize_elementInDateSetting($setting, &$days = 0) {
+	$days = 0;
+	$setting = trim((string) $setting);
+	if(substr($setting, 0, 1) != '{' OR substr($setting, -1) != '}' OR preg_replace("/[^A-Z{}]/", "", $setting) === "{TODAY}") {
+		return false;
+	}
+	$element_handler = xoops_getmodulehandler('elements', 'formulize');
+	$handle = trim(substr($setting, 1, -1));
+	if(preg_match('/^(.*\w)('.formulizeElementReferences::DAY_OFFSET_PATTERN.')$/', $handle, $parts)) { // handles can't have a + or - in them
+		$handle = $parts[1];
+		$days = intval(preg_replace('/\s/', '', $parts[2]));
+	}
+	$elementObject = $element_handler->get($handle);
+	return is_object($elementObject) ? $elementObject : false;
+}
+
+/**
+ * The date in an element that another date element refers to: the one on the page, if the page sent it, or else the one that's saved.
+ * In a new entry, where nothing is saved, it's the one the entry starts with, which can come from a default that refers to yet another element.
+ *
+ * @param object $elementObject The element being referred to
+ * @param int|string $entry_id The entry, or 'new'
+ * @return string The date as it would be in the database, or an empty string if there is none
+ */
+function formulize_dateInReferencedElement($elementObject, $entry_id) {
+	static $beingWorkedOut = array();
+	$handle = $elementObject->getVar('ele_handle');
+	$valuesOnPage = $GLOBALS['formulize_asynchronousFormDataInDatabaseReadyFormat'][$entry_id] ?? null;
+	if(is_array($valuesOnPage) AND array_key_exists($handle, $valuesOnPage)) { // null when the date on the page is blank
+		return (string) $valuesOnPage[$handle];
+	}
+	if($entry_id AND !formulize_isNewEntryId($entry_id)) {
+		$dataHandler = new formulizeDataHandler($elementObject->getVar('id_form'));
+		return (string) $dataHandler->getElementValueInEntry($entry_id, $handle);
+	}
+	if(!$entry_id OR isset($beingWorkedOut[$handle])) { // elements whose defaults refer to each other have no date to start with
+		return '';
+	}
+	$startingValues = formulize_startingValuesForNewEntry($elementObject->getVar('id_form'));
+	if(isset($startingValues[$handle])) {
+		return (string) $startingValues[$handle];
+	}
+	$beingWorkedOut[$handle] = true;
+	try {
+		$defaults = getEntryDefaultsInDBFormat($elementObject);
+	} finally {
+		unset($beingWorkedOut[$handle]);
+	}
+	return (string) ($defaults[$handle] ?? '');
+}
+
+/**
  * Get default value for date elements, as a UNIX timestamp
  * The timestamp ought to be in UTC, since that ought to be the default timezone for PHP in Formulize. This is enforced in the mainfile.php.
  *
- * @param string $default_hint The default value for the date element, which may be a specific date, or a special value like {TODAY} or {TODAY+3}, or {other_element_handle}, etc.
+ * @param string $default_hint The default value for the date element, which may be a specific date, or a special value like {TODAY} or {TODAY+3}, or {other_element_handle}, or {other_element_handle+3}, etc.
  * @param bool|int $entry_id Entry ID or false
- * @return int Returns the timestamp of the default value for the datebox
+ * @return int|string Returns the timestamp of the default value for the datebox, or an empty string if there is no date
  */
 function getDateElementDefault($default_hint, $entry_id = false) {
     if($default_hint == "0000-00-00") {
@@ -4856,19 +4915,14 @@ function getDateElementDefault($default_hint, $entry_id = false) {
 			$offset = formulize_getUserUTCOffsetSecs(timestamp: $seedTime); // user offset from UTC
 			return $seedTime + $offset;
     } elseif(substr($default_hint, 0, 1) == '{' AND substr($default_hint, -1) == '}') {
-			$element_handler = xoops_getmodulehandler('elements', 'formulize');
-			$element_handle = substr($default_hint, 1, -1);
-			$default_hint = '';
-			if($elementObject = $element_handler->get($element_handle)) {
-				if(isset($GLOBALS['formulize_asynchronousFormDataInDatabaseReadyFormat'][$entry_id][$element_handle])) {
-					$default_hint = $GLOBALS['formulize_asynchronousFormDataInDatabaseReadyFormat'][$entry_id][$element_handle];
-				} elseif($entry_id AND $entry_id != 'new') {
-					$dataHandler = new formulizeDataHandler($elementObject->getVar('id_form'));
-					$default_hint = $dataHandler->getElementValueInEntry($entry_id, $element_handle);
-				}
-			}
+			$elementObject = formulize_elementInDateSetting($default_hint, $days);
+			$default_hint = $elementObject ? formulize_dateInReferencedElement($elementObject, $entry_id) : '';
 		}
-    return $default_hint ? strtotime($default_hint) : "";
+		$timestamp = $default_hint ? strtotime($default_hint) : false;
+		if($timestamp !== false AND !empty($days)) {
+			$timestamp = strtotime(sprintf('%+d days', $days), $timestamp);
+		}
+    return $timestamp === false ? "" : $timestamp;
 }
 
 /**
@@ -13876,6 +13930,25 @@ function getEntryDefaultsInDBFormat($targetObjectOrFormId, $target_entry = 'new'
 		}
 	}
 
+	// For new entries, if there's data we're about to write to the DB, put it into the asynchronous global values while working out a default that
+	// depends on other elements, so it can use them even though they're not in DB yet. Then put back what was there, so the next new entry doesn't go by them too.
+	$goingByDataToBeWritten = function($workOutDefault) use ($target_entry, $dataToBeWritten) {
+		if($target_entry !== 'new' OR empty($dataToBeWritten) OR !is_array($dataToBeWritten)) {
+			return $workOutDefault();
+		}
+		$valuesBefore = $GLOBALS['formulize_asynchronousFormDataInDatabaseReadyFormat']['new'] ?? null;
+		$GLOBALS['formulize_asynchronousFormDataInDatabaseReadyFormat']['new'] = $dataToBeWritten;
+		try {
+			return $workOutDefault();
+		} finally {
+			if($valuesBefore === null) {
+				unset($GLOBALS['formulize_asynchronousFormDataInDatabaseReadyFormat']['new']);
+			} else {
+				$GLOBALS['formulize_asynchronousFormDataInDatabaseReadyFormat']['new'] = $valuesBefore;
+			}
+		}
+	};
+
   foreach($elementsForDefaults as $thisDefaultEle) {
 
 		// key for the return array
@@ -13886,15 +13959,10 @@ function getEntryDefaultsInDBFormat($targetObjectOrFormId, $target_entry = 'new'
 		$elementDynamicDefaultConditions = $thisDefaultEle->getVar('ele_dynamicdefault_conditions');
 		if($elementDynamicDefaultSource AND $elementDynamicDefaultConditions) {
 
-			// for new entries, if there's data we're about to write to the DB, put it into the asynchronous global values, so that the dynamic default calculation can use them even though they're not in DB yet
-			if($target_entry === 'new' AND !empty($dataToBeWritten)) {
-				$GLOBALS['formulize_asynchronousFormDataInDatabaseReadyFormat']['new'] = array();
-				foreach($dataToBeWritten as $dataHandle=>$dataValue) {
-					$GLOBALS['formulize_asynchronousFormDataInDatabaseReadyFormat']['new'][$dataHandle] = $dataValue;
-				}
-			}
 			// get the dynamic default value
-			$dynamicDefaultValue = getDynamicDefaultValue($thisDefaultEle, $target_entry);
+			$dynamicDefaultValue = $goingByDataToBeWritten(function() use ($thisDefaultEle, $target_entry) {
+				return getDynamicDefaultValue($thisDefaultEle, $target_entry);
+			});
 			// if there is a value, and either this is a new entry, or for an existing entry the value differs from what's already in the DB, use it
 			if($dynamicDefaultValue !== ""
 				AND $dynamicDefaultValue !== false
@@ -13909,6 +13977,20 @@ function getEntryDefaultsInDBFormat($targetObjectOrFormId, $target_entry = 'new'
 			}
 		}
 
+		$ele_type = $thisDefaultEle->getVar('ele_type');
+		$elementTypeHandler = xoops_getmodulehandler($ele_type."Element", "formulize");
+
+		// A default that refers to other elements depends on what's in them, so it's different for each entry, and isn't cached.
+		if(method_exists($elementTypeHandler, 'elementsInDateSettings') AND $elementTypeHandler->elementsInDateSettings($thisDefaultEle)) {
+			$dependentDefault = $goingByDataToBeWritten(function() use ($elementTypeHandler, $thisDefaultEle, $target_entry) {
+				return $elementTypeHandler->getDefaultValue($thisDefaultEle, $target_entry);
+			});
+			if($dependentDefault AND ($target_entry === 'new' OR $dependentDefault !== $targetFidDataHandler->getElementValueInEntry($target_entry, $thisDefaultEle))) {
+				$defaultValueMap[$key] = $dependentDefault;
+			}
+			continue;
+		}
+
 		// still here, check for a cached default value first
 		if(isset($cachedDefaults[$thisDefaultEle->getVar('ele_id')][$target_entry])) {
     	$defaultValueMap[$key] = $cachedDefaults[$thisDefaultEle->getVar('ele_id')][$target_entry];
@@ -13917,8 +13999,6 @@ function getEntryDefaultsInDBFormat($targetObjectOrFormId, $target_entry = 'new'
 
 		// still here, get the default value the regular way
     $defaultTextToWrite = "";
-		$ele_type = $thisDefaultEle->getVar('ele_type');
-		$elementTypeHandler = xoops_getmodulehandler($ele_type."Element", "formulize");
 		$defaultTextToWrite = $elementTypeHandler->getDefaultValue($thisDefaultEle, $target_entry);
 
 		// if there's no value, or it's an existing entry and the default matches the DB

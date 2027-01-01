@@ -27,6 +27,7 @@ if (!defined('XOOPS_ROOT_PATH')) {
  * - autocomplete.js, for autocomplete lists
  * - check_date_limits(), which a date element with an earliest or latest date calls (dateElement.php), with
  *   its words from the language file, the constants starting _formulize_JS_DATE_LIMIT_
+ * - formulize_dateIsWithinLimits(), which the validation code of a date element calls, when its limits come from other elements
  * - a listener that clears a radio button when someone clicks the one that's already chosen, in a full screen form or the drawer
  *
  * @return string HTML: the script tags
@@ -41,14 +42,35 @@ function formulize_elementScripts() {
 // field's min and max. A date that isn't valid is emptied too.
 function check_date_limits(element_id) {
     var date_input = jQuery("#"+element_id);
-    var min_date = date_input.attr('min');
-    var max_date = date_input.attr('max');
     var selected_date = new Date(date_input.val());
     // a date that isn't valid has no time, and NaN isn't equal to itself
     if (selected_date.getTime() !== selected_date.getTime()) {
         date_input.val('');
         return;
     }
+    var problem = formulize_dateLimitProblem(date_input);
+    if (problem) {
+        date_input.val('');
+        alert(problem);
+    }
+}
+
+// The check before a form is submitted, for a date whose limits come from other elements, which can change after it was
+// entered. It says which date it is, and leaves it there, because the date in the other element may be the wrong one.
+function formulize_dateIsWithinLimits(field, caption) {
+    var problem = formulize_dateLimitProblem(jQuery(field));
+    if (problem) {
+        alert((caption ? caption+'\n\n' : '')+problem);
+        field.focus();
+    }
+    return !problem;
+}
+
+// What to tell someone whose date is outside its field's min and max, or nothing if it isn't
+function formulize_dateLimitProblem(date_input) {
+    var min_date = date_input.attr('min');
+    var max_date = date_input.attr('max');
+    var selected_date = new Date(date_input.val()); // not before or after anything, if there isn't a valid date
     var problem = '';
     var limit = null;
     if (min_date && selected_date < new Date(min_date)) {
@@ -58,20 +80,20 @@ function check_date_limits(element_id) {
         problem = 'TOO_LATE';
         limit = new Date(max_date);
     }
-    if (problem) {
-        date_input.val('');
-        // the limit is read as midnight UTC, so it's shown in UTC, or west of UTC it would be the day before
-        var options = { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' };
-        // in the page's language, like the words around it. Some themes give it as xml:lang.
-        var language = document.documentElement.getAttribute('lang') || document.documentElement.getAttribute('xml:lang') || undefined;
-        var shownLimit;
-        try {
-            shownLimit = limit.toLocaleDateString(language, options);
-        } catch (e) { // a page language the browser doesn't recognise
-            shownLimit = limit.toLocaleDateString(undefined, options);
-        }
-        alert(formulizeText(window.formulizeDateLimitText).text(problem, shownLimit));
+    if (!problem) {
+        return '';
     }
+    // the limit is read as midnight UTC, so it's shown in UTC, or west of UTC it would be the day before
+    var options = { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' };
+    // in the page's language, like the words around it. Some themes give it as xml:lang.
+    var language = document.documentElement.getAttribute('lang') || document.documentElement.getAttribute('xml:lang') || undefined;
+    var shownLimit;
+    try {
+        shownLimit = limit.toLocaleDateString(language, options);
+    } catch (e) { // a page language the browser doesn't recognise
+        shownLimit = limit.toLocaleDateString(undefined, options);
+    }
+    return formulizeText(window.formulizeDateLimitText).text(problem, shownLimit);
 }
 
 // Clears a radio button when someone clicks the one that's already chosen. The browser sends a change event right after a click

@@ -540,6 +540,9 @@ switch($op) {
         }
       } elseif(substr($k, 0, 3) == 'de_') {
         $elementsToProcess[$k] = $v;
+      } elseif($k == 'changedElement' AND is_string($v) AND preg_match('/^de_\d+_(new|\d+)_(\d+)(\[\])?$/', $v, $changedElementParts)) {
+        // the element whose value changed, which is why these are being drawn again. A date element that has it as its default takes its new value.
+        $GLOBALS['formulize_asynchronousChangedElement'] = array('entry_id' => $changedElementParts[1], 'ele_id' => intval($changedElementParts[2]));
       }
     }
     // normalize the request-supplied ids: fid is always numeric; the primary entry id is numeric

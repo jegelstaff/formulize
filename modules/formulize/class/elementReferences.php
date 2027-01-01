@@ -42,6 +42,9 @@ if (!defined("XOOPS_ROOT_PATH")) {
  */
 class formulizeElementReferences {
 
+	/** The days after or before an element's date, in a date setting such as {start_date+7} or {start_date-14} */
+	const DAY_OFFSET_PATTERN = '\s*[+-]\s*\d+\s*';
+
 	private $db;
 	private $elementId;
 	private $handle;
@@ -906,18 +909,49 @@ class formulizeElementReferences {
 	}
 
 	/**
-	 * {handle} tokens in text a person wrote, which Formulize swaps for the element's value.
+	 * {handle} tokens in text a person wrote, which Formulize swaps for the element's value. With 'day_offsets', the
+	 * token can have a number of days after the handle, such as {start_date+7}.
 	 */
 	private function walkTokens($spec, $value, $mode, $newHandle) {
 		if(!is_string($value)) {
 			return self::unchanged($value);
 		}
 		$prefixes = $this->option($spec, 'token_prefixes', array(''));
+		if($this->option($spec, 'day_offsets', false)) {
+			return $this->walkTokenWithDayOffset($value, $mode, $newHandle);
+		}
 		if($mode == 'mention' AND $this->hasToken($value, $prefixes)) {
 			return array('found' => true, 'changed' => false, 'value' => $value);
 		}
 		if($mode == 'rename' AND ($renamed = $this->renameTokens($value, $newHandle, $prefixes)) !== $value) {
 			return self::changedTo($renamed);
+		}
+		return self::unchanged($value);
+	}
+
+	/**
+	 * A {handle} token that can have a number of days after the handle. A rename keeps the days.
+	 *
+	 * {start_date-7} looks the same as the handle start-date-7 would have, when handles could have hyphens. So when this is asked
+	 * about an old spelling like that, and there's an element called start_date in the form, it's a number of days before that element.
+	 */
+	private function walkTokenWithDayOffset($value, $mode, $newHandle) {
+		if(preg_match('/^(.+)-\d+$/', $this->handle, $parts)) {
+			$element_handler = xoops_getmodulehandler('elements', 'formulize');
+			$elementObject = $element_handler->get(formulizeElement::sanitize_handle_name($parts[1]));
+			if(is_object($elementObject) AND $elementObject->getVar('id_form') == $this->formId) {
+				return self::unchanged($value);
+			}
+		}
+		$pattern = '/\{(\s*)'.preg_quote($this->handle, '/').'((?:'.self::DAY_OFFSET_PATTERN.')?\s*)\}/';
+		if(!preg_match($pattern, $value)) {
+			return self::unchanged($value);
+		}
+		if($mode == 'mention') {
+			return array('found' => true, 'changed' => false, 'value' => $value);
+		}
+		if($mode == 'rename') {
+			return self::changedTo(preg_replace_callback($pattern, fn($match) => '{'.$match[1].$newHandle.$match[2].'}', $value));
 		}
 		return self::unchanged($value);
 	}

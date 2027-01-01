@@ -258,6 +258,9 @@ define("_AM_ELE_CONVERTED_TO_TEXTBOX", "Conversion multi lignes à simple ligne 
 define("_AM_ELE_CREATE","Création des éléments");
 define("_AM_ELE_CTRE","Centré");
 define("_AM_ELE_DATE","Date");
+define("_AM_ELE_DATE_DEFAULT_DESC", "Laissez vide pour n'avoir aucune date par défaut. Utilisez {TODAY} pour la date du jour, {TODAY+7} pour une semaine plus tard, {TODAY-14} pour deux semaines plus tôt, etc.");
+define("_AM_ELE_DATE_DEFAULT_REFERENCE_DESC", "Utilisez {element_handle} pour commencer avec la même date qu'un autre élément de date de ce formulaire. Chaque fois que quelqu'un modifie cette autre date, celle-ci change aussi et remplace toute date déjà choisie ici. On peut toujours modifier celle-ci séparément. Utilisez {element_handle+7} pour une semaine après cette autre date, {element_handle-14} pour deux semaines avant, etc.");
+define("_AM_ELE_DATE_LIMITS_DESC", "Vous pouvez utiliser une date : 2021-05-09, une date relative à la date du jour : {TODAY+7}, ou une référence à un autre élément de date de ce formulaire : {element_handle}, ou un nombre de jours après ou avant celui-ci : {element_handle+7}, {element_handle-14}. Avec une référence, la limite change chaque fois que cette date change, et elle est vérifiée de nouveau à l'enregistrement du formulaire. Si cet élément est vide, il n'y a pas de limite.");
 define("_AM_ELE_DEFAULT","Valeur par défaut");
 define("_AM_ELE_DELIM_CHOICE",'Delimitation entre chaque option');
 define("_AM_ELE_TEXTFORDISPLAY_DESC","Tout texte ou code HTML entré ici apparaitra sur l'écran.  Vous pouvez utiliser du PHP, mais assurez vous qu'il contient '&#36;value = &#36;something;' et Formulize lira ce texte comme du code PHP.");

@@ -1197,6 +1197,10 @@ function formulize_handle_spellings_in_text($text) {
     if (preg_match_all('/[A-Za-z0-9_\-\x80-\xff]+/', $text, $found)) {
         foreach ($found[0] as $word) {
             $words[] = $word;
+            // a date setting can have a number of days after the handle, ie: {start_date-7}. The + in {start_date+7} already ends the word.
+            if (preg_match('/^(.+)-\d+$/', $word, $beforeDays)) {
+                $words[] = $beforeDays[1];
+            }
             // what can be written straight in front of a handle, which is not part of it: a saved view's hidden
             // column, and the {search_handle} token. The word as it stands is kept too, since a handle can begin this way.
             foreach (array(formulizeSavedViewsHandler::HIDDEN_COLUMN_PREFIX, 'search_') as $prefix) {
