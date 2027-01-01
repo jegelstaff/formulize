@@ -250,6 +250,20 @@ test.describe('Text typed into Other boxes', () => {
 		expect(storedOtherText(donorType, donorId)).toEqual(['Friends of the museum society']);
 	});
 
+	test('Going back to the Other radio button from another option chooses it', async ({ page }) => {
+		await openEntry(page, donorFormSid, donorId);
+		const other = otherOption(page, donorType, donorId);
+		const first = page.locator(`input[name="de_${donorType.fid}_${donorId}_${donorType.id}"]`).first();
+		await expect(other).toBeChecked();
+		await first.click();
+		await expect(first).toBeChecked();
+		await other.click();
+		await expect(other).toBeChecked();
+		await other.click(); // clicking the one that's chosen clears it
+		await expect(other).not.toBeChecked();
+		await leavePage(page);
+	});
+
 	test('A clone keeps the Other text', async ({ page }) => {
 		const before = collectionIds();
 		await showInList(page, collectionListSid, collectionId);

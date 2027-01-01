@@ -90,7 +90,7 @@ if ($_GET['ele_id'] != "new") {
     $ele_delim = $elementObject->getVar('ele_delim');
 		$ele_delim_custom_value = '';
 		$ele_delim_space_numspaces_value = 5;
-    if ($ele_delim != "br" AND $ele_delim != "space" AND $ele_delim != "") {
+    if ($ele_delim != "br" AND $ele_delim != "br-columns" AND $ele_delim != "space" AND $ele_delim != "") {
 				if (preg_match('/^(&nbsp;)+$/', html_entity_decode($ele_delim))) {
         	$ele_delim_space_numspaces_value = substr_count(html_entity_decode($ele_delim), '&nbsp;');
 					$ele_delim = "space";
@@ -191,7 +191,7 @@ if ($_GET['ele_id'] != "new") {
 		}
 	}
 	$ele_value = array();
-	$ele_delim = "br";
+	$ele_delim = $formulizeConfig['delimeter']; // if this is br-columns, the template falls back to br for types that aren't offered columns
 	$ele_delim_space_numspaces_value = 5;
 	$ele_uitext = "";
 	$ele_uitextshow = 0;

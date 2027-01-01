@@ -53,6 +53,8 @@ define("_MI_formulize_TAREA_COLS","Number of columns in multi-line text boxes");
 define("_MI_formulize_DELIMETER","Delimiter for check boxes and radio buttons");
 if(!defined("_MI_formulize_DELIMETER_SPACE")) { define("_MI_formulize_DELIMETER_SPACE","White space"); }
 if(!defined("_MI_formulize_DELIMETER_BR")) { define("_MI_formulize_DELIMETER_BR","Line break"); }
+if(!defined("_MI_formulize_DELIMETER_BR_COLUMNS")) { define("_MI_formulize_DELIMETER_BR_COLUMNS","Line breaks, split into columns if there are more than 10 options"); }
+if(!defined("_MI_formulize_DELIMETER_BR_ONE_COLUMN")) { define("_MI_formulize_DELIMETER_BR_ONE_COLUMN","Line breaks, with all options in one column"); }
 define("_MI_formulize_SEND_METHOD","Send method");
 define("_MI_formulize_SEND_METHOD_DESC","Note: Form submitted by anonymous users cannot be sent by using private message.");
 define("_MI_formulize_SEND_METHOD_MAIL","Email");

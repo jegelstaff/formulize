@@ -62,7 +62,7 @@ class formulizeRadioElement extends formulizeElement {
 **Description:** A list of options where the user can select only one choice. Radio buttons are best used when there are a small number of options (generally less than 7) and you want the user to see all the options at once, without having to open a dropdown list or type in an autocomplete box.
 **Properties:**
 - all the common properties for List elements, plus:
-- delimiter (optional, a string indicating how to separate the items in the list. Valid values are 'linebreak', 'space', or a custom string, which can include any valid HTML. Default is 'linebreak', however this can be altered in the Formulize preferences. It is not normally necessary to specify this property, unless you want to override the default for the system, or use a custom string.)
+- delimiter (optional, a string indicating how to separate the items in the list. Valid values are 'linebreak-columns', 'linebreak', 'space', or a custom string, which can include any valid HTML. 'linebreak-columns' puts each item on its own line, and when there are more than 10 items it splits them into up to four columns that read top to bottom. 'linebreak' puts each item on its own line in one long list. The default for a new element is set in the Formulize preferences. An existing element keeps the delimiter it has when this isn't specified. It is not normally necessary to specify this property, unless you want to override the default for the system, or use a custom string.)
 **Examples:**
 - A Radio Button element with options 'Red', 'Green' and 'Blue', with 'Green' selected by default, and with a delimiter of a space: { options: ['Red', 'Green', 'Blue'], selectedByDefault: ['Green'], delimiter: 'space' }
 - A Radio Button element with options 'Red', 'Green' and 'Blue', with 'Green' selected by default, and with a delimiter of a tilde with an HTML span around it so it can be styled with CSS: { options: ['Red', 'Green', 'Blue'], selectedByDefault: ['Green'], delimiter: \"<span class='list_element_delimiter'>~</span>\" }";
@@ -309,7 +309,7 @@ class formulizeRadioElementHandler extends formulizeBaseClassForListsElementHand
 			$delimSetting = $element->getVar('ele_delim');
 		}
 		$delimSetting = $myts->undoHtmlSpecialChars($delimSetting);
-		if($delimSetting == "br") { $delimSetting = "<br />"; }
+		if($delimSetting == "br" OR $delimSetting == "br-columns") { $delimSetting = "<br />"; }
 		$hiddenOutOfRangeValuesToWrite = array();
 		switch($delimSetting){
 			case 'space':
@@ -369,15 +369,16 @@ class formulizeRadioElementHandler extends formulizeBaseClassForListsElementHand
 						}
 						$GLOBALS['formulize_lastRenderedElementOptions'][$oKey] = $oValue;
 					}
-					if($other != false) {
+					if($other != false OR $this->optionsUseColumns($element)) {
 						// the Other option's radio button, label and box go in one wrapper, so the box can be laid out under the label (see formulize.css).
+						// Options that can be in columns have a wrapper too, so that text that wraps lines up with itself, and not with the radio button.
 						// A tray rather than rendering the radio button here, so it renders in its turn: radio button ids come from a counter in render()
-						$otherOption = new XoopsFormElementTray('', '');
-						$otherOption->addElement(new XoopsFormLabel('', "<span class='formulize-other-option'>"));
-						$otherOption->addElement($t);
-						$otherOption->addElement(new XoopsFormLabel('', "</span>"));
-						$form_ele1->addElement($otherOption);
-						unset($otherOption);
+						$wrappedOption = new XoopsFormElementTray('', '');
+						$wrappedOption->addElement(new XoopsFormLabel('', "<span class='".($other != false ? "formulize-other-option" : "formulize-option")."'>"));
+						$wrappedOption->addElement($t);
+						$wrappedOption->addElement(new XoopsFormLabel('', "</span>"));
+						$form_ele1->addElement($wrappedOption);
+						unset($wrappedOption);
 					} else {
 						$form_ele1->addElement($t);
 					}
@@ -400,7 +401,7 @@ class formulizeRadioElementHandler extends formulizeBaseClassForListsElementHand
 				$renderedElement = $this->makeValueSafeForReadOnlyDisplay(
 					$disabledOutputText, $element->getVar('ele_handle'), $entry_id);
 			} else {
-				$renderedElement = $form_ele1->render();
+				$renderedElement = $form_ele1->isContainer() ? $this->renderOptionSeries($form_ele1, $element) : $form_ele1->render(); // a container has each option in it separately
 			}
 			$form_ele = new XoopsFormLabel(
 				$caption,

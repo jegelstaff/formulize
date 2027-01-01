@@ -27,6 +27,7 @@ if (!defined('XOOPS_ROOT_PATH')) {
  * - autocomplete.js, for autocomplete lists
  * - check_date_limits(), which a date element with an earliest or latest date calls (dateElement.php), with
  *   its words from the language file, the constants starting _formulize_JS_DATE_LIMIT_
+ * - a listener that clears a radio button when someone clicks the one that's already chosen, in a full screen form or the drawer
  *
  * @return string HTML: the script tags
  */
@@ -71,6 +72,38 @@ function check_date_limits(element_id) {
         }
         alert(formulizeText(window.formulizeDateLimitText).text(problem, shownLimit));
     }
+}
+
+// Clears a radio button when someone clicks the one that's already chosen. The browser sends a change event right after a click
+// that chooses a radio button, and none when it was chosen already, so a click with no change after it is how to tell. Don't
+// keep track of which ones are chosen instead: elements arrive after the page loads, and a browser can put back what was chosen
+// when it restores a page. The listeners are on the page, for the same reason, and added once, because this can run again.
+if (!window.formulizeRadioClearingAdded) {
+    window.formulizeRadioClearingAdded = true;
+    (function() {
+        var clicked = null;
+        document.addEventListener('click', function(e) {
+            var radio = e.target;
+            if (radio.type !== 'radio' || !jQuery(radio).closest('#formulizeform, .formulize-drawer form').length) {
+                return;
+            }
+            clicked = radio;
+            setTimeout(function() {
+                if (clicked !== radio) {
+                    return; // it was just chosen, or another one has been clicked since
+                }
+                clicked = null;
+                if (radio.checked && !e.defaultPrevented) {
+                    jQuery(radio).prop('checked', false).change(); // the browser doesn't send a change event for this
+                }
+            }, 0);
+        }, true);
+        document.addEventListener('change', function(e) {
+            if (e.target === clicked) {
+                clicked = null;
+            }
+        }, true);
+    })();
 }
 
 JS

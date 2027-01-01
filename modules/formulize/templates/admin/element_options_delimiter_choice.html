@@ -1,8 +1,13 @@
   <div class="form-item">
     <fieldset>
       <legend><{$smarty.const._AM_ELE_DELIM_CHOICE}></legend>
+<{if $offerOptionColumns}>
       <div class="form-radios">
-        <label for="br"><input type="radio" id="br" name="element_delimit" value="br"/><{$smarty.const._MI_formulize_DELIMETER_BR}></label>
+        <label for="br-columns"><input type="radio" id="br-columns" name="element_delimit" value="br-columns"/><{$smarty.const._MI_formulize_DELIMETER_BR_COLUMNS}></label>
+      </div>
+<{/if}>
+      <div class="form-radios">
+        <label for="br"><input type="radio" id="br" name="element_delimit" value="br"/><{if $offerOptionColumns}><{$smarty.const._MI_formulize_DELIMETER_BR_ONE_COLUMN}><{else}><{$smarty.const._MI_formulize_DELIMETER_BR}><{/if}></label>
       </div>
       <div class="form-radios">
         <label for="space"><input type="radio" id="space" name="element_delimit" value="space"/><{$smarty.const._MI_formulize_DELIMETER_SPACE}></label>
@@ -26,5 +31,5 @@ $("#element-delim_custom").click(function () {
 });
 
 
-$("#<{$content.ele_delim}>").attr('checked',1);
+$("#<{if $content.ele_delim == 'br-columns' && !$offerOptionColumns}>br<{else}><{$content.ele_delim}><{/if}>").attr('checked',1);
 </script>

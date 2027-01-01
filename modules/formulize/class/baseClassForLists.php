@@ -95,6 +95,9 @@ class formulizeBaseClassForListsElementHandler extends formulizeElementsHandler 
 				case 'linebreak':
 					$delimiter = "br";
 					break;
+				case 'linebreak-columns':
+					$delimiter = "br-columns";
+					break;
 				case 'space':
 					$delimiter = str_repeat("&nbsp;", 5);
 					break;
@@ -108,15 +111,75 @@ class formulizeBaseClassForListsElementHandler extends formulizeElementsHandler 
 	/**
 	 * Report an ele_delim setting as the public delimiter property - the reverse of delimiterFromPublicAPIProperties
 	 * @param string $ele_delim The element's ele_delim setting
-	 * @return string 'linebreak', 'space', or the custom delimiter itself
+	 * @return string 'linebreak', 'linebreak-columns', 'space', or the custom delimiter itself
 	 */
 	public static function delimiterForPublicAPI($ele_delim) {
 		if($ele_delim == "br") {
 			return 'linebreak';
+		} elseif($ele_delim == "br-columns") {
+			return 'linebreak-columns';
 		} elseif($ele_delim == str_repeat("&nbsp;", 5)) {
 			return 'space';
 		}
 		return (string) $ele_delim;
+	}
+
+	/**
+	 * Work out how a series of options is split into columns: one column for every ten options or part of ten, up to four.
+	 * The columns are as even as possible, and the first ones take any extra options, ie: 22 options are split 8, 7, 7.
+	 * @param int $numberOfOptions How many options there are
+	 * @return array The number of options in each column
+	 */
+	public static function optionColumnSizes($numberOfOptions) {
+		$numberOfColumns = max(1, min(4, intval(ceil($numberOfOptions / 10))));
+		$sizes = array_fill(0, $numberOfColumns, intdiv($numberOfOptions, $numberOfColumns));
+		for($i = 0; $i < $numberOfOptions % $numberOfColumns; $i++) {
+			$sizes[$i]++;
+		}
+		return $sizes;
+	}
+
+	/**
+	 * Check if an element's options are split into columns when there are enough of them. That's a delimiter of br-columns.
+	 * Plain br is one long list.
+	 * @param object $element The element the options belong to
+	 * @return bool
+	 */
+	protected function optionsUseColumns($element) {
+		return $element->getVar('ele_delim') == 'br-columns';
+	}
+
+	/**
+	 * Render a series of radio buttons or checkboxes, split into columns if the element is set to do that and there are
+	 * enough of them. The options read down each column in turn.
+	 * There are fewer columns side by side when there isn't room for them all. A column is at least wide enough for the
+	 * longest option, within limits: 10rem is the usual minimum of the grid, and past 14rem the text wraps instead.
+	 * @param object $optionTray The form element tray that has one item in it for each option
+	 * @param object $element The element the options belong to
+	 * @return string The HTML for the options
+	 */
+	protected function renderOptionSeries($optionTray, $element) {
+		$options = $optionTray->getElements();
+		$columnSizes = self::optionColumnSizes(count($options));
+		if(count($columnSizes) == 1 OR !$this->optionsUseColumns($element)) {
+			return $optionTray->render();
+		}
+		$columns = "";
+		$longestOption = 0;
+		$position = 0;
+		foreach($columnSizes as $columnSize) {
+			$column = array();
+			for($i = 0; $i < $columnSize; $i++) {
+				$optionHtml = $options[$position]->render();
+				$optionText = trim(html_entity_decode(strip_tags(trans($optionHtml))));
+				$longestOption = max($longestOption, mb_strlen($optionText));
+				$column[] = $optionHtml;
+				$position++;
+			}
+			$columns .= "<div>".implode($optionTray->getDelimeter()."\n", $column)."</div>";
+		}
+		$minimumWidth = "clamp(10rem, ".$longestOption."ch + 2rem, 14rem)"; // 2rem for the button or checkbox
+		return "<div class='fz-auto-grid fz-auto-grid--max-".count($columnSizes)." fz-gap-y-0' style='--fz-auto-grid-min: $minimumWidth'>$columns</div>";
 	}
 
 	/**

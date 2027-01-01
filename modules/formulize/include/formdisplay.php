@@ -2813,7 +2813,7 @@ function writeHiddenSettings($settings, $form = null, $entries = array(), $sub_e
  * - The names are the ones elements are given to draw their fields with (elementdisplay.php), and the Other boxes (optOther()).
  *   An element that adds a field with a name that isn't based on the one it was given has to mark the form itself.
  * - What's typed to search in an autocomplete isn't a change. Choosing something is, and autocomplete.js handles that.
- * - It's a jQuery listener because a change that jQuery triggers, such as formulize.js clearing a radio button, isn't an
+ * - It's a jQuery listener because a change that jQuery triggers, such as clearing a radio button, isn't an
  *   event in the browser.
  * Adds its listener once per page, because the drawer runs a form's scripts again for every form it opens.
  * @return string The JavaScript, without script tags
@@ -2837,7 +2837,7 @@ JS;
 /**
  * The JavaScript that puts the cursor in an "Other" box when its option is checked, so the user
  * can type the value straight away. Only on checking: a checkbox's change event fires when it is
- * unchecked too, and so does a radio's when it is unchecked by clicking it again (formulize.js).
+ * unchecked too, and so does a radio's when it is unchecked by clicking it again (formulize_elementScripts()).
  * optOther() in elementrenderer.php says which option each box belongs to, the same way the box's
  * onkeydown finds the option to tick. Written out whether or not the page has an Other box yet,
  * since one can arrive later with a conditional element. Adds its listener once per page, because

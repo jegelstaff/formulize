@@ -740,6 +740,8 @@ define("_AM_WANTDEL","Voulez-vous vraiment supprimer cet élément ?");
 define("_AM_YES","Oui");
 define("_AM_formulizeMENUSTYLE","Style de MyMenu");
 define("_MI_formulize_DELIMETER_BR","Ligne de separation");
+if(!defined("_MI_formulize_DELIMETER_BR_COLUMNS")) { define("_MI_formulize_DELIMETER_BR_COLUMNS","Coupures de ligne, réparties en colonnes s'il y a plus de 10 options"); }
+if(!defined("_MI_formulize_DELIMETER_BR_ONE_COLUMN")) { define("_MI_formulize_DELIMETER_BR_ONE_COLUMN","Coupures de ligne, avec toutes les options dans une seule colonne"); }
 define("_MI_formulize_DELIMETER_CUSTOM","HTML customisé");
 define("_MI_formulize_DELIMETER_SPACE","Espace blanc");
 define("_MI_formulize_DELIMETER_SPACE_NUMSPACES","Nombre d'espaces");

@@ -39,7 +39,7 @@ $modversion = array(
 	'license' => "GPL-2.0",
 	'image' => "images/formulize.gif",
 	'dirname' => "formulize",
-	'dbversion' => 46,
+	'dbversion' => 47,
 	'onUpdate' => "include/on_update.php"
 );
 
@@ -1374,8 +1374,8 @@ $modversion['config'][] = array(
 	'description' => '',
 	'formtype' => 'select',
 	'valuetype' => 'text',
-	'default' => 'br',
-	'options' => array(_MI_formulize_DELIMETER_BR=>'br', _MI_formulize_DELIMETER_SPACE=>'space'),
+	'default' => 'br-columns',
+	'options' => array(_MI_formulize_DELIMETER_BR_COLUMNS=>'br-columns', _MI_formulize_DELIMETER_BR_ONE_COLUMN=>'br', _MI_formulize_DELIMETER_SPACE=>'space'),
 );
 
 // export stuff...

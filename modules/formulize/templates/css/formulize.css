@@ -291,6 +291,17 @@ a.formulize-open-close-link {
   max-width: 100%;
   vertical-align: top; }
 
+/* The other options of a radio button or checkbox element that can be split into columns (see renderOptionSeries() in
+   baseClassForLists.php). The same grid, so that text that wraps lines up with itself, and not with the button, which
+   stays on the first line. The text is in one box, so any HTML in it flows as usual. */
+.formulize-option,
+.icms_checkboxoption > label:has(> .formulize-option-text) {
+  display: inline-grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: first baseline;
+  max-width: 100%;
+  vertical-align: top; }
+
 .formulize-other-option > .formulize-other-box,
 .icms_checkboxoption > label > .formulize-other-box {
   grid-column: 2; }

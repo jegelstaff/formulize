@@ -10,6 +10,8 @@ define("_MI_formulize_ADMENU1","Menu");
 define("_MI_formulize_ALL_DONE_SINGLES","Est ce que le bouton 'Tout fini' doit apparaitre en bas du formulaire lorsqu'une entrée est éditée, ou créée pour les formulaires à une entrée par utilisateur?");
 define("_MI_formulize_DELIMETER","Délimitation pour les cases à cocher et les boutons radio");
 define("_MI_formulize_DELIMETER_BR","Coupure de ligne");
+if(!defined("_MI_formulize_DELIMETER_BR_COLUMNS")) { define("_MI_formulize_DELIMETER_BR_COLUMNS","Coupures de ligne, réparties en colonnes s'il y a plus de 10 options"); }
+if(!defined("_MI_formulize_DELIMETER_BR_ONE_COLUMN")) { define("_MI_formulize_DELIMETER_BR_ONE_COLUMN","Coupures de ligne, avec toutes les options dans une seule colonne"); }
 define("_MI_formulize_DELIMETER_SPACE","Espace blanc");
 define("_MI_formulize_DESC","Pour créer des formulaires complexes, et analyser les données");
 define("_MI_formulize_DOWNLOADDEFAULT", "Lors de l'export des données, utiliser une astuce de compatibilité pour des versions d'Excel par défaut?");

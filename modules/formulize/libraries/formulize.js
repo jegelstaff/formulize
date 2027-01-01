@@ -21,20 +21,4 @@ jQuery(document).ready(function() {
         })
     });
 
-    // make radio buttons uncheckable
-    jQuery("#formulizeform input[type=radio]").each(function() {
-        jQuery(this).data('checkedstatus', jQuery(this).prop("checked"));
-    });
-    jQuery("#formulizeform input[type=radio]").click(function () {
-        if (jQuery(this).data('checkedstatus')) {
-            // if unchecking, trigger change event
-            jQuery(this).prop("checked", false).change();
-            jQuery(this).data('checkedstatus', false);
-        } else {
-            jQuery(this).prop("checked", true);
-            jQuery(this).data('checkedstatus', true);
-        }
-        jQuery(this).siblings('#formulizeform input[type="radio"]').data('checkedstatus', false);
-    });
-
 });

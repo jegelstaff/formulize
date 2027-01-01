@@ -33,6 +33,8 @@ import { login, leavePage, conditionalElementReady, conditionalChecksFinished, w
 //    required, because the script that takes the mark away waited for a load that had already happened.
 //  - Only the drawer's own form is wrapped in the drawer's container. A sub entry drawn inside it as a full form used to
 //    get one too, which full screen doesn't give it.
+//  - Clicking a radio button that's already chosen clears it in the drawer, and one that arrived after the page loaded, as it
+//    does full screen. Only the radio buttons a full screen form had when it loaded used to do that.
 //
 // The forms are made here with MCP, in the Museum application, and deleted at the end, so nothing the other specs use
 // changes. MCP is part of the application, and 040 turns it on and makes an API key, which this reads from the admin UI.
@@ -601,4 +603,55 @@ test('Only the drawer\'s own form is wrapped in the drawer\'s container', async 
 	await closeDrawer(page);
 	await leavePage(page, `/modules/formulize/index.php?sid=${listSid}`);
 	await expect(page.getByText(/Showing entries:/).first()).toBeVisible({ timeout: 30000 });
+});
+
+test('Clicking a radio button that is already chosen clears it, in the drawer and full screen', async ({ page }) => {
+	// an earlier test made the Spotlight colour required, and a required element can't be saved with nothing chosen
+	await tool('update_list_element', { element_identifier: 'dct_case_spotlight', required: false });
+	await login(page, E2E_TEST_ADMIN_USERNAME, E2E_TEST_ADMIN_PASSWORD);
+	await openDisplayCaseInDrawer(page);
+	const warm = radioIn(drawer(page), 'dct_case_spotlight', 'Warm');
+	const cool = radioIn(drawer(page), 'dct_case_spotlight', 'Cool');
+
+	// the option the form opened with is cleared by the first click, and the clearing is saved
+	await expect(cool).toBeChecked();
+	await cool.click();
+	await expect(cool).not.toBeChecked();
+	await saveDrawerForm(page);
+	// nothing is unsaved, so unlike closeDrawer() this has no question to answer
+	await drawer(page).locator('.formulize-drawer__close').click();
+	await expect(drawer(page)).toBeHidden();
+	await openDisplayCaseInDrawer(page);
+	await expect(cool).not.toBeChecked();
+	await expect(warm).not.toBeChecked();
+
+	// choosing another option, and going back to one chosen before, still chooses it
+	await warm.click();
+	await expect(warm).toBeChecked();
+	await cool.click();
+	await expect(cool).toBeChecked();
+	await warm.click();
+	await expect(warm).toBeChecked();
+
+	// the radio buttons are drawn again when the lighting changes, after the form has loaded
+	await radioIn(drawer(page), 'dct_case_lighting', 'Natural').click();
+	await expect(warm).toBeHidden();
+	await radioIn(drawer(page), 'dct_case_lighting', 'Spotlit').click();
+	await expect(warm).toBeVisible();
+	await conditionalChecksFinished(page);
+	await cool.click();
+	await expect(cool).toBeChecked();
+	await cool.click();
+	await expect(cool).not.toBeChecked();
+	await closeDrawer(page);
+
+	// the form behind the drawer
+	const travelling = radioIn(page.locator('#formulizeform'), 'dct_exhibition_travelling', 'Yes');
+	await travelling.click();
+	await expect(travelling).toBeChecked();
+	await conditionalChecksFinished(page);
+	await travelling.click();
+	await expect(travelling).not.toBeChecked();
+	await conditionalChecksFinished(page);
+	await leaveForExhibitionsList(page);
 });

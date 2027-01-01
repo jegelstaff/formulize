@@ -64,7 +64,7 @@ class formulizeCheckboxElement extends formulizeElement {
 **Description:** A series of boxes that the user can check to select one or more options. Checkboxes are best used when there are a small number of options (generally less than 7) and you want the user to see all the options at once, without having to open a dropdown list or type in an autocomplete box. For a single choice, use Radio Buttons instead, and for a large number of options use an Autocomplete List with multiple selections allowed.
 **Properties:**
 - all the common properties for List elements, plus:
-- delimiter (optional, a string indicating how to separate the items in the list. Valid values are 'linebreak', 'space', or a custom string, which can include any valid HTML. Default is 'linebreak', however this can be altered in the Formulize preferences. It is not normally necessary to specify this property, unless you want to override the default for the system, or use a custom string.)
+- delimiter (optional, a string indicating how to separate the items in the list. Valid values are 'linebreak-columns', 'linebreak', 'space', or a custom string, which can include any valid HTML. 'linebreak-columns' puts each item on its own line, and when there are more than 10 items it splits them into up to four columns that read top to bottom. 'linebreak' puts each item on its own line in one long list. The default for a new element is set in the Formulize preferences. An existing element keeps the delimiter it has when this isn't specified. It is not normally necessary to specify this property, unless you want to override the default for the system, or use a custom string.)
 **Examples:**
 - A checkbox element with the options 'A', 'B' and 'C', with a delimiter of a space: { options: ['A', 'B', 'C'], delimiter: 'space' }
 - A checkbox element with the options 'A', 'B' and 'C', with a delimiter of a slash: { options: ['A', 'B', 'C'], delimiter: ' / ' }";
@@ -611,7 +611,7 @@ class formulizeCheckboxElementHandler extends formulizeBaseClassForListsElementH
 			$delimSetting = $element->getVar('ele_delim');
 		}
 		$delimSetting = $myts->undoHtmlSpecialChars($delimSetting);
-		if($delimSetting == "br") { $delimSetting = "<br />"; }
+		if($delimSetting == "br" OR $delimSetting == "br-columns") { $delimSetting = "<br />"; }
 		$hiddenOutOfRangeValuesToWrite = array();
 		switch($delimSetting){
 			case 'space':
@@ -666,7 +666,11 @@ class formulizeCheckboxElementHandler extends formulizeBaseClassForListsElementH
 												$GLOBALS['formulize_lastRenderedElementOptions'][$oKey] = _formulize_OPT_OTHER;
 					}else{
 						$oValue = formulize_handleRandomAndDateText($oValue);
-						$t->addOption($oKey, $this->linkedThumbnailsMarkup($linkedOptionThumbnails[$oKey] ?? array()).$oValue);
+						$optionText = $this->linkedThumbnailsMarkup($linkedOptionThumbnails[$oKey] ?? array()).$oValue;
+						if($this->optionsUseColumns($element)) {
+							$optionText = "<span class='formulize-option-text'>$optionText</span>"; // so that text that wraps lines up with itself, and not with the checkbox (see formulize.css)
+						}
+						$t->addOption($oKey, $optionText);
 						if(in_array($oKey, $selected)) {
 							$disabledOutputText[$oKey] = $oValue;
 						}
@@ -699,7 +703,7 @@ class formulizeCheckboxElementHandler extends formulizeBaseClassForListsElementH
 			$renderedElement = $this->readOnlyOptionsWithThumbnails(
 				$disabledOutputText, $linkedOptionThumbnails, $element, $entry_id, "<br>");
 		} else {
-			$renderedElement = $form_ele1->render();
+			$renderedElement = $form_ele1->isContainer() ? $this->renderOptionSeries($form_ele1, $element) : $form_ele1->render(); // a container has each option in it separately
 		}
 
 		$form_ele = new XoopsFormLabel(

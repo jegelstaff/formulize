@@ -634,6 +634,8 @@ define("_AM_ELE_PDS","poids");
 define("_AM_ELE_DELIM_CHOICE",'Delimiter between each option');
 if(!defined("_MI_formulize_DELIMETER_SPACE")) { define("_MI_formulize_DELIMETER_SPACE","White space"); }
 if(!defined("_MI_formulize_DELIMETER_BR")) { define("_MI_formulize_DELIMETER_BR","Line break"); }
+if(!defined("_MI_formulize_DELIMETER_BR_COLUMNS")) { define("_MI_formulize_DELIMETER_BR_COLUMNS","Line breaks, split into columns if there are more than 10 options"); }
+if(!defined("_MI_formulize_DELIMETER_BR_ONE_COLUMN")) { define("_MI_formulize_DELIMETER_BR_ONE_COLUMN","Line breaks, with all options in one column"); }
 define("_MI_formulize_DELIMETER_CUSTOM","Custom HTML");
 define("_MI_formulize_DELIMETER_SPACE_NUMSPACES","Number of spaces");
 
